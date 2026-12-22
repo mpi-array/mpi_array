@@ -1,0 +1,4 @@
+﻿mpi\_array.benchmarks.utils
+===========================
+
+.. automodule:: mpi_array.benchmarks.utils

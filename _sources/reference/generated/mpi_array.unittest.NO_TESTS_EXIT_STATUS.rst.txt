@@ -1,0 +1,6 @@
+﻿mpi\_array.unittest.NO\_TESTS\_EXIT\_STATUS
+===========================================
+
+.. currentmodule:: mpi_array.unittest
+
+.. autodata:: NO_TESTS_EXIT_STATUS

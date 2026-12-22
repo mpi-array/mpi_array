@@ -1,0 +1,6 @@
+﻿mpi\_array.distribution.convert\_slice\_split\_to\_struct
+=========================================================
+
+.. currentmodule:: mpi_array.distribution
+
+.. autofunction:: convert_slice_split_to_struct

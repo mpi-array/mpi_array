@@ -1,5 +1,5 @@
-mpi\_array\.logging\.initialise\_loggers
-========================================
+﻿mpi\_array.logging.initialise\_loggers
+======================================
 
 .. currentmodule:: mpi_array.logging
 

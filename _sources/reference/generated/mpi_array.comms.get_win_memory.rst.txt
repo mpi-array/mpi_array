@@ -1,0 +1,6 @@
+﻿mpi\_array.comms.get\_win\_memory
+=================================
+
+.. currentmodule:: mpi_array.comms
+
+.. autofunction:: get_win_memory

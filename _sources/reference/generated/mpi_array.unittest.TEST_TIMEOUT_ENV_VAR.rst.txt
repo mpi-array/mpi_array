@@ -1,0 +1,6 @@
+﻿mpi\_array.unittest.TEST\_TIMEOUT\_ENV\_VAR
+===========================================
+
+.. currentmodule:: mpi_array.unittest
+
+.. autodata:: TEST_TIMEOUT_ENV_VAR

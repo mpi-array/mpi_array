@@ -1,0 +1,6 @@
+﻿mpi\_array.unittest.arm\_hang\_detection
+========================================
+
+.. currentmodule:: mpi_array.unittest
+
+.. autofunction:: arm_hang_detection

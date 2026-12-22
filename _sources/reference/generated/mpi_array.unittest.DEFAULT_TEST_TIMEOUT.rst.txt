@@ -1,0 +1,6 @@
+﻿mpi\_array.unittest.DEFAULT\_TEST\_TIMEOUT
+==========================================
+
+.. currentmodule:: mpi_array.unittest
+
+.. autodata:: DEFAULT_TEST_TIMEOUT

@@ -1,0 +1,29 @@
+﻿mpi\_array.locale.win\_lndarray
+===============================
+
+.. currentmodule:: mpi_array.locale
+
+.. autoclass:: win_lndarray
+   :members:
+   :undoc-members:
+   :special-members: __enter__, __exit__, __del__, __getitem__, __setitem__, __array_ufunc__
+
+   
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :nosignatures:
+   
+      ~win_lndarray.free
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~win_lndarray.comm
+      ~win_lndarray.win
+   

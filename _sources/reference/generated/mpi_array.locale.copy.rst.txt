@@ -1,5 +1,5 @@
-mpi\_array\.locale\.copy
-========================
+﻿mpi\_array.locale.copy
+======================
 
 .. currentmodule:: mpi_array.locale
 

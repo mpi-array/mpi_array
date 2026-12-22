@@ -1,0 +1,6 @@
+﻿mpi\_array.comms.mpi\_version
+=============================
+
+.. currentmodule:: mpi_array.comms
+
+.. autofunction:: mpi_version

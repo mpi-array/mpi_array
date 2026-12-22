@@ -1,6 +1,0 @@
-mpi\_array\.comms\.ThisLocaleInfo\.count
-========================================
-
-.. currentmodule:: mpi_array.comms
-
-.. automethod:: ThisLocaleInfo.count

@@ -1,24 +1,26 @@
-mpi_array.locale.LndarrayProxy
-==============================
+﻿mpi\_array.locale.LndarrayProxy
+===============================
 
 .. currentmodule:: mpi_array.locale
 
 .. autoclass:: LndarrayProxy
+   :members:
+   :undoc-members:
+   :special-members: __enter__, __exit__, __del__, __getitem__, __setitem__, __array_ufunc__
 
    
-
    
    .. rubric:: Methods
 
    .. autosummary::
-      :toctree: generated/methods
-
+      :nosignatures:
    
       ~LndarrayProxy.calculate_intra_partition
       ~LndarrayProxy.fill
       ~LndarrayProxy.fill_h
       ~LndarrayProxy.free
-   
+      ~LndarrayProxy.keep_owner_alive
+      ~LndarrayProxy.set_memory_owner
    
 
    
@@ -26,7 +28,6 @@ mpi_array.locale.LndarrayProxy
    .. rubric:: Attributes
 
    .. autosummary::
-      :toctree: generated/attribs
    
       ~LndarrayProxy.HI
       ~LndarrayProxy.LO
@@ -37,13 +38,14 @@ mpi_array.locale.LndarrayProxy
       ~LndarrayProxy.lndarray
       ~LndarrayProxy.locale_extent
       ~LndarrayProxy.md
+      ~LndarrayProxy.memory_owner
       ~LndarrayProxy.rank_view_h
       ~LndarrayProxy.rank_view_n
       ~LndarrayProxy.rank_view_partition_h
       ~LndarrayProxy.rank_view_slice_h
       ~LndarrayProxy.rank_view_slice_n
+      ~LndarrayProxy.requested_intra_partition_dims
       ~LndarrayProxy.shape
       ~LndarrayProxy.view_h
       ~LndarrayProxy.view_n
-   
    

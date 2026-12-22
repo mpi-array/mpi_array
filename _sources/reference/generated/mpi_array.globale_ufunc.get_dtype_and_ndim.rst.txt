@@ -1,5 +1,5 @@
-mpi\_array\.globale\_ufunc\.get\_dtype\_and\_ndim
-=================================================
+﻿mpi\_array.globale\_ufunc.get\_dtype\_and\_ndim
+===============================================
 
 .. currentmodule:: mpi_array.globale_ufunc
 

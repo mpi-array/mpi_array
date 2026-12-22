@@ -1,0 +1,6 @@
+﻿mpi\_array.comms.check\_distrib\_type
+=====================================
+
+.. currentmodule:: mpi_array.comms
+
+.. autofunction:: check_distrib_type

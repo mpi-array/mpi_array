@@ -1,0 +1,6 @@
+﻿mpi\_array.comms.agree\_on\_error
+=================================
+
+.. currentmodule:: mpi_array.comms
+
+.. autofunction:: agree_on_error

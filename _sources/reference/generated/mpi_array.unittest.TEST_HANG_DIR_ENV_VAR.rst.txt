@@ -1,0 +1,6 @@
+﻿mpi\_array.unittest.TEST\_HANG\_DIR\_ENV\_VAR
+=============================================
+
+.. currentmodule:: mpi_array.unittest
+
+.. autodata:: TEST_HANG_DIR_ENV_VAR

@@ -1,30 +1,4 @@
-mpi\_array\.benchmarks\.bench\_creation
-=======================================
+﻿mpi\_array.benchmarks.bench\_creation
+=====================================
 
 .. automodule:: mpi_array.benchmarks.bench_creation
-
-   
-   
-   
-
-   
-   
-   .. rubric:: Classes
-
-   .. autosummary::
-      :toctree: generated/
-      
-         BlockPartitionCreateBench
-         CommsAllocBench
-         CommsCreateBench
-         CreateBench
-         MangoCreateBench
-         MpiArrayCreateBench
-         MpiArrayCreateLikeBench
-         NumpyCreateBench
-   
-   
-
-   
-   
-   

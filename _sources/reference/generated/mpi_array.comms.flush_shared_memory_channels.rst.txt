@@ -1,0 +1,6 @@
+﻿mpi\_array.comms.flush\_shared\_memory\_channels
+================================================
+
+.. currentmodule:: mpi_array.comms
+
+.. autofunction:: flush_shared_memory_channels

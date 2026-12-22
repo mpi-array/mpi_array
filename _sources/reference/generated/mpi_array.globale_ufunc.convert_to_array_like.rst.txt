@@ -1,0 +1,6 @@
+﻿mpi\_array.globale\_ufunc.convert\_to\_array\_like
+==================================================
+
+.. currentmodule:: mpi_array.globale_ufunc
+
+.. autofunction:: convert_to_array_like

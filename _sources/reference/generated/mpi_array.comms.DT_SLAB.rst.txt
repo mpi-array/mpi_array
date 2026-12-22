@@ -1,5 +1,5 @@
-mpi\_array\.comms\.DT\_SLAB
-===========================
+﻿mpi\_array.comms.DT\_SLAB
+=========================
 
 .. currentmodule:: mpi_array.comms
 

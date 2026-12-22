@@ -1,24 +1,24 @@
-mpi_array.globale.PerAxisRmaHaloUpdater
-=======================================
+﻿mpi\_array.globale.PerAxisRmaHaloUpdater
+========================================
 
 .. currentmodule:: mpi_array.globale
 
 .. autoclass:: PerAxisRmaHaloUpdater
+   :members:
+   :undoc-members:
+   :special-members: __enter__, __exit__, __del__, __getitem__, __setitem__, __array_ufunc__
 
    
-
    
    .. rubric:: Methods
 
    .. autosummary::
-      :toctree: generated/methods
-
+      :nosignatures:
    
-      ~PerAxisRmaHaloUpdater.__init__
       ~PerAxisRmaHaloUpdater.calc_halo_updates
+      ~PerAxisRmaHaloUpdater.calc_have_axis_updates
       ~PerAxisRmaHaloUpdater.do_update_halos
       ~PerAxisRmaHaloUpdater.update_halos
-   
    
 
    
@@ -26,16 +26,14 @@ mpi_array.globale.PerAxisRmaHaloUpdater
    .. rubric:: Attributes
 
    .. autosummary::
-      :toctree: generated/attribs
    
       ~PerAxisRmaHaloUpdater.HI
       ~PerAxisRmaHaloUpdater.LO
+      ~PerAxisRmaHaloUpdater.distribution
       ~PerAxisRmaHaloUpdater.dst_buffer
       ~PerAxisRmaHaloUpdater.dtype
       ~PerAxisRmaHaloUpdater.halo_updates
+      ~PerAxisRmaHaloUpdater.inter_locale_rank
       ~PerAxisRmaHaloUpdater.locale_extents
       ~PerAxisRmaHaloUpdater.order
-      ~PerAxisRmaHaloUpdater.rank_logger
-      ~PerAxisRmaHaloUpdater.root_logger
-   
    

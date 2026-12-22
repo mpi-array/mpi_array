@@ -1,5 +1,5 @@
-mpi\_array\.license\.copyright
-==============================
+﻿mpi\_array.license.copyright
+============================
 
 .. currentmodule:: mpi_array.license
 

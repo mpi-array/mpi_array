@@ -1,28 +1,22 @@
-mpi_array.distribution.BlockPartition
-=====================================
+﻿mpi\_array.distribution.BlockPartition
+======================================
 
 .. currentmodule:: mpi_array.distribution
 
 .. autoclass:: BlockPartition
+   :members:
+   :undoc-members:
+   :special-members: __enter__, __exit__, __del__, __getitem__, __setitem__, __array_ufunc__
 
    
-
    
    .. rubric:: Methods
 
    .. autosummary::
-      :toctree: generated/methods
-
+      :nosignatures:
    
-      ~BlockPartition.__init__
-      ~BlockPartition.create_globale_extent
-      ~BlockPartition.create_locale_extents
-      ~BlockPartition.create_struct_locale_extents
-      ~BlockPartition.get_extent_for_rank
-      ~BlockPartition.get_peer_rank
+      ~BlockPartition.get_extent_for_cart_coord
       ~BlockPartition.initialise_struct_locale_extents
-      ~BlockPartition.initialise_struct_locale_extents_halos
-   
    
 
    
@@ -30,15 +24,6 @@ mpi_array.distribution.BlockPartition
    .. rubric:: Attributes
 
    .. autosummary::
-      :toctree: generated/attribs
    
-      ~BlockPartition.HI
-      ~BlockPartition.LO
-      ~BlockPartition.globale_extent
-      ~BlockPartition.halo
-      ~BlockPartition.locale_extents
-      ~BlockPartition.num_locales
-      ~BlockPartition.peer_ranks_per_locale
-      ~BlockPartition.struct_locale_extents
-   
+      ~BlockPartition.dims
    

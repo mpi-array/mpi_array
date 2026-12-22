@@ -1,5 +1,5 @@
-mpi\_array\.globale\_creation\.ones
-===================================
+﻿mpi\_array.globale\_creation.ones
+=================================
 
 .. currentmodule:: mpi_array.globale_creation
 

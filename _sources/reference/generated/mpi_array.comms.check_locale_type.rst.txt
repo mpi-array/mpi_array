@@ -1,0 +1,6 @@
+﻿mpi\_array.comms.check\_locale\_type
+====================================
+
+.. currentmodule:: mpi_array.comms
+
+.. autofunction:: check_locale_type

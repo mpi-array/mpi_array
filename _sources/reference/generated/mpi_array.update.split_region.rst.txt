@@ -1,0 +1,6 @@
+﻿mpi\_array.update.split\_region
+===============================
+
+.. currentmodule:: mpi_array.update
+
+.. autofunction:: split_region

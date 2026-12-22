@@ -1,0 +1,6 @@
+﻿mpi\_array.logging.get\_handlers
+================================
+
+.. currentmodule:: mpi_array.logging
+
+.. autofunction:: get_handlers

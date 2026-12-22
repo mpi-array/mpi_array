@@ -1,5 +1,5 @@
-mpi\_array\.benchmarks\.benchmark\.run\_main
-============================================
+mpi\_array.benchmarks.benchmark.run\_main
+=========================================
 
 .. currentmodule:: mpi_array.benchmarks.benchmark
 

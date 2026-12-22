@@ -1,0 +1,6 @@
+﻿mpi\_array.comms.can\_free\_in\_del
+===================================
+
+.. currentmodule:: mpi_array.comms
+
+.. autofunction:: can_free_in_del

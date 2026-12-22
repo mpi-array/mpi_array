@@ -1,5 +1,5 @@
-mpi\_array\.types\.to\_datatype
-===============================
+﻿mpi\_array.types.to\_datatype
+=============================
 
 .. currentmodule:: mpi_array.types
 

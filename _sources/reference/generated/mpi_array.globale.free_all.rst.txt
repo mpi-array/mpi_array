@@ -1,0 +1,6 @@
+﻿mpi\_array.globale.free\_all
+============================
+
+.. currentmodule:: mpi_array.globale
+
+.. autofunction:: free_all

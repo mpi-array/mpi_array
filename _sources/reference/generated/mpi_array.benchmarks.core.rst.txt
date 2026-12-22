@@ -1,0 +1,4 @@
+﻿mpi\_array.benchmarks.core
+==========================
+
+.. automodule:: mpi_array.benchmarks.core

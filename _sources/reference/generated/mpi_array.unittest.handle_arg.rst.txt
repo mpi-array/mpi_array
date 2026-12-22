@@ -1,0 +1,6 @@
+﻿mpi\_array.unittest.handle\_arg
+===============================
+
+.. currentmodule:: mpi_array.unittest
+
+.. autofunction:: handle_arg

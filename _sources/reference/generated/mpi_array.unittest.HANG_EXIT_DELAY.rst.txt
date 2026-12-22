@@ -1,0 +1,6 @@
+﻿mpi\_array.unittest.HANG\_EXIT\_DELAY
+=====================================
+
+.. currentmodule:: mpi_array.unittest
+
+.. autodata:: HANG_EXIT_DELAY

@@ -1,6 +1,0 @@
-mpi\_array\.distribution\.CartLocaleExtent\.start
-=================================================
-
-.. currentmodule:: mpi_array.distribution
-
-.. autoattribute:: CartLocaleExtent.start

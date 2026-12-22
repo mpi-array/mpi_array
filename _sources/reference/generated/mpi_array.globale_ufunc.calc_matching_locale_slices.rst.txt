@@ -1,0 +1,6 @@
+﻿mpi\_array.globale\_ufunc.calc\_matching\_locale\_slices
+========================================================
+
+.. currentmodule:: mpi_array.globale_ufunc
+
+.. autofunction:: calc_matching_locale_slices

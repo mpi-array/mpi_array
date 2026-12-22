@@ -1,18 +1,19 @@
-mpi_array.globale.gndarray
-==========================
+﻿mpi\_array.globale.gndarray
+===========================
 
 .. currentmodule:: mpi_array.globale
 
 .. autoclass:: gndarray
+   :members:
+   :undoc-members:
+   :special-members: __enter__, __exit__, __del__, __getitem__, __setitem__, __array_ufunc__
 
    
-
    
    .. rubric:: Methods
 
    .. autosummary::
-      :toctree: generated/methods
-
+      :nosignatures:
    
       ~gndarray.all
       ~gndarray.calculate_copyfrom_updates
@@ -30,14 +31,12 @@ mpi_array.globale.gndarray
       ~gndarray.reshape
       ~gndarray.update
    
-   
 
    
    
    .. rubric:: Attributes
 
    .. autosummary::
-      :toctree: generated/attribs
    
       ~gndarray.comms_and_distrib
       ~gndarray.distribution
@@ -48,6 +47,8 @@ mpi_array.globale.gndarray
       ~gndarray.ndim
       ~gndarray.num_locales
       ~gndarray.order
+      ~gndarray.rank_globale_slice_h
+      ~gndarray.rank_globale_slice_n
       ~gndarray.rank_logger
       ~gndarray.rank_view_h
       ~gndarray.rank_view_n
@@ -57,5 +58,4 @@ mpi_array.globale.gndarray
       ~gndarray.this_locale
       ~gndarray.view_h
       ~gndarray.view_n
-   
    

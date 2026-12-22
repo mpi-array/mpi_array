@@ -1,0 +1,6 @@
+﻿mpi\_array.unittest.get\_test\_timeout
+======================================
+
+.. currentmodule:: mpi_array.unittest
+
+.. autofunction:: get_test_timeout

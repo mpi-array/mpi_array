@@ -1,0 +1,6 @@
+﻿mpi\_array.comms.get\_shared\_memory\_comm
+==========================================
+
+.. currentmodule:: mpi_array.comms
+
+.. autofunction:: get_shared_memory_comm

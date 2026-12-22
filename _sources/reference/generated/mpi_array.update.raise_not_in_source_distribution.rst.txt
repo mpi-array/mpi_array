@@ -1,0 +1,6 @@
+﻿mpi\_array.update.raise\_not\_in\_source\_distribution
+======================================================
+
+.. currentmodule:: mpi_array.update
+
+.. autofunction:: raise_not_in_source_distribution

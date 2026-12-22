@@ -1,0 +1,6 @@
+mpi\_array.benchmarks.utils.misc.update\_sys\_path
+==================================================
+
+.. currentmodule:: mpi_array.benchmarks.utils.misc
+
+.. autofunction:: update_sys_path

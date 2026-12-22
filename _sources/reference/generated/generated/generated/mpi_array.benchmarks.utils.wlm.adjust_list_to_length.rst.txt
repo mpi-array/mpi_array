@@ -1,0 +1,6 @@
+mpi\_array.benchmarks.utils.wlm.adjust\_list\_to\_length
+========================================================
+
+.. currentmodule:: mpi_array.benchmarks.utils.wlm
+
+.. autofunction:: adjust_list_to_length

@@ -1,5 +1,5 @@
-mpi\_array\.benchmarks\.benchmark\.get\_source\_code
-====================================================
+mpi\_array.benchmarks.benchmark.get\_source\_code
+=================================================
 
 .. currentmodule:: mpi_array.benchmarks.benchmark
 

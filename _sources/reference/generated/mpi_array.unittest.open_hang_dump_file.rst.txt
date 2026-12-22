@@ -1,0 +1,6 @@
+﻿mpi\_array.unittest.open\_hang\_dump\_file
+==========================================
+
+.. currentmodule:: mpi_array.unittest
+
+.. autofunction:: open_hang_dump_file

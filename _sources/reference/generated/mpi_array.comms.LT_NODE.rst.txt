@@ -1,5 +1,5 @@
-mpi\_array\.comms\.LT\_NODE
-===========================
+﻿mpi\_array.comms.LT\_NODE
+=========================
 
 .. currentmodule:: mpi_array.comms
 

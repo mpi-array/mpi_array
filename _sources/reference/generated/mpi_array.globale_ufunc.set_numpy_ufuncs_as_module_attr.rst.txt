@@ -1,0 +1,6 @@
+﻿mpi\_array.globale\_ufunc.set\_numpy\_ufuncs\_as\_module\_attr
+==============================================================
+
+.. currentmodule:: mpi_array.globale_ufunc
+
+.. autofunction:: set_numpy_ufuncs_as_module_attr

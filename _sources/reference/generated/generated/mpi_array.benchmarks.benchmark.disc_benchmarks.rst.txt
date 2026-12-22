@@ -1,5 +1,5 @@
-mpi\_array\.benchmarks\.benchmark\.disc\_benchmarks
-===================================================
+mpi\_array.benchmarks.benchmark.disc\_benchmarks
+================================================
 
 .. currentmodule:: mpi_array.benchmarks.benchmark
 

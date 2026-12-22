@@ -1,5 +1,5 @@
-mpi\_array\.utils\.log\_memory\_alloc
-=====================================
+﻿mpi\_array.utils.log\_memory\_alloc
+===================================
 
 .. currentmodule:: mpi_array.utils
 

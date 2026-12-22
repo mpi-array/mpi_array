@@ -1,5 +1,5 @@
-mpi\_array\.benchmarks\.benchmark\.create\_runner\_argument\_parser
-===================================================================
+mpi\_array.benchmarks.benchmark.create\_runner\_argument\_parser
+================================================================
 
 .. currentmodule:: mpi_array.benchmarks.benchmark
 

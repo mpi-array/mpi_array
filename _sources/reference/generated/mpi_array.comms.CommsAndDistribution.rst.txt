@@ -1,21 +1,13 @@
-mpi_array.comms.CommsAndDistribution
-====================================
+﻿mpi\_array.comms.CommsAndDistribution
+=====================================
 
 .. currentmodule:: mpi_array.comms
 
 .. autoclass:: CommsAndDistribution
+   :members:
+   :undoc-members:
+   :special-members: __enter__, __exit__, __del__, __getitem__, __setitem__, __array_ufunc__
 
-   
-
-   
-   .. rubric:: Methods
-
-   .. autosummary::
-      :toctree: generated/methods
-
-   
-      ~CommsAndDistribution.count
-      ~CommsAndDistribution.index
    
    
 
@@ -24,10 +16,8 @@ mpi_array.comms.CommsAndDistribution
    .. rubric:: Attributes
 
    .. autosummary::
-      :toctree: generated/attribs
    
       ~CommsAndDistribution.distribution
       ~CommsAndDistribution.locale_comms
       ~CommsAndDistribution.this_locale
-   
    

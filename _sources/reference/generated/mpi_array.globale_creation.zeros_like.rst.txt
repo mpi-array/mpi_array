@@ -1,5 +1,5 @@
-mpi\_array\.globale\_creation\.zeros\_like
-==========================================
+﻿mpi\_array.globale\_creation.zeros\_like
+========================================
 
 .. currentmodule:: mpi_array.globale_creation
 

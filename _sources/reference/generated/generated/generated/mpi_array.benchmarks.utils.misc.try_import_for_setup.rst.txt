@@ -1,0 +1,6 @@
+mpi\_array.benchmarks.utils.misc.try\_import\_for\_setup
+========================================================
+
+.. currentmodule:: mpi_array.benchmarks.utils.misc
+
+.. autofunction:: try_import_for_setup

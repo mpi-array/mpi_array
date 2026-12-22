@@ -1,0 +1,6 @@
+﻿mpi\_array.unittest.cancel\_hang\_detection
+===========================================
+
+.. currentmodule:: mpi_array.unittest
+
+.. autofunction:: cancel_hang_detection

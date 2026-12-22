@@ -1,0 +1,6 @@
+﻿mpi\_array.comms.get\_canonical\_dims
+=====================================
+
+.. currentmodule:: mpi_array.comms
+
+.. autofunction:: get_canonical_dims

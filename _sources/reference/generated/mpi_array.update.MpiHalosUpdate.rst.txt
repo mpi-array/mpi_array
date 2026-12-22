@@ -1,0 +1,22 @@
+﻿mpi\_array.update.MpiHalosUpdate
+================================
+
+.. currentmodule:: mpi_array.update
+
+.. autoclass:: MpiHalosUpdate
+   :members:
+   :undoc-members:
+   :special-members: __enter__, __exit__, __del__, __getitem__, __setitem__, __array_ufunc__
+
+   
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :nosignatures:
+   
+      ~MpiHalosUpdate.create_single_extent_update
+   
+
+   
+   

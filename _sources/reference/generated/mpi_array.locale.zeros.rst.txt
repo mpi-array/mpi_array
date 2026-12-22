@@ -1,5 +1,5 @@
-mpi\_array\.locale\.zeros
-=========================
+﻿mpi\_array.locale.zeros
+=======================
 
 .. currentmodule:: mpi_array.locale
 

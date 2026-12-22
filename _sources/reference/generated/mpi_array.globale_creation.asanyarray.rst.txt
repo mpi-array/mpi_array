@@ -1,5 +1,5 @@
-mpi\_array\.globale\_creation\.asanyarray
-=========================================
+﻿mpi\_array.globale\_creation.asanyarray
+=======================================
 
 .. currentmodule:: mpi_array.globale_creation
 

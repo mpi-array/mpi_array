@@ -1,5 +1,5 @@
-mpi\_array\.globale\_ufunc\.gndarray\_array\_ufunc
-==================================================
+﻿mpi\_array.globale\_ufunc.gndarray\_array\_ufunc
+================================================
 
 .. currentmodule:: mpi_array.globale_ufunc
 

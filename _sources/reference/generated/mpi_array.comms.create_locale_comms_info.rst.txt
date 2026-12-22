@@ -1,5 +1,5 @@
-mpi\_array\.comms\.create\_locale\_comms\_info
-==============================================
+﻿mpi\_array.comms.create\_locale\_comms\_info
+============================================
 
 .. currentmodule:: mpi_array.comms
 

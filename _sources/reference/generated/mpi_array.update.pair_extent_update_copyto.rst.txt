@@ -1,0 +1,6 @@
+﻿mpi\_array.update.pair\_extent\_update\_copyto
+==============================================
+
+.. currentmodule:: mpi_array.update
+
+.. autofunction:: pair_extent_update_copyto

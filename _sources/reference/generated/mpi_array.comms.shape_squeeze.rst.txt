@@ -1,0 +1,6 @@
+﻿mpi\_array.comms.shape\_squeeze
+===============================
+
+.. currentmodule:: mpi_array.comms
+
+.. autofunction:: shape_squeeze

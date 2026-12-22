@@ -1,0 +1,6 @@
+﻿mpi\_array.locale.check\_order
+==============================
+
+.. currentmodule:: mpi_array.locale
+
+.. autofunction:: check_order

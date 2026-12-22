@@ -1,5 +1,5 @@
-mpi\_array\.init\.get\_process\_time\_timer
-===========================================
+﻿mpi\_array.init.get\_process\_time\_timer
+=========================================
 
 .. currentmodule:: mpi_array.init
 

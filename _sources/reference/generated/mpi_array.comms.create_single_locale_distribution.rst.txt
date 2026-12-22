@@ -1,5 +1,5 @@
-mpi\_array\.comms\.create\_single\_locale\_distribution
-=======================================================
+﻿mpi\_array.comms.create\_single\_locale\_distribution
+=====================================================
 
 .. currentmodule:: mpi_array.comms
 

@@ -1,0 +1,6 @@
+﻿mpi\_array.globale\_ufunc.check\_equivalent\_inter\_locale\_comms
+=================================================================
+
+.. currentmodule:: mpi_array.globale_ufunc
+
+.. autofunction:: check_equivalent_inter_locale_comms

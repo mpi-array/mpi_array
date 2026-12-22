@@ -1,0 +1,6 @@
+﻿mpi\_array.comms.reshape\_comms\_distribution
+=============================================
+
+.. currentmodule:: mpi_array.comms
+
+.. autofunction:: reshape_comms_distribution

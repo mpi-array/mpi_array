@@ -1,22 +1,21 @@
-mpi_array.update.PairExtentUpdate
-=================================
+﻿mpi\_array.update.PairExtentUpdate
+==================================
 
 .. currentmodule:: mpi_array.update
 
 .. autoclass:: PairExtentUpdate
+   :members:
+   :undoc-members:
+   :special-members: __enter__, __exit__, __del__, __getitem__, __setitem__, __array_ufunc__
 
    
-
    
    .. rubric:: Methods
 
    .. autosummary::
-      :toctree: generated/methods
-
+      :nosignatures:
    
-      ~PairExtentUpdate.__init__
       ~PairExtentUpdate.copyto
-   
    
 
    
@@ -24,11 +23,7 @@ mpi_array.update.PairExtentUpdate
    .. rubric:: Attributes
 
    .. autosummary::
-      :toctree: generated/attribs
    
-      ~PairExtentUpdate.dst_extent
       ~PairExtentUpdate.dst_update_extent
-      ~PairExtentUpdate.src_extent
       ~PairExtentUpdate.src_update_extent
-   
    

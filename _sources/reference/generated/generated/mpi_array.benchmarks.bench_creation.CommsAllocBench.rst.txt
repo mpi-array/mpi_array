@@ -1,27 +1,24 @@
-mpi_array.benchmarks.bench_creation.CommsAllocBench
-===================================================
+mpi\_array.benchmarks.bench\_creation.CommsAllocBench
+=====================================================
 
 .. currentmodule:: mpi_array.benchmarks.bench_creation
 
 .. autoclass:: CommsAllocBench
+   :members:
+   :undoc-members:
+   :special-members: __enter__, __exit__, __del__, __getitem__, __setitem__, __array_ufunc__
 
    
-
    
    .. rubric:: Methods
 
    .. autosummary::
-      :toctree: generated/methods
-
+      :nosignatures:
    
-      ~CommsAllocBench.__init__
       ~CommsAllocBench.free
-      ~CommsAllocBench.free_mpi_array_obj
-      ~CommsAllocBench.get_globale_shape
       ~CommsAllocBench.setup
       ~CommsAllocBench.teardown
       ~CommsAllocBench.time_alloc_locale_buffer
-   
    
 
    
@@ -29,15 +26,7 @@ mpi_array.benchmarks.bench_creation.CommsAllocBench
    .. rubric:: Attributes
 
    .. autosummary::
-      :toctree: generated/attribs
    
-      ~CommsAllocBench.cart_comm_dims
-      ~CommsAllocBench.goal_time
       ~CommsAllocBench.locale_comms
-      ~CommsAllocBench.module
-      ~CommsAllocBench.param_names
       ~CommsAllocBench.params
-      ~CommsAllocBench.repeat
-      ~CommsAllocBench.warmup_time
-   
    

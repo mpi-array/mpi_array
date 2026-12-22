@@ -1,0 +1,6 @@
+﻿mpi\_array.comms.deferred\_frees
+================================
+
+.. currentmodule:: mpi_array.comms
+
+.. autodata:: deferred_frees

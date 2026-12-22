@@ -1,0 +1,1006 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>mpi_array.globale_ufunc.is_python_scalar &mdash; mpi_array 0.1.0dev1-316-ga3e71ed documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=8358c54b"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="mpi_array.globale_ufunc.set_numpy_ufuncs_as_module_attr" href="mpi_array.globale_ufunc.set_numpy_ufuncs_as_module_attr.html" />
+    <link rel="prev" title="mpi_array.globale_ufunc.convert_to_array_like" href="mpi_array.globale_ufunc.convert_to_array_like.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            mpi_array
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Read Me</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../about/index.html">Introduction</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../about/index.html#features">Features</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../about/index.html#installation">Installation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../about/index.html#quick-start">Quick start</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../about/index.html#running">Running</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../about/index.html#documentation">Documentation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../about/index.html#testing">Testing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../about/index.html#related-work">Related work</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../about/index.html#source-code">Source code</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../about/index.html#license">License</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Tutorial</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../tutorial/index.html">Smoothing an array with a halo</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#how-it-works">How it works</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#locales-tiles-and-halos">Locales, tiles and halos</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../tutorial/index.html#the-globale-array-and-the-locales">The globale array and the locales</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../tutorial/index.html#views-of-the-elements">Views of the elements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../tutorial/index.html#halos">Halos</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../tutorial/index.html#communicators">Communicators</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#choosing-a-distribution">Choosing a distribution</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#example-smoothing-an-image">Example: smoothing an image</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#collective-calls-and-synchronisation">Collective calls and synchronisation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#freeing-arrays">Freeing arrays</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#performance-and-memory">Performance and memory</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#next-steps">Next steps</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../mpi_array.html">The <code class="xref py py-mod docutils literal notranslate"><span class="pre">mpi_array</span></code> Package</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array.html#classes">Classes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array.html#array-creation">Array Creation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array.html#functions">Functions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array.html#ufuncs">Ufuncs</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../mpi_array_benchmarks.html">The <code class="xref py py-mod docutils literal notranslate"><span class="pre">mpi_array.benchmarks</span></code> Package</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_benchmarks.html#modules">Modules</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.benchmarks.benchmark.html">mpi_array.benchmarks.benchmark</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.benchmarks.benchmark.html#classes">Classes</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.benchmarks.benchmark.html#functions">Functions</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.benchmarks.bench_creation.html">mpi_array.benchmarks.bench_creation</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="generated/mpi_array.benchmarks.bench_creation.CreateBench.html">mpi_array.benchmarks.bench_creation.CreateBench</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/mpi_array.benchmarks.bench_creation.NumpyCreateBench.html">mpi_array.benchmarks.bench_creation.NumpyCreateBench</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/mpi_array.benchmarks.bench_creation.MpiArrayCreateBench.html">mpi_array.benchmarks.bench_creation.MpiArrayCreateBench</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/mpi_array.benchmarks.bench_creation.MpiArrayCreateLikeBench.html">mpi_array.benchmarks.bench_creation.MpiArrayCreateLikeBench</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/mpi_array.benchmarks.bench_creation.BlockPartitionCreateBench.html">mpi_array.benchmarks.bench_creation.BlockPartitionCreateBench</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/mpi_array.benchmarks.bench_creation.CommsCreateBench.html">mpi_array.benchmarks.bench_creation.CommsCreateBench</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/mpi_array.benchmarks.bench_creation.CommsAllocBench.html">mpi_array.benchmarks.bench_creation.CommsAllocBench</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/mpi_array.benchmarks.bench_creation.MangoCreateBench.html">mpi_array.benchmarks.bench_creation.MangoCreateBench</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.benchmarks.bench_ufunc.html">mpi_array.benchmarks.bench_ufunc</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="generated/mpi_array.benchmarks.bench_ufunc.UfuncBench.html">mpi_array.benchmarks.bench_ufunc.UfuncBench</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/mpi_array.benchmarks.bench_ufunc.NumpyUfuncBench.html">mpi_array.benchmarks.bench_ufunc.NumpyUfuncBench</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/mpi_array.benchmarks.bench_ufunc.MpiArrayUfuncBench.html">mpi_array.benchmarks.bench_ufunc.MpiArrayUfuncBench</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/mpi_array.benchmarks.bench_ufunc.create_ufunc_bench.html">mpi_array.benchmarks.bench_ufunc.create_ufunc_bench</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/mpi_array.benchmarks.bench_ufunc.create_ufunc_benchmarks.html">mpi_array.benchmarks.bench_ufunc.create_ufunc_benchmarks</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/mpi_array.benchmarks.bench_ufunc.find_scipy_ufuncs.html">mpi_array.benchmarks.bench_ufunc.find_scipy_ufuncs</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.benchmarks.bench_update.html">mpi_array.benchmarks.bench_update</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="generated/mpi_array.benchmarks.bench_update.CopytoBench.html">mpi_array.benchmarks.bench_update.CopytoBench</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/mpi_array.benchmarks.bench_update.HaloUpdateBench.html">mpi_array.benchmarks.bench_update.HaloUpdateBench</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/mpi_array.benchmarks.bench_update.RedistributePlanBench.html">mpi_array.benchmarks.bench_update.RedistributePlanBench</a></li>
+<li class="toctree-l4"><a class="reference internal" href="generated/mpi_array.benchmarks.bench_update.HaloPlanBench.html">mpi_array.benchmarks.bench_update.HaloPlanBench</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.benchmarks.core.html">mpi_array.benchmarks.core</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="generated/mpi_array.benchmarks.core.Bench.html">mpi_array.benchmarks.core.Bench</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.benchmarks.utils.html">mpi_array.benchmarks.utils</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.benchmarks.utils.html#modules">Modules</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../mpi_array_comms.html">The <code class="xref py py-mod docutils literal notranslate"><span class="pre">mpi_array.comms</span></code> Module</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_comms.html#classes">Classes</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.LocaleCommsInfo.html">mpi_array.comms.LocaleCommsInfo</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.LocaleCommsInfo.html#mpi_array.comms.LocaleCommsInfo"><code class="docutils literal notranslate"><span class="pre">LocaleCommsInfo</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.LocaleComms.html">mpi_array.comms.LocaleComms</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.LocaleComms.html#mpi_array.comms.LocaleComms"><code class="docutils literal notranslate"><span class="pre">LocaleComms</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.CartLocaleCommsInfo.html">mpi_array.comms.CartLocaleCommsInfo</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.CartLocaleCommsInfo.html#mpi_array.comms.CartLocaleCommsInfo"><code class="docutils literal notranslate"><span class="pre">CartLocaleCommsInfo</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.CartLocaleComms.html">mpi_array.comms.CartLocaleComms</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.CartLocaleComms.html#mpi_array.comms.CartLocaleComms"><code class="docutils literal notranslate"><span class="pre">CartLocaleComms</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.CommsAndDistribution.html">mpi_array.comms.CommsAndDistribution</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.CommsAndDistribution.html#mpi_array.comms.CommsAndDistribution"><code class="docutils literal notranslate"><span class="pre">CommsAndDistribution</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.ThisLocaleInfo.html">mpi_array.comms.ThisLocaleInfo</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.ThisLocaleInfo.html#mpi_array.comms.ThisLocaleInfo"><code class="docutils literal notranslate"><span class="pre">ThisLocaleInfo</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.RmaWindowBuffer.html">mpi_array.comms.RmaWindowBuffer</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.RmaWindowBuffer.html#mpi_array.comms.RmaWindowBuffer"><code class="docutils literal notranslate"><span class="pre">RmaWindowBuffer</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.DeferredFrees.html">mpi_array.comms.DeferredFrees</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.DeferredFrees.html#mpi_array.comms.DeferredFrees"><code class="docutils literal notranslate"><span class="pre">DeferredFrees</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.WindowFree.html">mpi_array.comms.WindowFree</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.WindowFree.html#mpi_array.comms.WindowFree"><code class="docutils literal notranslate"><span class="pre">WindowFree</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.CommsCache.html">mpi_array.comms.CommsCache</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.CommsCache.html#mpi_array.comms.CommsCache"><code class="docutils literal notranslate"><span class="pre">CommsCache</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_comms.html#factory-functions">Factory Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.create_locale_comms_info.html">mpi_array.comms.create_locale_comms_info</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.create_locale_comms_info.html#mpi_array.comms.create_locale_comms_info"><code class="docutils literal notranslate"><span class="pre">create_locale_comms_info()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.get_locale_comms_info.html">mpi_array.comms.get_locale_comms_info</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.get_locale_comms_info.html#mpi_array.comms.get_locale_comms_info"><code class="docutils literal notranslate"><span class="pre">get_locale_comms_info()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.create_cart_locale_comms_info.html">mpi_array.comms.create_cart_locale_comms_info</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.create_cart_locale_comms_info.html#mpi_array.comms.create_cart_locale_comms_info"><code class="docutils literal notranslate"><span class="pre">create_cart_locale_comms_info()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.get_cart_locale_comms_info.html">mpi_array.comms.get_cart_locale_comms_info</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.get_cart_locale_comms_info.html#mpi_array.comms.get_cart_locale_comms_info"><code class="docutils literal notranslate"><span class="pre">get_cart_locale_comms_info()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.create_locale_comms.html">mpi_array.comms.create_locale_comms</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.create_locale_comms.html#mpi_array.comms.create_locale_comms"><code class="docutils literal notranslate"><span class="pre">create_locale_comms()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.create_block_distribution.html">mpi_array.comms.create_block_distribution</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.create_block_distribution.html#mpi_array.comms.create_block_distribution"><code class="docutils literal notranslate"><span class="pre">create_block_distribution()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.create_cloned_distribution.html">mpi_array.comms.create_cloned_distribution</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.create_cloned_distribution.html#mpi_array.comms.create_cloned_distribution"><code class="docutils literal notranslate"><span class="pre">create_cloned_distribution()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.create_single_locale_distribution.html">mpi_array.comms.create_single_locale_distribution</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.create_single_locale_distribution.html#mpi_array.comms.create_single_locale_distribution"><code class="docutils literal notranslate"><span class="pre">create_single_locale_distribution()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.create_distribution.html">mpi_array.comms.create_distribution</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.create_distribution.html#mpi_array.comms.create_distribution"><code class="docutils literal notranslate"><span class="pre">create_distribution()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_comms.html#functions">Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.agree_on_error.html">mpi_array.comms.agree_on_error</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.agree_on_error.html#mpi_array.comms.agree_on_error"><code class="docutils literal notranslate"><span class="pre">agree_on_error()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.get_canonical_dims.html">mpi_array.comms.get_canonical_dims</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.get_canonical_dims.html#mpi_array.comms.get_canonical_dims"><code class="docutils literal notranslate"><span class="pre">get_canonical_dims()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.flush_shared_memory_channels.html">mpi_array.comms.flush_shared_memory_channels</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.flush_shared_memory_channels.html#mpi_array.comms.flush_shared_memory_channels"><code class="docutils literal notranslate"><span class="pre">flush_shared_memory_channels()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.get_shared_memory_comm.html">mpi_array.comms.get_shared_memory_comm</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.get_shared_memory_comm.html#mpi_array.comms.get_shared_memory_comm"><code class="docutils literal notranslate"><span class="pre">get_shared_memory_comm()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.get_win_memory.html">mpi_array.comms.get_win_memory</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.get_win_memory.html#mpi_array.comms.get_win_memory"><code class="docutils literal notranslate"><span class="pre">get_win_memory()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.can_free_in_del.html">mpi_array.comms.can_free_in_del</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.can_free_in_del.html#mpi_array.comms.can_free_in_del"><code class="docutils literal notranslate"><span class="pre">can_free_in_del()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.reshape_comms_distribution.html">mpi_array.comms.reshape_comms_distribution</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.reshape_comms_distribution.html#mpi_array.comms.reshape_comms_distribution"><code class="docutils literal notranslate"><span class="pre">reshape_comms_distribution()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.shape_squeeze.html">mpi_array.comms.shape_squeeze</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.shape_squeeze.html#mpi_array.comms.shape_squeeze"><code class="docutils literal notranslate"><span class="pre">shape_squeeze()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.check_distrib_type.html">mpi_array.comms.check_distrib_type</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.check_distrib_type.html#mpi_array.comms.check_distrib_type"><code class="docutils literal notranslate"><span class="pre">check_distrib_type()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.check_locale_type.html">mpi_array.comms.check_locale_type</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.check_locale_type.html#mpi_array.comms.check_locale_type"><code class="docutils literal notranslate"><span class="pre">check_locale_type()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.mpi_version.html">mpi_array.comms.mpi_version</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.mpi_version.html#mpi_array.comms.mpi_version"><code class="docutils literal notranslate"><span class="pre">mpi_version()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_comms.html#attributes">Attributes</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.LT_PROCESS.html">mpi_array.comms.LT_PROCESS</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.LT_PROCESS.html#mpi_array.comms.LT_PROCESS"><code class="docutils literal notranslate"><span class="pre">LT_PROCESS</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.LT_NODE.html">mpi_array.comms.LT_NODE</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.LT_NODE.html#mpi_array.comms.LT_NODE"><code class="docutils literal notranslate"><span class="pre">LT_NODE</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.DT_BLOCK.html">mpi_array.comms.DT_BLOCK</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.DT_BLOCK.html#mpi_array.comms.DT_BLOCK"><code class="docutils literal notranslate"><span class="pre">DT_BLOCK</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.DT_SLAB.html">mpi_array.comms.DT_SLAB</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.DT_SLAB.html#mpi_array.comms.DT_SLAB"><code class="docutils literal notranslate"><span class="pre">DT_SLAB</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.DT_CLONED.html">mpi_array.comms.DT_CLONED</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.DT_CLONED.html#mpi_array.comms.DT_CLONED"><code class="docutils literal notranslate"><span class="pre">DT_CLONED</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.DT_SINGLE_LOCALE.html">mpi_array.comms.DT_SINGLE_LOCALE</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.DT_SINGLE_LOCALE.html#mpi_array.comms.DT_SINGLE_LOCALE"><code class="docutils literal notranslate"><span class="pre">DT_SINGLE_LOCALE</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.deferred_frees.html">mpi_array.comms.deferred_frees</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.deferred_frees.html#mpi_array.comms.deferred_frees"><code class="docutils literal notranslate"><span class="pre">deferred_frees</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../mpi_array_distribution.html">The <code class="xref py py-mod docutils literal notranslate"><span class="pre">mpi_array.distribution</span></code> Module</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_distribution.html#classes">Classes</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.distribution.GlobaleExtent.html">mpi_array.distribution.GlobaleExtent</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.distribution.GlobaleExtent.html#mpi_array.distribution.GlobaleExtent"><code class="docutils literal notranslate"><span class="pre">GlobaleExtent</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.distribution.ScalarGlobaleExtent.html">mpi_array.distribution.ScalarGlobaleExtent</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.distribution.ScalarGlobaleExtent.html#mpi_array.distribution.ScalarGlobaleExtent"><code class="docutils literal notranslate"><span class="pre">ScalarGlobaleExtent</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.distribution.HaloSubExtent.html">mpi_array.distribution.HaloSubExtent</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.distribution.HaloSubExtent.html#mpi_array.distribution.HaloSubExtent"><code class="docutils literal notranslate"><span class="pre">HaloSubExtent</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.distribution.LocaleExtent.html">mpi_array.distribution.LocaleExtent</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.distribution.LocaleExtent.html#mpi_array.distribution.LocaleExtent"><code class="docutils literal notranslate"><span class="pre">LocaleExtent</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.distribution.CartLocaleExtent.html">mpi_array.distribution.CartLocaleExtent</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.distribution.CartLocaleExtent.html#mpi_array.distribution.CartLocaleExtent"><code class="docutils literal notranslate"><span class="pre">CartLocaleExtent</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.distribution.ScalarLocaleExtent.html">mpi_array.distribution.ScalarLocaleExtent</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.distribution.ScalarLocaleExtent.html#mpi_array.distribution.ScalarLocaleExtent"><code class="docutils literal notranslate"><span class="pre">ScalarLocaleExtent</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.distribution.Distribution.html">mpi_array.distribution.Distribution</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.distribution.Distribution.html#mpi_array.distribution.Distribution"><code class="docutils literal notranslate"><span class="pre">Distribution</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.distribution.ClonedDistribution.html">mpi_array.distribution.ClonedDistribution</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.distribution.ClonedDistribution.html#mpi_array.distribution.ClonedDistribution"><code class="docutils literal notranslate"><span class="pre">ClonedDistribution</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.distribution.SingleLocaleDistribution.html">mpi_array.distribution.SingleLocaleDistribution</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.distribution.SingleLocaleDistribution.html#mpi_array.distribution.SingleLocaleDistribution"><code class="docutils literal notranslate"><span class="pre">SingleLocaleDistribution</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.distribution.BlockPartition.html">mpi_array.distribution.BlockPartition</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.distribution.BlockPartition.html#mpi_array.distribution.BlockPartition"><code class="docutils literal notranslate"><span class="pre">BlockPartition</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_distribution.html#functions">Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.distribution.convert_slice_split_to_struct.html">mpi_array.distribution.convert_slice_split_to_struct</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.distribution.convert_slice_split_to_struct.html#mpi_array.distribution.convert_slice_split_to_struct"><code class="docutils literal notranslate"><span class="pre">convert_slice_split_to_struct()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../mpi_array_globale.html">The <code class="xref py py-mod docutils literal notranslate"><span class="pre">mpi_array.globale</span></code> Module</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_globale.html#classes">Classes</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale.gndarray.html">mpi_array.globale.gndarray</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale.gndarray.html#mpi_array.globale.gndarray"><code class="docutils literal notranslate"><span class="pre">gndarray</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale.PerAxisRmaHaloUpdater.html">mpi_array.globale.PerAxisRmaHaloUpdater</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale.PerAxisRmaHaloUpdater.html#mpi_array.globale.PerAxisRmaHaloUpdater"><code class="docutils literal notranslate"><span class="pre">PerAxisRmaHaloUpdater</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale.RmaRedistributeUpdater.html">mpi_array.globale.RmaRedistributeUpdater</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale.RmaRedistributeUpdater.html#mpi_array.globale.RmaRedistributeUpdater"><code class="docutils literal notranslate"><span class="pre">RmaRedistributeUpdater</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale.RedistributeUpdatesCache.html">mpi_array.globale.RedistributeUpdatesCache</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale.RedistributeUpdatesCache.html#mpi_array.globale.RedistributeUpdatesCache"><code class="docutils literal notranslate"><span class="pre">RedistributeUpdatesCache</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale.RankTranslator.html">mpi_array.globale.RankTranslator</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale.RankTranslator.html#mpi_array.globale.RankTranslator"><code class="docutils literal notranslate"><span class="pre">RankTranslator</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale.CommLogger.html">mpi_array.globale.CommLogger</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale.CommLogger.html#mpi_array.globale.CommLogger"><code class="docutils literal notranslate"><span class="pre">CommLogger</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_globale.html#functions">Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale.copyto.html">mpi_array.globale.copyto</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale.copyto.html#mpi_array.globale.copyto"><code class="docutils literal notranslate"><span class="pre">copyto()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale.free_all.html">mpi_array.globale.free_all</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale.free_all.html#mpi_array.globale.free_all"><code class="docutils literal notranslate"><span class="pre">free_all()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../mpi_array_globale_creation.html">The <code class="xref py py-mod docutils literal notranslate"><span class="pre">mpi_array.globale_creation</span></code> Module</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_globale_creation.html#ones-and-zeros">Ones and zeros</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale_creation.empty.html">mpi_array.globale_creation.empty</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale_creation.empty.html#mpi_array.globale_creation.empty"><code class="docutils literal notranslate"><span class="pre">empty()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale_creation.empty_like.html">mpi_array.globale_creation.empty_like</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale_creation.empty_like.html#mpi_array.globale_creation.empty_like"><code class="docutils literal notranslate"><span class="pre">empty_like()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale_creation.eye.html">mpi_array.globale_creation.eye</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale_creation.eye.html#mpi_array.globale_creation.eye"><code class="docutils literal notranslate"><span class="pre">eye()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale_creation.identity.html">mpi_array.globale_creation.identity</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale_creation.identity.html#mpi_array.globale_creation.identity"><code class="docutils literal notranslate"><span class="pre">identity()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale_creation.ones.html">mpi_array.globale_creation.ones</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale_creation.ones.html#mpi_array.globale_creation.ones"><code class="docutils literal notranslate"><span class="pre">ones()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale_creation.ones_like.html">mpi_array.globale_creation.ones_like</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale_creation.ones_like.html#mpi_array.globale_creation.ones_like"><code class="docutils literal notranslate"><span class="pre">ones_like()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale_creation.zeros.html">mpi_array.globale_creation.zeros</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale_creation.zeros.html#mpi_array.globale_creation.zeros"><code class="docutils literal notranslate"><span class="pre">zeros()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale_creation.zeros_like.html">mpi_array.globale_creation.zeros_like</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale_creation.zeros_like.html#mpi_array.globale_creation.zeros_like"><code class="docutils literal notranslate"><span class="pre">zeros_like()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale_creation.full.html">mpi_array.globale_creation.full</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale_creation.full.html#mpi_array.globale_creation.full"><code class="docutils literal notranslate"><span class="pre">full()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale_creation.full_like.html">mpi_array.globale_creation.full_like</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale_creation.full_like.html#mpi_array.globale_creation.full_like"><code class="docutils literal notranslate"><span class="pre">full_like()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_globale_creation.html#from-existing-data">From existing data</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale_creation.array.html">mpi_array.globale_creation.array</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale_creation.array.html#mpi_array.globale_creation.array"><code class="docutils literal notranslate"><span class="pre">array()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale_creation.asarray.html">mpi_array.globale_creation.asarray</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale_creation.asarray.html#mpi_array.globale_creation.asarray"><code class="docutils literal notranslate"><span class="pre">asarray()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale_creation.asanyarray.html">mpi_array.globale_creation.asanyarray</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale_creation.asanyarray.html#mpi_array.globale_creation.asanyarray"><code class="docutils literal notranslate"><span class="pre">asanyarray()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale_creation.copy.html">mpi_array.globale_creation.copy</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale_creation.copy.html#mpi_array.globale_creation.copy"><code class="docutils literal notranslate"><span class="pre">copy()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1 current"><a class="reference internal" href="../mpi_array_globale_ufunc.html">The <code class="xref py py-mod docutils literal notranslate"><span class="pre">mpi_array.globale_ufunc</span></code> Module</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_globale_ufunc.html#classes">Classes</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.html">mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.html#mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor"><code class="docutils literal notranslate"><span class="pre">GndarrayArrayUfuncExecutor</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2 current"><a class="reference internal" href="../mpi_array_globale_ufunc.html#functions">Functions</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale_ufunc.get_dtype_and_ndim.html">mpi_array.globale_ufunc.get_dtype_and_ndim</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale_ufunc.get_dtype_and_ndim.html#mpi_array.globale_ufunc.get_dtype_and_ndim"><code class="docutils literal notranslate"><span class="pre">get_dtype_and_ndim()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale_ufunc.ufunc_result_type.html">mpi_array.globale_ufunc.ufunc_result_type</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale_ufunc.ufunc_result_type.html#mpi_array.globale_ufunc.ufunc_result_type"><code class="docutils literal notranslate"><span class="pre">ufunc_result_type()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale_ufunc.broadcast_shape.html">mpi_array.globale_ufunc.broadcast_shape</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale_ufunc.broadcast_shape.html#mpi_array.globale_ufunc.broadcast_shape"><code class="docutils literal notranslate"><span class="pre">broadcast_shape()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale_ufunc.shape_extend_dims.html">mpi_array.globale_ufunc.shape_extend_dims</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale_ufunc.shape_extend_dims.html#mpi_array.globale_ufunc.shape_extend_dims"><code class="docutils literal notranslate"><span class="pre">shape_extend_dims()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale_ufunc.gndarray_array_ufunc.html">mpi_array.globale_ufunc.gndarray_array_ufunc</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale_ufunc.gndarray_array_ufunc.html#mpi_array.globale_ufunc.gndarray_array_ufunc"><code class="docutils literal notranslate"><span class="pre">gndarray_array_ufunc()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale_ufunc.get_extents.html">mpi_array.globale_ufunc.get_extents</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale_ufunc.get_extents.html#mpi_array.globale_ufunc.get_extents"><code class="docutils literal notranslate"><span class="pre">get_extents()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale_ufunc.calc_matching_locale_slices.html">mpi_array.globale_ufunc.calc_matching_locale_slices</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale_ufunc.calc_matching_locale_slices.html#mpi_array.globale_ufunc.calc_matching_locale_slices"><code class="docutils literal notranslate"><span class="pre">calc_matching_locale_slices()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale_ufunc.calc_matching_peer_rank_slices.html">mpi_array.globale_ufunc.calc_matching_peer_rank_slices</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale_ufunc.calc_matching_peer_rank_slices.html#mpi_array.globale_ufunc.calc_matching_peer_rank_slices"><code class="docutils literal notranslate"><span class="pre">calc_matching_peer_rank_slices()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale_ufunc.check_equivalent_inter_locale_comms.html">mpi_array.globale_ufunc.check_equivalent_inter_locale_comms</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale_ufunc.check_equivalent_inter_locale_comms.html#mpi_array.globale_ufunc.check_equivalent_inter_locale_comms"><code class="docutils literal notranslate"><span class="pre">check_equivalent_inter_locale_comms()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale_ufunc.convert_to_array_like.html">mpi_array.globale_ufunc.convert_to_array_like</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale_ufunc.convert_to_array_like.html#mpi_array.globale_ufunc.convert_to_array_like"><code class="docutils literal notranslate"><span class="pre">convert_to_array_like()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">mpi_array.globale_ufunc.is_python_scalar</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#mpi_array.globale_ufunc.is_python_scalar"><code class="docutils literal notranslate"><span class="pre">is_python_scalar()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.globale_ufunc.set_numpy_ufuncs_as_module_attr.html">mpi_array.globale_ufunc.set_numpy_ufuncs_as_module_attr</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.globale_ufunc.set_numpy_ufuncs_as_module_attr.html#mpi_array.globale_ufunc.set_numpy_ufuncs_as_module_attr"><code class="docutils literal notranslate"><span class="pre">set_numpy_ufuncs_as_module_attr()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_globale_ufunc.html#attributes">Attributes</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../mpi_array_globale_ufunc.html#mpi_array.globale_ufunc.gndarray_ufunc_executor_factory"><code class="docutils literal notranslate"><span class="pre">gndarray_ufunc_executor_factory</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../mpi_array_indexing.html">The <code class="xref py py-mod docutils literal notranslate"><span class="pre">mpi_array.indexing</span></code> Module</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_indexing.html#classes-and-functions">Classes and Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.indexing.IndexingExtent.html">mpi_array.indexing.IndexingExtent</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.indexing.IndexingExtent.html#mpi_array.indexing.IndexingExtent"><code class="docutils literal notranslate"><span class="pre">IndexingExtent</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.indexing.HaloIndexingExtent.html">mpi_array.indexing.HaloIndexingExtent</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.indexing.HaloIndexingExtent.html#mpi_array.indexing.HaloIndexingExtent"><code class="docutils literal notranslate"><span class="pre">HaloIndexingExtent</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.indexing.calc_intersection_split.html">mpi_array.indexing.calc_intersection_split</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.indexing.calc_intersection_split.html#mpi_array.indexing.calc_intersection_split"><code class="docutils literal notranslate"><span class="pre">calc_intersection_split()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../mpi_array_init.html">The <code class="xref py py-mod docutils literal notranslate"><span class="pre">mpi_array.init</span></code> Module</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_init.html#functions">Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.init.create_linux_process_time.html">mpi_array.init.create_linux_process_time</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.init.create_linux_process_time.html#mpi_array.init.create_linux_process_time"><code class="docutils literal notranslate"><span class="pre">create_linux_process_time()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.init.create_darwin_process_time.html">mpi_array.init.create_darwin_process_time</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.init.create_darwin_process_time.html#mpi_array.init.create_darwin_process_time"><code class="docutils literal notranslate"><span class="pre">create_darwin_process_time()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.init.initialise_process_time_timer.html">mpi_array.init.initialise_process_time_timer</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.init.initialise_process_time_timer.html#mpi_array.init.initialise_process_time_timer"><code class="docutils literal notranslate"><span class="pre">initialise_process_time_timer()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.init.get_process_time_timer.html">mpi_array.init.get_process_time_timer</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.init.get_process_time_timer.html#mpi_array.init.get_process_time_timer"><code class="docutils literal notranslate"><span class="pre">get_process_time_timer()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../mpi_array_license.html">The <code class="xref py py-mod docutils literal notranslate"><span class="pre">mpi_array.license</span></code> Module</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_license.html#license">License</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_license.html#copyright">Copyright</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_license.html#functions">Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.license.version.html">mpi_array.license.version</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.license.version.html#mpi_array.license.version"><code class="docutils literal notranslate"><span class="pre">version()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.license.license.html">mpi_array.license.license</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.license.license.html#mpi_array.license.license"><code class="docutils literal notranslate"><span class="pre">license()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.license.copyright.html">mpi_array.license.copyright</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.license.copyright.html#mpi_array.license.copyright"><code class="docutils literal notranslate"><span class="pre">copyright()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../mpi_array_locale.html">The <code class="xref py py-mod docutils literal notranslate"><span class="pre">mpi_array.locale</span></code> Module</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_locale.html#classes">Classes</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.locale.lndarray.html">mpi_array.locale.lndarray</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.locale.lndarray.html#mpi_array.locale.lndarray"><code class="docutils literal notranslate"><span class="pre">lndarray</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.locale.win_lndarray.html">mpi_array.locale.win_lndarray</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.locale.win_lndarray.html#mpi_array.locale.win_lndarray"><code class="docutils literal notranslate"><span class="pre">win_lndarray</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.locale.LndarrayProxy.html">mpi_array.locale.LndarrayProxy</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.locale.LndarrayProxy.html#mpi_array.locale.LndarrayProxy"><code class="docutils literal notranslate"><span class="pre">LndarrayProxy</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.locale.PartitionViewSlices.html">mpi_array.locale.PartitionViewSlices</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.locale.PartitionViewSlices.html#mpi_array.locale.PartitionViewSlices"><code class="docutils literal notranslate"><span class="pre">PartitionViewSlices</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_locale.html#factory-functions">Factory Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.locale.empty.html">mpi_array.locale.empty</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.locale.empty.html#mpi_array.locale.empty"><code class="docutils literal notranslate"><span class="pre">empty()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.locale.empty_like.html">mpi_array.locale.empty_like</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.locale.empty_like.html#mpi_array.locale.empty_like"><code class="docutils literal notranslate"><span class="pre">empty_like()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.locale.zeros.html">mpi_array.locale.zeros</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.locale.zeros.html#mpi_array.locale.zeros"><code class="docutils literal notranslate"><span class="pre">zeros()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.locale.zeros_like.html">mpi_array.locale.zeros_like</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.locale.zeros_like.html#mpi_array.locale.zeros_like"><code class="docutils literal notranslate"><span class="pre">zeros_like()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.locale.ones.html">mpi_array.locale.ones</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.locale.ones.html#mpi_array.locale.ones"><code class="docutils literal notranslate"><span class="pre">ones()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.locale.ones_like.html">mpi_array.locale.ones_like</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.locale.ones_like.html#mpi_array.locale.ones_like"><code class="docutils literal notranslate"><span class="pre">ones_like()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.locale.copy.html">mpi_array.locale.copy</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.locale.copy.html#mpi_array.locale.copy"><code class="docutils literal notranslate"><span class="pre">copy()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_locale.html#utilities">Utilities</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.locale.NdarrayMetaData.html">mpi_array.locale.NdarrayMetaData</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.locale.NdarrayMetaData.html#mpi_array.locale.NdarrayMetaData"><code class="docutils literal notranslate"><span class="pre">NdarrayMetaData</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.locale.check_order.html">mpi_array.locale.check_order</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.locale.check_order.html#mpi_array.locale.check_order"><code class="docutils literal notranslate"><span class="pre">check_order()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.locale.check_intra_partition_dims.html">mpi_array.locale.check_intra_partition_dims</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.locale.check_intra_partition_dims.html#mpi_array.locale.check_intra_partition_dims"><code class="docutils literal notranslate"><span class="pre">check_intra_partition_dims()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../mpi_array_logging.html">The <code class="xref py py-mod docutils literal notranslate"><span class="pre">mpi_array.logging</span></code> Module</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_logging.html#classes-and-functions">Classes and Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.logging.SplitStreamHandler.html">mpi_array.logging.SplitStreamHandler</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.logging.SplitStreamHandler.html#mpi_array.logging.SplitStreamHandler"><code class="docutils literal notranslate"><span class="pre">SplitStreamHandler</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.logging.MessageFormatFilter.html">mpi_array.logging.MessageFormatFilter</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.logging.MessageFormatFilter.html#mpi_array.logging.MessageFormatFilter"><code class="docutils literal notranslate"><span class="pre">MessageFormatFilter</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.logging.initialise_loggers.html">mpi_array.logging.initialise_loggers</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.logging.initialise_loggers.html#mpi_array.logging.initialise_loggers"><code class="docutils literal notranslate"><span class="pre">initialise_loggers()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.logging.get_rank_logger.html">mpi_array.logging.get_rank_logger</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.logging.get_rank_logger.html#mpi_array.logging.get_rank_logger"><code class="docutils literal notranslate"><span class="pre">get_rank_logger()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.logging.get_root_logger.html">mpi_array.logging.get_root_logger</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.logging.get_root_logger.html#mpi_array.logging.get_root_logger"><code class="docutils literal notranslate"><span class="pre">get_root_logger()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.logging.LoggerFactory.html">mpi_array.logging.LoggerFactory</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.logging.LoggerFactory.html#mpi_array.logging.LoggerFactory"><code class="docutils literal notranslate"><span class="pre">LoggerFactory</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.logging.MultiLineFormatter.html">mpi_array.logging.MultiLineFormatter</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.logging.MultiLineFormatter.html#mpi_array.logging.MultiLineFormatter"><code class="docutils literal notranslate"><span class="pre">MultiLineFormatter</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.logging.get_handlers.html">mpi_array.logging.get_handlers</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.logging.get_handlers.html#mpi_array.logging.get_handlers"><code class="docutils literal notranslate"><span class="pre">get_handlers()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.logging.get_handler_classes.html">mpi_array.logging.get_handler_classes</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.logging.get_handler_classes.html#mpi_array.logging.get_handler_classes"><code class="docutils literal notranslate"><span class="pre">get_handler_classes()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_logging.html#attributes">Attributes</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../mpi_array_logging.html#mpi_array.logging.logger_factory"><code class="docutils literal notranslate"><span class="pre">logger_factory</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../mpi_array_types.html">The <code class="xref py py-mod docutils literal notranslate"><span class="pre">mpi_array.types</span></code> Module</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_types.html#functions">Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.types.to_datatype.html">mpi_array.types.to_datatype</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.types.to_datatype.html#mpi_array.types.to_datatype"><code class="docutils literal notranslate"><span class="pre">to_datatype()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_types.html#utilities">Utilities</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.types.create_lookup.html">mpi_array.types.create_lookup</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.types.create_lookup.html#mpi_array.types.create_lookup"><code class="docutils literal notranslate"><span class="pre">create_lookup()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.types.is_usable_datatype.html">mpi_array.types.is_usable_datatype</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.types.is_usable_datatype.html#mpi_array.types.is_usable_datatype"><code class="docutils literal notranslate"><span class="pre">is_usable_datatype()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.types.create_datatype.html">mpi_array.types.create_datatype</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.types.create_datatype.html#mpi_array.types.create_datatype"><code class="docutils literal notranslate"><span class="pre">create_datatype()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.types.find_or_create_datatype.html">mpi_array.types.find_or_create_datatype</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.types.find_or_create_datatype.html#mpi_array.types.find_or_create_datatype"><code class="docutils literal notranslate"><span class="pre">find_or_create_datatype()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../mpi_array_utils.html">The <code class="xref py py-mod docutils literal notranslate"><span class="pre">mpi_array.utils</span></code> Module</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_utils.html#functions">Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.utils.get_shared_mem_usage_percent_string.html">mpi_array.utils.get_shared_mem_usage_percent_string</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.utils.get_shared_mem_usage_percent_string.html#mpi_array.utils.get_shared_mem_usage_percent_string"><code class="docutils literal notranslate"><span class="pre">get_shared_mem_usage_percent_string()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.utils.log_shared_memory_alloc.html">mpi_array.utils.log_shared_memory_alloc</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.utils.log_shared_memory_alloc.html#mpi_array.utils.log_shared_memory_alloc"><code class="docutils literal notranslate"><span class="pre">log_shared_memory_alloc()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.utils.log_memory_alloc.html">mpi_array.utils.log_memory_alloc</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.utils.log_memory_alloc.html#mpi_array.utils.log_memory_alloc"><code class="docutils literal notranslate"><span class="pre">log_memory_alloc()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_utils.html#classes">Classes</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.utils.LruCache.html">mpi_array.utils.LruCache</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.utils.LruCache.html#mpi_array.utils.LruCache"><code class="docutils literal notranslate"><span class="pre">LruCache</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.utils.SharedMemUsagePercentString.html">mpi_array.utils.SharedMemUsagePercentString</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.utils.SharedMemUsagePercentString.html#mpi_array.utils.SharedMemUsagePercentString"><code class="docutils literal notranslate"><span class="pre">SharedMemUsagePercentString</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../mpi_array_unittest.html">The <code class="xref py py-mod docutils literal notranslate"><span class="pre">mpi_array.unittest</span></code> Module</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_unittest.html#classes-and-functions">Classes and Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.unittest.TestCase.html">mpi_array.unittest.TestCase</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.unittest.TestCase.html#mpi_array.unittest.TestCase"><code class="docutils literal notranslate"><span class="pre">TestCase</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.unittest.TestProgram.html">mpi_array.unittest.TestProgram</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.unittest.TestProgram.html#mpi_array.unittest.TestProgram"><code class="docutils literal notranslate"><span class="pre">TestProgram</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.unittest.TextTestRunner.html">mpi_array.unittest.TextTestRunner</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.unittest.TextTestRunner.html#mpi_array.unittest.TextTestRunner"><code class="docutils literal notranslate"><span class="pre">TextTestRunner</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.unittest.TextTestResult.html">mpi_array.unittest.TextTestResult</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.unittest.TextTestResult.html#mpi_array.unittest.TextTestResult"><code class="docutils literal notranslate"><span class="pre">TextTestResult</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.unittest.LoggerDecorator.html">mpi_array.unittest.LoggerDecorator</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.unittest.LoggerDecorator.html#mpi_array.unittest.LoggerDecorator"><code class="docutils literal notranslate"><span class="pre">LoggerDecorator</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.unittest.main.html">mpi_array.unittest.main</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.unittest.main.html#mpi_array.unittest.main"><code class="docutils literal notranslate"><span class="pre">main()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.unittest.handle_arg.html">mpi_array.unittest.handle_arg</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.unittest.handle_arg.html#mpi_array.unittest.handle_arg"><code class="docutils literal notranslate"><span class="pre">handle_arg()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_unittest.html#hang-detection">Hang detection</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.unittest.get_test_timeout.html">mpi_array.unittest.get_test_timeout</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.unittest.get_test_timeout.html#mpi_array.unittest.get_test_timeout"><code class="docutils literal notranslate"><span class="pre">get_test_timeout()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.unittest.arm_hang_detection.html">mpi_array.unittest.arm_hang_detection</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.unittest.arm_hang_detection.html#mpi_array.unittest.arm_hang_detection"><code class="docutils literal notranslate"><span class="pre">arm_hang_detection()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.unittest.cancel_hang_detection.html">mpi_array.unittest.cancel_hang_detection</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.unittest.cancel_hang_detection.html#mpi_array.unittest.cancel_hang_detection"><code class="docutils literal notranslate"><span class="pre">cancel_hang_detection()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.unittest.open_hang_dump_file.html">mpi_array.unittest.open_hang_dump_file</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.unittest.open_hang_dump_file.html#mpi_array.unittest.open_hang_dump_file"><code class="docutils literal notranslate"><span class="pre">open_hang_dump_file()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.unittest.close_hang_dump_file.html">mpi_array.unittest.close_hang_dump_file</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.unittest.close_hang_dump_file.html#mpi_array.unittest.close_hang_dump_file"><code class="docutils literal notranslate"><span class="pre">close_hang_dump_file()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_unittest.html#attributes">Attributes</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.unittest.TEST_TIMEOUT_ENV_VAR.html">mpi_array.unittest.TEST_TIMEOUT_ENV_VAR</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.unittest.TEST_TIMEOUT_ENV_VAR.html#mpi_array.unittest.TEST_TIMEOUT_ENV_VAR"><code class="docutils literal notranslate"><span class="pre">TEST_TIMEOUT_ENV_VAR</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.unittest.DEFAULT_TEST_TIMEOUT.html">mpi_array.unittest.DEFAULT_TEST_TIMEOUT</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.unittest.DEFAULT_TEST_TIMEOUT.html#mpi_array.unittest.DEFAULT_TEST_TIMEOUT"><code class="docutils literal notranslate"><span class="pre">DEFAULT_TEST_TIMEOUT</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.unittest.TEST_HANG_DIR_ENV_VAR.html">mpi_array.unittest.TEST_HANG_DIR_ENV_VAR</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.unittest.TEST_HANG_DIR_ENV_VAR.html#mpi_array.unittest.TEST_HANG_DIR_ENV_VAR"><code class="docutils literal notranslate"><span class="pre">TEST_HANG_DIR_ENV_VAR</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.unittest.NO_TESTS_EXIT_STATUS.html">mpi_array.unittest.NO_TESTS_EXIT_STATUS</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.unittest.NO_TESTS_EXIT_STATUS.html#mpi_array.unittest.NO_TESTS_EXIT_STATUS"><code class="docutils literal notranslate"><span class="pre">NO_TESTS_EXIT_STATUS</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.unittest.HANG_EXIT_DELAY.html">mpi_array.unittest.HANG_EXIT_DELAY</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.unittest.HANG_EXIT_DELAY.html#mpi_array.unittest.HANG_EXIT_DELAY"><code class="docutils literal notranslate"><span class="pre">HANG_EXIT_DELAY</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../mpi_array_update.html">The <code class="xref py py-mod docutils literal notranslate"><span class="pre">mpi_array.update</span></code> Module</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../mpi_array_update.html#classes-and-functions">Classes and Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.update.ExtentAndRegion.html">mpi_array.update.ExtentAndRegion</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.update.ExtentAndRegion.html#mpi_array.update.ExtentAndRegion"><code class="docutils literal notranslate"><span class="pre">ExtentAndRegion</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.update.MpiExtentAndRegion.html">mpi_array.update.MpiExtentAndRegion</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.update.MpiExtentAndRegion.html#mpi_array.update.MpiExtentAndRegion"><code class="docutils literal notranslate"><span class="pre">MpiExtentAndRegion</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.update.ExtentUpdate.html">mpi_array.update.ExtentUpdate</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.update.ExtentUpdate.html#mpi_array.update.ExtentUpdate"><code class="docutils literal notranslate"><span class="pre">ExtentUpdate</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.update.PairExtentUpdate.html">mpi_array.update.PairExtentUpdate</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.update.PairExtentUpdate.html#mpi_array.update.PairExtentUpdate"><code class="docutils literal notranslate"><span class="pre">PairExtentUpdate</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.update.MpiPairExtentUpdate.html">mpi_array.update.MpiPairExtentUpdate</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.update.MpiPairExtentUpdate.html#mpi_array.update.MpiPairExtentUpdate"><code class="docutils literal notranslate"><span class="pre">MpiPairExtentUpdate</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.update.MpiPairExtentUpdateDifferentDtypes.html">mpi_array.update.MpiPairExtentUpdateDifferentDtypes</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.update.MpiPairExtentUpdateDifferentDtypes.html#mpi_array.update.MpiPairExtentUpdateDifferentDtypes"><code class="docutils literal notranslate"><span class="pre">MpiPairExtentUpdateDifferentDtypes</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.update.HaloSingleExtentUpdate.html">mpi_array.update.HaloSingleExtentUpdate</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.update.HaloSingleExtentUpdate.html#mpi_array.update.HaloSingleExtentUpdate"><code class="docutils literal notranslate"><span class="pre">HaloSingleExtentUpdate</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.update.MpiHaloSingleExtentUpdate.html">mpi_array.update.MpiHaloSingleExtentUpdate</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.update.MpiHaloSingleExtentUpdate.html#mpi_array.update.MpiHaloSingleExtentUpdate"><code class="docutils literal notranslate"><span class="pre">MpiHaloSingleExtentUpdate</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.update.UpdatesForRedistribute.html">mpi_array.update.UpdatesForRedistribute</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.update.UpdatesForRedistribute.html#mpi_array.update.UpdatesForRedistribute"><code class="docutils literal notranslate"><span class="pre">UpdatesForRedistribute</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.update.MpiUpdatesForRedistribute.html">mpi_array.update.MpiUpdatesForRedistribute</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.update.MpiUpdatesForRedistribute.html#mpi_array.update.MpiUpdatesForRedistribute"><code class="docutils literal notranslate"><span class="pre">MpiUpdatesForRedistribute</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.update.UpdatesForGet.html">mpi_array.update.UpdatesForGet</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.update.UpdatesForGet.html#mpi_array.update.UpdatesForGet"><code class="docutils literal notranslate"><span class="pre">UpdatesForGet</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.update.MpiUpdatesForGet.html">mpi_array.update.MpiUpdatesForGet</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.update.MpiUpdatesForGet.html#mpi_array.update.MpiUpdatesForGet"><code class="docutils literal notranslate"><span class="pre">MpiUpdatesForGet</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.update.HalosUpdate.html">mpi_array.update.HalosUpdate</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.update.HalosUpdate.html#mpi_array.update.HalosUpdate"><code class="docutils literal notranslate"><span class="pre">HalosUpdate</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.update.MpiHalosUpdate.html">mpi_array.update.MpiHalosUpdate</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.update.MpiHalosUpdate.html#mpi_array.update.MpiHalosUpdate"><code class="docutils literal notranslate"><span class="pre">MpiHalosUpdate</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.update.ProcessUpdates.html">mpi_array.update.ProcessUpdates</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.update.ProcessUpdates.html#mpi_array.update.ProcessUpdates"><code class="docutils literal notranslate"><span class="pre">ProcessUpdates</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.update.split_region.html">mpi_array.update.split_region</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.update.split_region.html#mpi_array.update.split_region"><code class="docutils literal notranslate"><span class="pre">split_region()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.update.pair_extent_update_copyto.html">mpi_array.update.pair_extent_update_copyto</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.update.pair_extent_update_copyto.html#mpi_array.update.pair_extent_update_copyto"><code class="docutils literal notranslate"><span class="pre">pair_extent_update_copyto()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.update.raise_not_in_source_distribution.html">mpi_array.update.raise_not_in_source_distribution</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.update.raise_not_in_source_distribution.html#mpi_array.update.raise_not_in_source_distribution"><code class="docutils literal notranslate"><span class="pre">raise_not_in_source_distribution()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.update.RmaUpdateExecutor.html">mpi_array.update.RmaUpdateExecutor</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.update.RmaUpdateExecutor.html#mpi_array.update.RmaUpdateExecutor"><code class="docutils literal notranslate"><span class="pre">RmaUpdateExecutor</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">mpi_array</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../index.html">&lt;no title&gt;</a></li>
+          <li class="breadcrumb-item"><a href="../mpi_array_globale_ufunc.html">The <code class="xref py py-mod docutils literal notranslate"><span class="pre">mpi_array.globale_ufunc</span></code> Module</a></li>
+      <li class="breadcrumb-item active">mpi_array.globale_ufunc.is_python_scalar</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../../_sources/reference/generated/mpi_array.globale_ufunc.is_python_scalar.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="mpi-array-globale-ufunc-is-python-scalar">
+<h1>mpi_array.globale_ufunc.is_python_scalar<a class="headerlink" href="#mpi-array-globale-ufunc-is-python-scalar" title="Link to this heading"></a></h1>
+<dl class="py function">
+<dt class="sig sig-object py" id="mpi_array.globale_ufunc.is_python_scalar">
+<span class="sig-prename descclassname"><span class="pre">mpi_array.globale_ufunc.</span></span><span class="sig-name descname"><span class="pre">is_python_scalar</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">obj</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mpi_array/globale_ufunc.html#is_python_scalar"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mpi_array.globale_ufunc.is_python_scalar" title="Link to this definition"></a></dt>
+<dd><p>Returns <code class="samp docutils literal notranslate"><span class="pre">True</span></code> if <code class="samp docutils literal notranslate"><em><span class="pre">obj</span></em></code> is a Python <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">bool</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">int</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">float</span></code></a>
+or <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#complex" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">complex</span></code></a>. A <a class="reference external" href="https://numpy.org/doc/stable/reference/arrays.scalars.html#numpy.generic" title="(in NumPy v2.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">numpy.generic</span></code></a> scalar isn’t a Python scalar.
+Under <a class="reference external" href="https://numpy.org/neps/nep-0050-scalar-promotion.html">NEP 50</a>
+these Python scalars are <em>weakly</em> typed in <a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ufunc.html#numpy.ufunc" title="(in NumPy v2.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">numpy.ufunc</span></code></a> calls,
+e.g. <code class="samp docutils literal notranslate"><span class="pre">uint16_array</span> <span class="pre">+</span> <span class="pre">1</span></code> stays <code class="samp docutils literal notranslate"><span class="pre">uint16</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>obj</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">object</span></code></a>) – Object to check.</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">bool</span></code></a></p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="samp docutils literal notranslate"><span class="pre">True</span></code> if <code class="samp docutils literal notranslate"><em><span class="pre">obj</span></em></code> is a Python scalar.</p>
+</dd>
+</dl>
+<p>Example:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">is_python_scalar</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span> <span class="n">is_python_scalar</span><span class="p">(</span><span class="mf">2.0</span><span class="p">),</span> <span class="n">is_python_scalar</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">(</span><span class="mf">2.0</span><span class="p">))</span>
+<span class="go">(True, True, False)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="mpi_array.globale_ufunc.convert_to_array_like.html" class="btn btn-neutral float-left" title="mpi_array.globale_ufunc.convert_to_array_like" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="mpi_array.globale_ufunc.set_numpy_ufuncs_as_module_attr.html" class="btn btn-neutral float-right" title="mpi_array.globale_ufunc.set_numpy_ufuncs_as_module_attr" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2017 The Australian National University..</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

@@ -1,0 +1,6 @@
+﻿mpi\_array.globale\_ufunc.calc\_matching\_peer\_rank\_slices
+============================================================
+
+.. currentmodule:: mpi_array.globale_ufunc
+
+.. autofunction:: calc_matching_peer_rank_slices
