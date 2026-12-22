@@ -114,7 +114,7 @@ setup(
     python_requires=">=3.10",
     install_requires=[
         "numpy>=2.0",
-        "array_split>=0.4.0",
+        "array_split>=0.7.0",
         "psutil>=4.3.0",
     ] + mpi4py_requires,
     extras_require={

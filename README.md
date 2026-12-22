@@ -102,7 +102,7 @@ pip install --user git+git://github.com/mpi-array/mpi_array.git#egg=mpi_array
 Requires:
 
 - python version >= 3.10,
-- [array_split](http://array-split.readthedocs.io/en/latest/) version >= 0.4.0,
+- [array_split](https://array-split.readthedocs.io/en/latest/) version >= 0.7.0,
 - [psutil](https://pypi.python.org/pypi/psutil) >= 4.3.0
 - [numpy](https://numpy.org/doc/stable/) version >= 2.0,
 - an MPI implementation which supports at least MPI-3 (such as
