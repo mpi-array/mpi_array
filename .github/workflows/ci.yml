@@ -39,6 +39,23 @@ jobs:
       - name: Prose of the docs and docstrings (Vale, see docs/STYLE_GUIDE.md)
         run: python -m pre_commit run --all-files --color=always
 
+  package:
+    # As the release workflow: the wheel is built from the sdist, so a file missing from the
+    # sdist fails the build.
+    name: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Build the sdist and the wheel, and check them
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m build
+          python -m twine check --strict dist/*
+
   tests:
     name: tests (Python ${{ matrix.python-version }}, ${{ matrix.mpi }})
     runs-on: ubuntu-24.04

@@ -1,0 +1,133 @@
+# Releases the version of a pushed tag, such as v0.1.0: builds and tests the sdist and the
+# wheel, publishes them on PyPI, then creates the GitHub release with the notes of the
+# version in CHANGELOG.md.
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # With pipefail, the exit status of a test run piped to tee is that of the run.
+    shell: bash
+
+jobs:
+  build:
+    name: build the sdist and the wheel
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Check the tag, the version and the release notes
+        run: |
+          version="$(cat mpi_array/version.txt)"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag $GITHUB_REF_NAME isn't v$version, the version of mpi_array/version.txt."
+            exit 1
+          fi
+          if ! python .github/scripts/release_notes.py "$version" CHANGELOG.md > /dev/null; then
+            echo "::error::CHANGELOG.md has no section for $version (a heading such as ## $version - YYYY-MM-DD)."
+            exit 1
+          fi
+      - name: Build and check
+        # The wheel is built from the sdist, so a file missing from the sdist fails the build.
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m build
+          python -m twine check --strict dist/*
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+
+  test:
+    name: test the wheel
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - uses: mpi4py/setup-mpi@v1
+        with:
+          mpi: mpich
+      - name: Configure MPI
+        run: bash .github/scripts/configure_mpi.sh mpich
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - name: Install the wheel
+        run: |
+          python -m pip install --upgrade pip
+          # Built with the MPI of the runner.
+          python -m pip install --no-binary=mpi4py mpi4py
+          python -m pip install dist/*.whl
+      - name: Tests of the installed package, 1 and 2 processes
+        # From another directory, so that Python imports the installed package.
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs"
+          python "$GITHUB_WORKSPACE/utils/run_mpi_tests.py" -n 1 2 \
+            --log-dir "$RUNNER_TEMP/logs/installed" | tee "$RUNNER_TEMP/logs/installed.txt"
+      - name: Annotate the failures
+        # The summaries and the ends of the logs of the failures, readable without the logs.
+        if: failure()
+        run: python .github/scripts/annotate_failures.py "$RUNNER_TEMP"/logs/*.txt
+
+  pypi:
+    name: publish on PyPI
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/p/mpi-array
+    permissions:
+      # Trusted publishing: PyPI accepts the files from this job of this workflow, without
+      # a token.
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  github-release:
+    name: create the GitHub release
+    needs: pypi
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          python3 .github/scripts/release_notes.py "$version" CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          # A version such as 0.2.0rc1 or 0.2.0.dev0 is a pre-release.
+          prerelease=()
+          if printf '%s' "$version" | grep -Eq '(a|b|rc|\.dev)[0-9]*$'; then
+            prerelease=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
+            --verify-tag "${prerelease[@]}" --title "mpi_array $version" \
+            --notes-file "$RUNNER_TEMP/notes.md"
