@@ -977,6 +977,61 @@ class GndarrayTest(_unittest.TestCase):
                 is_ok = bool(_np.all(gary.rank_view_h == 1))
                 self.assertTrue(peer_comm.allreduce(is_ok, op=_mpi.LAND))
 
+    def test_rank_globale_slices(self):
+        """
+        :attr:`mpi_array.globale.gndarray.rank_globale_slice_n` and
+        :attr:`mpi_array.globale.gndarray.rank_globale_slice_h` are the globale indices
+        of the elements of the views of the tile of a process (those of the halo once
+        it is updated). Also for locales without elements, whose views have the shape
+        of their empty locale array, and for a 0-d array.
+        """
+        size = _mpi.COMM_WORLD.size
+        both = (LT_NODE, LT_PROCESS)
+        cases = \
+            [
+                ((10 * size, 7), dict(distrib_type=DT_BLOCK, halo=1), both),
+                # More locales than rows: locales without elements.
+                ((2, 9), dict(distrib_type=DT_BLOCK, dims=(0, 1), halo=2), both),
+                ((3, 4 * size, 4), dict(distrib_type=DT_SLAB, axis=1, halo=(0, 1, 2)), both),
+                ((6, 8), dict(distrib_type=DT_CLONED, halo=1), both),
+                ((6, 8), dict(distrib_type=DT_SINGLE_LOCALE, halo=1), both),
+                ((), dict(distrib_type=DT_CLONED), both),
+            ]
+        if (size % 2) == 0:
+            # Locales without elements, with a halo along axis 1: empty locale arrays of
+            # shape (0, n) with n > 0.
+            cases.append(
+                ((1, 4 * size), dict(distrib_type=DT_BLOCK, dims=(2, size // 2), halo=1),
+                 (LT_PROCESS,))
+            )
+        for shape, kwargs, locale_types in cases:
+            npy_ary = _np.arange(int(_np.prod(shape)), dtype="int64").reshape(shape)
+            for locale_type in locale_types:
+                with _globale_creation.array(npy_ary, locale_type=locale_type, **kwargs) as gary:
+                    gary.update()
+                    slice_n = gary.rank_globale_slice_n
+                    slice_h = gary.rank_globale_slice_h
+                    is_ok = \
+                        (
+                            (len(slice_n) == len(shape))
+                            and
+                            (len(slice_h) == len(shape))
+                            and
+                            all(
+                                (type(s.start) is int) and (type(s.stop) is int)
+                                for s in slice_n + slice_h
+                            )
+                            and
+                            _np.array_equal(gary.rank_view_n, npy_ary[slice_n])
+                            and
+                            _np.array_equal(gary.rank_view_h, npy_ary[slice_h])
+                        )
+                    gary.rank_logger.debug(
+                        "shape=%s, kwargs=%s, locale_type=%s: slice_n=%s, slice_h=%s, is_ok=%s",
+                        shape, kwargs, locale_type, slice_n, slice_h, is_ok
+                    )
+                    self.assertTrue(gary.locale_comms.peer_comm.allreduce(is_ok, op=_mpi.LAND))
+
     def test_get_outside_of_array(self):
         """
         :meth:`mpi_array.globale.gndarray.locale_get` and

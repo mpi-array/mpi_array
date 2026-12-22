@@ -68,10 +68,9 @@ Each process reads and writes the elements through NumPy views of its locale arr
 The processes of a locale write their tiles at the same time, so each writes only to its
 own tile.
 
-The slices of the tile in the locale array are `rank_view_slice_n` and
-`rank_view_slice_h`, attributes of `a.lndarray_proxy`. The method
-`locale_to_globale_slice_h()` of `a.lndarray_proxy.locale_extent` converts them to
-globale slices.
+The globale indices of the tile are `a.rank_globale_slice_n`, a `slice` for each axis.
+With its halo, they are `a.rank_globale_slice_h`. So `a.rank_view_n` holds the elements
+`image[a.rank_globale_slice_n]` of the image.
 
 ### Halos
 
@@ -145,12 +144,11 @@ def mean5(t):
 
 def smooth(src, dst):
     """Smooths the tile of this process, from src into dst."""
-    proxy = src.lndarray_proxy
-    # The halo of the tile is 1 element wide, or 0 on the edges of the globale
+    # The halo of the tile is 1 element wide, except on the edges of the globale
     # array: pad it with zeros there.
     pad = [
-        (1 - (n.start - h.start), 1 - (h.stop - n.stop))
-        for n, h in zip(proxy.rank_view_slice_n, proxy.rank_view_slice_h)
+        (int(s.start == 0), int(s.stop == n))
+        for s, n in zip(src.rank_globale_slice_n, src.shape)
     ]
     dst.rank_view_n[...] = mean5(np.pad(src.rank_view_h, pad))
 
@@ -277,10 +275,7 @@ each process write its own tile. For example, from a NumPy file:
 ```python
 image = np.load("image.npy", mmap_mode="r")  # Maps the file, reads nothing yet.
 a = mpia.empty(image.shape, dtype=image.dtype, halo=1)
-proxy = a.lndarray_proxy
-# The globale slices of the tile of this process.
-tile = proxy.locale_extent.locale_to_globale_slice_h(proxy.rank_view_slice_n)
-a.rank_view_n[...] = image[tile]  # Reads the tile from the file.
+a.rank_view_n[...] = image[a.rank_globale_slice_n]  # Reads the tile from the file.
 a.update()
 ```
 

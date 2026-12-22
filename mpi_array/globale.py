@@ -896,6 +896,7 @@ class gndarray(_NDArrayOperatorsMixin):
     def rank_view_n(self):
         """
         View of the tile of this process without the halo, see :attr:`view_n`.
+        Its globale indices are :attr:`rank_globale_slice_n`.
         """
         return self._lndarray_proxy.rank_view_n
 
@@ -903,8 +904,47 @@ class gndarray(_NDArrayOperatorsMixin):
     def rank_view_h(self):
         """
         View of the tile of this process including the halo, see :attr:`view_n`.
+        Its globale indices are :attr:`rank_globale_slice_h`.
         """
         return self._lndarray_proxy.rank_view_h
+
+    @property
+    def rank_globale_slice_n(self):
+        """
+        The globale indices of the tile of this process, without the halo: a :obj:`tuple`
+        with a :obj:`slice` for each axis. Not collective.
+
+        The view :attr:`rank_view_n` holds the elements at these indices. For example,
+        a process copies its tile from a :obj:`numpy.ndarray` of the globale shape
+        with :samp:`{a}.rank_view_n[...] = {image}[{a}.rank_globale_slice_n]`.
+        The tuple is empty for a 0-d array.
+        """
+        return self._rank_globale_slice(self._lndarray_proxy.rank_view_slice_n)
+
+    @property
+    def rank_globale_slice_h(self):
+        """
+        The globale indices of the tile of this process, including the halo,
+        see :attr:`rank_globale_slice_n`. The view :attr:`rank_view_h` holds the elements
+        at these indices, once :meth:`update` has copied the halos.
+        """
+        return self._rank_globale_slice(self._lndarray_proxy.rank_view_slice_h)
+
+    def _rank_globale_slice(self, locale_slice):
+        """
+        Returns the globale indices of :samp:`{locale_slice}`, a :obj:`tuple` of slices of
+        the locale array, as slices of :obj:`int`. A locale without elements has no tiles:
+        its tile views are views of the whole locale array, which is empty. The returned
+        slices are then those of the whole locale array, with the shape of the views.
+        """
+        proxy = self._lndarray_proxy
+        if len(locale_slice) < proxy.lndarray.ndim:
+            locale_slice = tuple(slice(0, n) for n in proxy.lndarray.shape)
+        return \
+            tuple(
+                slice(int(s.start), int(s.stop))
+                for s in proxy.locale_extent.locale_to_globale_slice_h(locale_slice)
+            )
 
     @property
     def rank_logger(self):
