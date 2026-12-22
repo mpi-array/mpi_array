@@ -2,6 +2,7 @@
 
 <!-- start badges -->
 
+[![PyPI](https://img.shields.io/pypi/v/mpi-array)](https://pypi.org/project/mpi-array/)
 [![CI](https://github.com/mpi-array/mpi_array/actions/workflows/ci.yml/badge.svg)](https://github.com/mpi-array/mpi_array/actions/workflows/ci.yml)
 [![Documentation Status](https://readthedocs.org/projects/mpi-array/badge/?version=latest)](https://mpi-array.readthedocs.io/en/latest/?badge=latest)
 [![MIT License](https://img.shields.io/github/license/mpi-array/mpi_array)](https://github.com/mpi-array/mpi_array/blob/dev/LICENSE.txt)
@@ -48,7 +49,13 @@ Reading with an index, such as `a[2:10]`, isn't implemented yet: it raises
 
 ## Installation
 
-Install the latest source from GitHub:
+Install the latest release from [PyPI](https://pypi.org/project/mpi-array/):
+
+```sh
+python -m pip install mpi_array
+```
+
+Or install the development version, from GitHub:
 
 ```sh
 python -m pip install "mpi_array @ git+https://github.com/mpi-array/mpi_array.git"
@@ -148,7 +155,10 @@ and at GitHub Pages:
 
 > https://mpi-array.github.io/mpi_array/
 
-To build it from the source, with the HTML in `docs/_build/html`, run:
+The changes in each release are in
+[CHANGELOG.md](https://github.com/mpi-array/mpi_array/blob/dev/CHANGELOG.md).
+
+To build the documentation from the source, with the HTML in `docs/_build/html`, run:
 
 ```sh
 python -m pip install ".[docs]"
