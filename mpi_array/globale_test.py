@@ -30,6 +30,7 @@ Classes
 from __future__ import absolute_import
 
 import os.path as _os_path
+import time as _time
 import weakref as _weakref
 import mpi4py.MPI as _mpi
 import numpy as _np
@@ -912,6 +913,32 @@ class GndarrayTest(_unittest.TestCase):
                             op=_mpi.LAND
                         )
                     )
+
+    def test_update_waits_for_the_tiles(self):
+        """
+        :meth:`mpi_array.globale.gndarray.update` waits until every process has written its
+        tile, also with a single locale. The halo of each tile then holds the elements of
+        the neighbouring tiles. With one locale, it used to return at once: a process could
+        read the halo of its tile before a neighbour had written it.
+        """
+        size = _mpi.COMM_WORLD.size
+        for locale_type in (LT_NODE, LT_PROCESS):
+            with \
+                    _globale_creation.zeros(
+                        (8 * size, 8 * size),
+                        dtype="int32",
+                        distrib_type=DT_BLOCK,
+                        locale_type=locale_type,
+                        halo=1
+                    ) as gary:
+                peer_comm = gary.locale_comms.peer_comm
+                # The last process writes its tile late, its neighbours must wait for it.
+                if peer_comm.rank == (peer_comm.size - 1):
+                    _time.sleep(0.25)
+                gary.rank_view_n[...] = 1
+                gary.update()
+                is_ok = bool(_np.all(gary.rank_view_h == 1))
+                self.assertTrue(peer_comm.allreduce(is_ok, op=_mpi.LAND))
 
     def test_get_outside_of_array(self):
         """

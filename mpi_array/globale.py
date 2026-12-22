@@ -982,12 +982,18 @@ class gndarray(_NDArrayOperatorsMixin):
         """
         Updates the halo (ghost) elements of the locale arrays with the elements of the
         neighbouring locales, collective over the :samp:`peer_comm`. The inter-locale
-        processes fetch the halos with one-sided RMA, an axis at a time. With one locale
-        there is nothing to update. It synchronises: the processes may write the elements
-        until they call it, and again once it returns.
+        processes fetch the halos with one-sided RMA, an axis at a time.
+
+        It synchronises: the processes may write the elements until they call it, and
+        again once it returns. When it returns, the halo of each tile holds the elements
+        of the neighbouring tiles. With one locale, there are no halos to fetch.
+        The processes of the locale still wait for each other, because they read
+        each other's tiles.
         """
-        # If running on single locale then there are no halos to update.
-        if self.comms_and_distrib.locale_comms.num_locales > 1:
+        if self.comms_and_distrib.locale_comms.num_locales == 1:
+            # The halos of the tiles are elements of the other tiles, in shared memory.
+            self.intra_locale_barrier()
+        else:
             rank_logger = self.comms_and_distrib.locale_comms.rank_logger
             # Only communicate data between the ranks
             # of self.comms_and_distrib.locale_comms.inter_locale_comm
