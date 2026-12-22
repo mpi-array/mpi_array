@@ -118,10 +118,10 @@ class win_lndarray(_np.ndarray):
     #: The :obj:`mpi_array.comms.WindowFree` of the window this array allocated.
     _win_free = None
     #: The :obj:`mpi_array.globale.gndarray` whose :samp:`locale_get` (or :samp:`peer_rank_get`)
-    #: fetched the elements of this array. It is kept alive like by the views of its
-    #: memory which these methods return on the processes where the region is local,
-    #: so that it is (collectively) freed at the same point on every process. Arrays
-    #: made from this array get it too.
+    #: fetched the elements of this array. Arrays made from this array get it too.
+    #:
+    #: This array keeps it alive, as do the views which these methods return where the region
+    #: is local. So it is freed, collectively, at the same point on every process.
     _fetched_from = None
 
     def __new__(
@@ -141,8 +141,8 @@ class win_lndarray(_np.ndarray):
         uses :meth:`mpi4py.MPI.Win.Allocate` when :samp:`{comm}.size == 1`.
 
         :type shape: sequence of :obj:`int`
-        :param shape: Shape of the array. When the memory is allocated, it must be
-           the same on all processes of :samp:`{comm}` (they share the memory of the array).
+        :param shape: Shape of the array. When the memory is allocated, all processes
+           of :samp:`{comm}` must pass the same shape: they share the memory.
         :type dtype: :obj:`numpy.dtype`
         :param dtype: Data type for elements of the array.
         :type buffer: :samp:`None` or :obj:`memoryview`
@@ -216,9 +216,9 @@ class win_lndarray(_np.ndarray):
                 buffer = get_win_memory(win)
         else:
             buffer = _np.frombuffer(buffer, dtype='B')
-        # The window memory buffer is the base (not a numpy.ndarray of it), so
-        # that numpy.asarray (base class arrays) of this array has this array as its base,
-        # it doesn't skip it.
+        # The window memory buffer is the base, not a numpy.ndarray of it. So
+        # numpy.asarray of this array (a base class array) has this array as its base,
+        # and doesn't skip it.
         self = \
             _np.ndarray.__new__(
                 cls,
@@ -253,8 +253,8 @@ class win_lndarray(_np.ndarray):
         self._comm = getattr(obj, '_comm', None) if is_view else None
         self._win = getattr(obj, '_win', None) if is_view else None
         self._owns_win = False
-        # All arrays made from this array keep it alive, whether they are views or not
-        # (which can depend on the layout, and so differ between processes).
+        # All arrays made from this array keep it alive, whether they are views or not.
+        # Being a view can depend on the layout, and so differ between processes.
         self._fetched_from = getattr(obj, '_fetched_from', None)
 
     @property
@@ -275,22 +275,25 @@ class win_lndarray(_np.ndarray):
 
     def free(self):
         """
-        Collective (over all processes in :attr:`comm`) free the MPI window
-        and associated memory buffer. Only the array which allocated the window
-        frees it: does nothing for views, copies and other derived arrays, if the
-        window has already been freed, or if the array was created from a :samp:`buffer`.
-        The array, and any views of it, must not be accessed after the window is freed.
+        Frees the MPI window and its memory, collective over the processes of :attr:`comm`.
+        Only the array which allocated the window frees it. Does nothing for views, copies
+        and other derived arrays, or if the array was created from a :samp:`buffer`.
+
+        It also does nothing if the window has already been freed. The array, and any views
+        of it, must not be accessed after the window is freed.
         """
         if self._owns_win and (self._win_free is not None):
             self._win_free.free()
 
     def __del__(self):
         """
-        Defers the (collective) free of the window of the array which allocated it to
-        a point which all the processes of :attr:`comm` reach
-        (see :obj:`mpi_array.comms.DeferredFrees`): garbage collection can happen at
-        different points on different processes. Free explicitly (:meth:`free` or
-        a :samp:`with` statement) to release the memory at once.
+        Defers the collective free of the window to a point which all the processes
+        of :attr:`comm` reach (see :obj:`mpi_array.comms.DeferredFrees`). Only the array
+        which allocated the window does this. Garbage collection can happen at different
+        points on different processes.
+
+        Free explicitly (:meth:`free` or a :samp:`with` statement) to release the memory at
+        once.
         """
         if self._owns_win and (self._win_free is not None):
             self._win_free.defer()
@@ -304,8 +307,8 @@ class win_lndarray(_np.ndarray):
     def __exit__(self, type, value, traceback):
         """
         For use with :samp:`with` contexts. Calls :meth:`free` (collective), except
-        when an exception is propagating: the other processes may never reach the
-        collective free, so it is skipped and the exception propagates without waiting.
+        when an exception is propagating. The other processes may never reach the
+        collective free, so it is skipped, and the exception propagates without waiting.
         """
         if type is None:
             self.free()
@@ -319,11 +322,11 @@ class lndarray(_np.ndarray):
     be specified for instantiation.
     """
 
-    #: The object which frees the memory of the array (e.g. the
-    #: :obj:`mpi_array.globale.gndarray`), for views returned
-    #: by :obj:`LndarrayProxy`, which keep it alive. Arrays made from a view (views and
-    #: copies) get it too. It is not set for the locale array itself (it would be
-    #: a reference cycle).
+    #: The object which frees the memory of the array, such as the
+    #: :obj:`mpi_array.globale.gndarray`. The views which :obj:`LndarrayProxy` returns hold
+    #: it, which keeps it alive. Arrays made from a view (views and copies) get it too.
+    #:
+    #: It is not set for the locale array itself, as that would be a reference cycle.
     _memory_owner = None
 
     def __new__(
@@ -386,8 +389,8 @@ class lndarray(_np.ndarray):
         self._md = getattr(obj, '_md', None)
         memory_owner = getattr(obj, '_memory_owner', None)
         # Whether an array is kept alive must not depend on the processes (the frees
-        # are collective). Views and copies both get the owner: whether NumPy makes a view
-        # (e.g. ravel, reshape) can depend on the layout of a tile, and an empty view
+        # are collective). So views and copies both get the owner. Whether NumPy makes a
+        # view (e.g. ravel, reshape) can depend on the layout of a tile. An empty view
         # shares no memory.
         if memory_owner is not None:
             self._memory_owner = memory_owner
@@ -401,9 +404,9 @@ class lndarray(_np.ndarray):
 
     def free(self):
         """
-        Does nothing: the array doesn't own its memory, which is freed with the
-        windows of the :obj:`mpi_array.comms.RmaWindowBuffer` it belongs to
-        (e.g. by :meth:`LndarrayProxy.free`).
+        Does nothing: the array doesn't own its memory. The memory is freed with the
+        windows of the :obj:`mpi_array.comms.RmaWindowBuffer` it belongs to, for example
+        by :meth:`LndarrayProxy.free`.
         """
         pass
 
@@ -576,9 +579,10 @@ class LndarrayProxy(object):
 
     def __del__(self):
         """
-        Garbage collection defers the (collective) free of the MPI windows of the array,
-        when it has its own (:meth:`mpi_array.comms.RmaWindowBuffer.defer_free`), to a point
-        which all processes reach: it can happen at different points on different processes.
+        Defers the collective free of the MPI windows of the array to a point which all
+        processes reach (:meth:`mpi_array.comms.RmaWindowBuffer.defer_free`). Does nothing if
+        the proxy has no windows of its own. Garbage collection can happen at different
+        points on different processes.
         """
         rma_window_buffer = getattr(self, "rma_window_buffer", None)
         if rma_window_buffer is not None:
@@ -593,8 +597,8 @@ class LndarrayProxy(object):
     def __exit__(self, type, value, traceback):
         """
         For use with :samp:`with` contexts. Calls :meth:`free` (can be collective),
-        except when an exception is propagating: the other processes may never reach
-        the collective free, so it is skipped and the exception propagates without waiting.
+        except when an exception is propagating. The other processes may never reach
+        the collective free, so it is skipped, and the exception propagates without waiting.
         """
         if type is None:
             self.free()
@@ -696,8 +700,8 @@ class LndarrayProxy(object):
     def set_memory_owner(self, owner):
         """
         Sets the object which frees the memory of the locale array, when it is not this
-        proxy, e.g. the :obj:`mpi_array.globale.gndarray` which has this proxy. Only a weak
-        reference to :samp:`{owner}` is kept.
+        proxy. An example is the :obj:`mpi_array.globale.gndarray` which has this proxy.
+        Only a weak reference to :samp:`{owner}` is kept.
 
         :type owner: :obj:`object`
         :param owner: The object which frees the memory of :attr:`lndarray`.
@@ -707,14 +711,16 @@ class LndarrayProxy(object):
     @property
     def memory_owner(self):
         """
-        The object which frees the memory of the locale array: the object given
-        to :meth:`set_memory_owner`, otherwise this proxy when it has
-        an RMA window buffer (its :samp:`rma_window_buffer`), :samp:`None` when there
-        is no owner.
-        The views of the array (e.g. :attr:`view_n`), and the arrays of
-        type :obj:`lndarray` made from them, keep it alive: its memory is not freed after
-        garbage collection while they exist. Views are invalid after an explicit
-        :meth:`free` of the owner.
+        The object which frees the memory of the locale array:
+
+        - the object given to :meth:`set_memory_owner`;
+        - otherwise, this proxy when it has an RMA window buffer
+          (its :samp:`rma_window_buffer`);
+        - otherwise, :samp:`None`.
+
+        The views of the array, such as :attr:`view_n`, keep it alive, as do
+        the :obj:`lndarray` arrays made from them. Its memory isn't freed while they exist.
+        Views are invalid after an explicit :meth:`free` of the owner.
         """
         owner = None
         if self._memory_owner_ref is not None:
@@ -749,9 +755,9 @@ class LndarrayProxy(object):
     def _view(self, slice_tuple):
         """
         Returns the view :samp:`{self}.lndarray[{slice_tuple}]`, which keeps
-        the :attr:`memory_owner` alive. Indexing with an :obj:`Ellipsis` appended gives
-        the same view, but for a 0-d array it gives a 0-d view instead of a NumPy scalar
-        (a copy).
+        the :attr:`memory_owner` alive. It indexes with an :obj:`Ellipsis` appended, which
+        gives the same view. For a 0-d array, it gives a 0-d view instead of a NumPy scalar,
+        which would be a copy.
         """
         return self.keep_owner_alive(self._lndarray[tuple(slice_tuple) + (Ellipsis,)])
 
@@ -796,11 +802,12 @@ class LndarrayProxy(object):
     @property
     def requested_intra_partition_dims(self):
         """
-        The :samp:`intra_partition_dims` argument this array was created with (:samp:`None`
-        if not given), zero elements are calculated for each locale, see
-        :attr:`intra_partition_dims`. An array created like this one (e.g. a copy) gets the
-        same partitioning when created with these dims: the calculated dims can differ
-        between locales of different sizes.
+        The :samp:`intra_partition_dims` argument this array was created with, or :samp:`None`.
+        Its zero elements are calculated for each locale, see :attr:`intra_partition_dims`.
+
+        An array created like this one, such as a copy, gets the same partitioning when
+        created with these dims. The calculated dims can differ between locales of different
+        sizes.
         """
         return self._requested_intra_partition_dims
 
@@ -815,9 +822,9 @@ class LndarrayProxy(object):
     @property
     def halo(self):
         """
-        The number of ghost cells for intra locale partitioning of the extent.
-        This is an upper bound on the per-rank partitions, with the halo possibly
-        trimmed by the halo extent (due to being on globale boundary).
+        The halo of the tiles of the locale array, an array of shape :samp:`(ndim, 2)`.
+        It holds the low and high halo widths of each axis. They are upper bounds, because
+        a tile's halo is trimmed at the edges of the globale array.
         """
         return self._halo
 
@@ -945,10 +952,11 @@ def check_order(order):
 def check_intra_partition_dims(intra_partition_dims, ndim, locale_sizes):
     """
     Checks that :samp:`{intra_partition_dims}` partitions a locale array
-    of :samp:`{ndim}` dimensions into one tile for each process of a locale, for all the
-    locale sizes (numbers of processes) in :samp:`{locale_sizes}`. Zero elements are
-    calculated, see :func:`array_split.split.calculate_num_slices_per_axis`. All
-    processes have the sizes of all locales, so they all raise (or none does).
+    of :samp:`{ndim}` dimensions into one tile for each process of the locale. Checks
+    it for each locale size (number of processes) in :samp:`{locale_sizes}`.
+
+    Zero elements are calculated, see :func:`array_split.split.calculate_num_slices_per_axis`.
+    All processes have the sizes of all locales, so they all raise, or none does.
 
     :type intra_partition_dims: sequence of :obj:`int`
     :param intra_partition_dims: The number of tiles along each axis.
