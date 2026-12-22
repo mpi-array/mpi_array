@@ -29,14 +29,9 @@ def read_package_file(file_name):
 
 def get_release(version):
     """
-    Returns the :samp:`git describe` of the source, from :samp:`mpi_array/git_describe.txt`
-    (written by :samp:`setup.py`) or from :samp:`git`, or :samp:`{version}` when neither
-    is available.
+    Returns the :samp:`git describe` of the source, or :samp:`{version}` when :samp:`git`
+    or the history isn't available.
     """
-    try:
-        return read_package_file("git_describe.txt")
-    except OSError:
-        pass
     try:
         return \
             subprocess.check_output(

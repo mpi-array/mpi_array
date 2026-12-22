@@ -1,6 +1,5 @@
 # `mpi_array`
 
-<!-- start long description -->
 <!-- start badges -->
 
 [![CI](https://github.com/mpi-array/mpi_array/actions/workflows/ci.yml/badge.svg)](https://github.com/mpi-array/mpi_array/actions/workflows/ci.yml)
@@ -231,5 +230,3 @@ git clone https://github.com/mpi-array/mpi_array.git
 
 See [LICENSE.txt](https://github.com/mpi-array/mpi_array/blob/dev/LICENSE.txt) for the
 terms and conditions of use, and a DISCLAIMER OF ALL WARRANTIES.
-
-<!-- end long description -->
