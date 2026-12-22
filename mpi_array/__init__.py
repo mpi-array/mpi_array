@@ -58,7 +58,6 @@ as :samp:`a + 1` (see :mod:`mpi_array.globale_ufunc`).
 import sys as _sys
 import numpy as _np
 from . import init as _init  # noqa: E402,F401
-from . import rtd as _rtd  # noqa: E402,F401
 from .license import license as _license, copyright as _copyright, version as _version
 
 __author__ = "Shane J. Latham"

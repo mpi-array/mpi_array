@@ -1,0 +1,29 @@
+# The build of the documentation on Read the Docs, https://mpi-array.readthedocs.io.
+# The latest version is that of the dev branch. The options are described at
+# https://docs.readthedocs.com/platform/stable/config-file/v2.html.
+version: 2
+
+build:
+  os: ubuntu-24.04
+  tools:
+    python: "3.14"
+  jobs:
+    post_checkout:
+      # The clone is shallow. The release in the pages is the "git describe" of the
+      # source, which needs the history and the tags.
+      - git fetch --unshallow --tags || true
+    pre_install:
+      # Autodoc imports the package, and so mpi4py, which needs an MPI library. The
+      # mpi4py wheel loads that of the MPICH wheel.
+      - python -m pip install mpich
+
+python:
+  install:
+    - method: pip
+      path: .
+      extra_requirements:
+        - docs
+
+sphinx:
+  configuration: docs/source/conf.py
+  fail_on_warning: true

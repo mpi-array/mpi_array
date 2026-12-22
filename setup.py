@@ -59,13 +59,6 @@ create_git_describe()
 
 _long_description = read_readme()
 
-mpi4py_requires = ["mpi4py>=3.1", ]
-
-if "READTHEDOCS" in os.environ.keys():
-    # Skip mpi4py dependency, can't install an MPI implementation
-    # in readthedocs.org virtual machine.
-    mpi4py_requires = []
-
 setup(
     name="mpi_array",
     version=open("mpi_array/version.txt", "rt").read().strip(),
@@ -114,9 +107,10 @@ setup(
     python_requires=">=3.10",
     install_requires=[
         "numpy>=2.0",
+        "mpi4py>=3.1",
         "array_split>=0.7.0",
         "psutil>=4.3.0",
-    ] + mpi4py_requires,
+    ],
     extras_require={
         "docs": ["sphinx", "sphinx_rtd_theme", "myst-parser", ],
     },

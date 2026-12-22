@@ -17,7 +17,6 @@
    mpi_array_license
    mpi_array_locale
    mpi_array_logging
-   mpi_array_rtd
    mpi_array_types
    mpi_array_utils
    mpi_array_unittest
