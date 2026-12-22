@@ -135,3 +135,40 @@ jobs:
         with:
           name: html
           path: docs/_build/html
+
+  pages:
+    # GitHub Pages serves the gh-pages branch at https://mpi-array.github.io/mpi_array/.
+    # This job replaces the files of that branch with the HTML of the dev branch.
+    name: publish the documentation
+    needs: docs
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: gh-pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: gh-pages
+      - uses: actions/download-artifact@v8
+        with:
+          name: html
+          path: ${{ runner.temp }}/html
+      - name: Commit the HTML to gh-pages
+        run: |
+          git rm -r -q --ignore-unmatch -- .
+          cp -R "$RUNNER_TEMP/html/." .
+          # Without it, GitHub Pages would leave out the _static and _sources directories.
+          touch .nojekyll
+          git add -A
+          if git diff --cached --quiet; then
+            echo "The HTML is the same as that of gh-pages."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "docs: the documentation of $GITHUB_SHA"
+          git push origin HEAD:gh-pages
