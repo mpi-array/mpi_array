@@ -59,38 +59,7 @@ jobs:
         with:
           mpi: ${{ matrix.mpi }}
       - name: Configure MPI
-        # Mostly as in the CI of mpi4py: the processes yield when idle (the runners have few
-        # cores), Open MPI's one-sided communication doesn't use UCX. The communication
-        # within the runner uses shared memory, not TCP: the tests hung at 3 and 4 processes
-        # over TCP. The single copy (CMA) of Open MPI's vader needs ptrace permission, which
-        # the runners don't give. Without RDMA, Open MPI 4.1 uses its osc/pt2pt component,
-        # which doesn't support MPI_THREAD_MULTIPLE (the default thread level of mpi4py):
-        # Win.Create would fail with MPI_ERR_WIN.
-        run: |
-          if [ "${{ matrix.mpi }}" = "openmpi" ]; then
-            {
-              echo "OMPI_MCA_plm_ssh_agent=false"
-              echo "OMPI_MCA_pml=ob1"
-              echo "OMPI_MCA_btl=self,vader"
-              echo "OMPI_MCA_btl_vader_single_copy_mechanism=none"
-              echo "OMPI_MCA_osc=^ucx"
-              echo "OMPI_MCA_rmaps_base_oversubscribe=true"
-              echo "OMPI_MCA_mpi_yield_when_idle=true"
-              echo "OMPI_MCA_btl_base_warn_component_unused=false"
-              echo "PRTE_MCA_rmaps_default_mapping_policy=:oversubscribe"
-              echo "MPI4PY_RC_THREAD_LEVEL=serialized"
-            } >> "$GITHUB_ENV"
-          else
-            {
-              echo "MPIR_CVAR_POLLS_BEFORE_YIELD=1"
-              echo "MPIR_CVAR_CH4_PROGRESS_THROTTLE=true"
-              echo "MPIR_CVAR_CH4_PROGRESS_THROTTLE_NO_PROGRESS_COUNT=1"
-              echo "MPIR_CVAR_CH3_INTERFACE_HOSTNAME=127.0.0.1"
-              echo "UCX_TLS=sm,self"
-              echo "FI_PROVIDER=tcp"
-              echo "HYDRA_LAUNCHER=fork"
-            } >> "$GITHUB_ENV"
-          fi
+        run: bash .github/scripts/configure_mpi.sh ${{ matrix.mpi }}
       - name: Install
         run: |
           python -m pip install --upgrade pip
@@ -143,13 +112,24 @@ jobs:
       - uses: mpi4py/setup-mpi@v1
         with:
           mpi: mpich
+      - name: Configure MPI
+        # Autodoc imports the package, which initialises MPI. Without these settings, the
+        # build exited with status 15 (MPI_ERR_OTHER of MPICH).
+        run: bash .github/scripts/configure_mpi.sh mpich
       - name: Install
         run: |
           python -m pip install --upgrade pip
           python -m pip install --no-binary=mpi4py mpi4py
           python -m pip install ".[docs]"
       - name: Build the HTML, warnings and references which aren't found are errors
-        run: python -m sphinx -n -W --keep-going -b html docs/source docs/_build/html
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs"
+          python -m sphinx -n -W --keep-going -b html docs/source docs/_build/html 2>&1 \
+            | tee "$RUNNER_TEMP/logs/sphinx.txt"
+      - name: Annotate the failure
+        # The end of the output of the build, readable without the job logs.
+        if: failure()
+        run: python .github/scripts/annotate_failures.py "$RUNNER_TEMP/logs/sphinx.txt"
       - name: Upload the HTML
         uses: actions/upload-artifact@v7
         with:
