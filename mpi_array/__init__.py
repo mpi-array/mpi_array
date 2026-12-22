@@ -48,10 +48,10 @@ Functions
 Ufuncs
 ======
 
-The :obj:`numpy.ufunc` objects of NumPy are attributes of the package too
-(e.g. :samp:`mpi_array.sqrt` is :obj:`numpy.sqrt`), they apply to
-:obj:`mpi_array.globale.gndarray` arguments (see :mod:`mpi_array.globale_ufunc`), as
-does the operator of an :obj:`mpi_array.globale.gndarray` (e.g. :samp:`a + 1`).
+The :obj:`numpy.ufunc` objects of NumPy are attributes of the package too: for example,
+:samp:`mpi_array.sqrt` is :obj:`numpy.sqrt`. They apply to
+:obj:`mpi_array.globale.gndarray` arguments, as do the operators of an array, such
+as :samp:`a + 1` (see :mod:`mpi_array.globale_ufunc`).
 :samp:`mpi_array.dtype` is :obj:`numpy.dtype`.
 
 """

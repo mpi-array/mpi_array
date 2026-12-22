@@ -64,7 +64,7 @@ def empty(
     Creates array of uninitialised elements.
 
     :type shape: :samp:`None` or sequence of :obj:`int`
-    :param shape: **Global** shape to be distributed amongst
+    :param shape: **Globale** shape to be distributed amongst
        memory nodes.
     :type dtype: :obj:`numpy.dtype`
     :param dtype: Data type of array elements.
@@ -76,9 +76,9 @@ def empty(
     :type comms_and_distrib: :obj:`mpi_array.comms.CommsAndDistribution`
     :param comms_and_distrib: The communicators and distribution of the array
        (e.g. the :samp:`comms_and_distrib` of another array), :samp:`{shape}` is then
-       ignored. If :samp:`None`, they are created by :func:`mpi_array.comms.create_distribution`
-       from :samp:`{shape}` and :samp:`{kwargs}` (e.g. :samp:`locale_type`, :samp:`distrib_type`,
-       :samp:`dims` and :samp:`halo`).
+       ignored. If :samp:`None`, :func:`mpi_array.comms.create_distribution` creates them
+       from :samp:`{shape}` and :samp:`{kwargs}`. Such keyword arguments
+       are :samp:`locale_type`, :samp:`distrib_type`, :samp:`dims` and :samp:`halo`.
     :type intra_partition_dims: :samp:`None` or sequence of :obj:`int`
     :param intra_partition_dims: The number of tiles (one for each process of a locale)
        along each axis of the locale arrays, see :func:`mpi_array.locale.empty`.
@@ -112,8 +112,8 @@ def empty_like(ary, dtype=None, order='K', subok=True, **kwargs):
 
     :type ary: :obj:`mpi_array.globale.gndarray` or array-like
     :param ary: Copy attributes from this array. A :obj:`mpi_array.globale.gndarray` gives
-       an array with the same communicators and distribution, otherwise the array is
-       created from the shape of :samp:`{ary}` (and :samp:`{kwargs}`, see :func:`empty`).
+       an array with the same communicators and distribution. Otherwise, the array is
+       created from the shape of :samp:`{ary}` and from :samp:`{kwargs}` (see :func:`empty`).
     :type dtype: :obj:`numpy.dtype`
     :param dtype: Specifies different dtype for the returned array.
     :type order: :samp:`{'C', 'F', 'A', or 'K'}`
@@ -160,7 +160,7 @@ def full(
     Return a new array of given shape and type, filled with :samp:`fill_value`.
 
     :type shape: :samp:`None` or sequence of :obj:`int`
-    :param shape: **Global** shape to be distributed amongst
+    :param shape: **Globale** shape to be distributed amongst
        memory nodes.
     :type fill_value: scalar
     :param fill_value: Fill value.
@@ -219,7 +219,7 @@ def zeros(shape=None, dtype="float64", order='C', comms_and_distrib=None, **kwar
     Creates array of zero-initialised elements.
 
     :type shape: :samp:`None` or sequence of :obj:`int`
-    :param shape: **Global** shape to be distributed amongst
+    :param shape: **Globale** shape to be distributed amongst
        memory nodes.
     :type dtype: :obj:`numpy.dtype`
     :param dtype: Data type of array elements.
@@ -273,7 +273,7 @@ def ones(shape=None, dtype="float64", order='C', comms_and_distrib=None, **kwarg
     Creates array of one-initialised elements.
 
     :type shape: :samp:`None` or sequence of :obj:`int`
-    :param shape: **Global** shape to be distributed amongst
+    :param shape: **Globale** shape to be distributed amongst
        memory nodes.
     :type dtype: :obj:`numpy.dtype`
     :param dtype: Data type of array elements.
@@ -360,11 +360,14 @@ def array(a, dtype=None, copy=True, order='K', subok=False, ndmin=0, **kwargs):
     Creating the array is collective over its peer communicator.
 
     An :samp:`{a}` which isn't a :obj:`mpi_array.globale.gndarray` must be the same on all
-    processes: each process copies the elements of its own part of the new array from its
-    :samp:`{a}`. The new array is then distributed as given by :samp:`{kwargs}` (see
-    :func:`empty`), it is cloned (:attr:`mpi_array.comms.DT_CLONED`, every locale has all the
-    elements) when they don't give the :samp:`distrib_type`. A copy of
-    a :obj:`mpi_array.globale.gndarray` has its distribution (:samp:`{kwargs}` are ignored).
+    processes. Each process copies the elements of its own part of the new array from
+    its :samp:`{a}`. The :samp:`{kwargs}` give the distribution of the new array
+    (see :func:`empty`).
+
+    Without a :samp:`distrib_type` in them, the array is
+    cloned (:attr:`mpi_array.comms.DT_CLONED`): every locale has all the elements. A copy
+    of a :obj:`mpi_array.globale.gndarray` has its distribution, and the :samp:`{kwargs}`
+    are ignored.
 
     :type a: array_like
     :param a: An array, any object exposing the array interface, an object
@@ -375,11 +378,12 @@ def array(a, dtype=None, copy=True, order='K', subok=False, ndmin=0, **kwargs):
        objects in the sequence.
     :type copy: :obj:`bool`
     :param copy: If :samp:`True`, then the object is copied.
-       Otherwise, a copy will only be made if :samp:`__array__` returns a copy,
-       if :samp:`a` is a nested sequence, or if a copy is needed to satisfy any of
+       Otherwise, a copy is made only if :samp:`__array__` returns a copy, or
+       if :samp:`a` is a nested sequence. A copy is also made if one is needed to satisfy
        the other requirements (:samp:`dtype`, :samp:`order`, etc.).
-       A sub-class instance :samp:`{a}` is copied when :samp:`{subok}` is :samp:`False`,
-       the returned array never shares the memory (windows) of :samp:`{a}`.
+       A sub-class instance :samp:`{a}` is copied when :samp:`{subok}` is :samp:`False`.
+       The result is :samp:`{a}` itself or a new array: never another array which shares
+       the memory (windows) of :samp:`{a}`.
     :type order: :samp:`{'K', 'A', 'C', 'F'}`
     :param order: Only C order is implemented: :samp:`'C'`, :samp:`'A'` and :samp:`'K'` all give
         a C order array, :samp:`'F'` raises :obj:`NotImplementedError`.

@@ -54,8 +54,8 @@ class SpecificImporter(object):
     Using this enables importing the asv benchmark suite without
     adding its parent directory to sys.path. The parent directory can
     in principle contain anything, including some version of the
-    project module (common situation if asv.conf.json is on project
-    repository top level).
+    project module. That is common if asv.conf.json is at the top level of the
+    project repository.
     """
 
     def __init__(self, name, root):
@@ -65,8 +65,8 @@ class SpecificImporter(object):
     def find_spec(self, fullname, path=None, target=None):
         """
         Returns the module spec for module :samp:`{fullname}` when it is the
-        module named in the constructor (searched for only in the :samp:`root` directory),
-        otherwise :samp:`None`.
+        module named in the constructor, otherwise :samp:`None`. The module is searched
+        for only in the :samp:`root` directory.
         """
         if fullname == self._name:
             from importlib.machinery import PathFinder

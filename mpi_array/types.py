@@ -43,12 +43,13 @@ _lookup = None
 
 def is_usable_datatype(datatype, dtyp):
     """
-    Returns :samp:`True` if the basic MPI data type :samp:`{datatype}` can be used for elements
-    of :obj:`numpy.dtype` :samp:`{dtyp}`: it is valid, it has the size of an element, and so
-    does each element of a data type derived from it. MPI implementations differ in their
-    support for some types, e.g. :obj:`numpy.float16`: Open MPI 4.1 has no
-    valid :samp:`MPI_SHORT_FLOAT`, the types derived from the 16 bit float type of MPICH 4.2
-    have size zero.
+    Returns :samp:`True` if the basic MPI data type :samp:`{datatype}` can be used for
+    elements of :obj:`numpy.dtype` :samp:`{dtyp}`. The data type must be valid, with the
+    size of an element. So must each element of a data type derived from it.
+
+    MPI implementations differ in their support for some types, such
+    as :obj:`numpy.float16`. Open MPI 4.1 has no valid :samp:`MPI_SHORT_FLOAT`. The types
+    derived from the 16 bit float type of MPICH 4.2 have size zero.
 
     :type datatype: :obj:`mpi4py.MPI.Datatype`
     :param datatype: The MPI data type.
@@ -72,8 +73,8 @@ def is_usable_datatype(datatype, dtyp):
 def create_lookup():
     """
     Creates a :obj:`collections.defaultdict` of (:obj:`numpy.dtype`, :obj:`mpi4py.MPI.Datatype`)
-    key-value pairs. Populated with basic types from :samp:`mpi4py.MPI._typedict`, those which
-    can be used (see :func:`is_usable_datatype`), the others get byte types
+    key-value pairs. It holds the basic types of :samp:`mpi4py.MPI._typedict` which can be
+    used (see :func:`is_usable_datatype`). The others get byte types
     (see :func:`create_datatype`).
 
     :rtype: :obj:`collections.defaultdict`
@@ -120,9 +121,9 @@ def create_datatype(dtyp):
         else:
             blocklengths[...] = tuple(dt.extent for dt in datatypes)
             struct_datatype = _mpi.BYTE.Create_hindexed(blocklengths, displacements)
-        # The MPI extent (and lower bound) of the struct depends on the field offsets
-        # and sizes, but consecutive array elements are dtyp.itemsize bytes apart
-        # (e.g. padding after the last field, or an offset first field).
+        # The MPI extent (and lower bound) of the struct depends on the field offsets and
+        # sizes. It differs from the itemsize with padding after the last field, or with an
+        # offset first field. Consecutive array elements are dtyp.itemsize bytes apart.
         datatype = struct_datatype.Create_resized(0, dtyp.itemsize)
         struct_datatype.Free()
     elif dtyp.subdtype is not None:

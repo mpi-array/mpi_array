@@ -5,14 +5,14 @@ The :mod:`mpi_array.exit_scenarios` Module
 
 Programs which end while arrays are still allocated, normally or because of
 an unhandled exception. The test driver :samp:`utils/run_mpi_tests.py` runs each
-scenario as its own MPI job and checks the exit status of the job (and that it
-doesn't hang), e.g.::
+scenario as its own MPI job. It checks the exit status of the job, and that the job
+doesn't hang. For example::
 
    mpirun -n 4 python -m mpi4py -c "import mpi_array.exit_scenarios as s; s.normal_exit()"
    mpirun -n 4 python -c "import mpi_array.exit_scenarios as s; s.normal_exit()"
 
-The arrays are kept in this module, so that they are allocated at exit (they are freed in
-creation order by an :mod:`atexit` function, see :obj:`mpi_array.comms.DeferredFrees`).
+The arrays are kept in this module, so that they are allocated at exit. An :mod:`atexit`
+function frees them in creation order (see :obj:`mpi_array.comms.DeferredFrees`).
 
 Functions
 =========
@@ -56,8 +56,8 @@ class ExitScenarioError(RuntimeError):
 def allocate_arrays():
     """
     Allocates arrays which stay allocated until exit. The processes have different
-    sets of MPI windows: only the inter-locale processes have an inter-locale window,
-    and an array is freed after creating its windows.
+    sets of MPI windows. Only the inter-locale processes have an inter-locale window,
+    and one array is freed after it creates its windows.
     """
     shape = (10 * _mpi.COMM_WORLD.size,)
     gary = _globale_creation.zeros(shape)
@@ -108,8 +108,8 @@ def raise_on_one_rank_in_with():
 
 def raise_on_one_rank_with_temporary():
     """
-    Rank 0 raises an unhandled exception while a temporary array (the result
-    of :samp:`a + 1`) is on the stack, and the other processes wait in a barrier.
+    Rank 0 raises an unhandled exception while a temporary array, the result
+    of :samp:`a + 1`, is on the stack. The other processes wait in a barrier.
     Unwinding the stack garbage collects the temporary on rank 0 only (its free is
     deferred, no MPI calls). With :samp:`python -m mpi4py`, the job must abort.
     """
@@ -126,9 +126,9 @@ def raise_on_one_rank_with_temporary():
 
 def normal_exit_with_deferred_frees():
     """
-    The program ends normally while arrays (and fetched regions of arrays) are allocated,
-    some of them garbage collected on some processes only (their frees are deferred),
-    the job must exit with status 0: the windows which are still allocated are freed in
+    The program ends normally while arrays, and fetched regions of arrays, are allocated.
+    Some of them are garbage collected on some processes only, so their frees are
+    deferred. The job must exit with status 0: the windows still allocated are freed in
     creation order at exit.
     """
     allocate_arrays()

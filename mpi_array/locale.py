@@ -1001,7 +1001,7 @@ def empty(
     Creates array of uninitialised elements.
 
     :type shape: :samp:`None` or sequence of :obj:`int`
-    :param shape: **Global** shape to be distributed amongst
+    :param shape: **Globale** shape to be distributed amongst
        memory nodes.
     :type dtype: :obj:`numpy.dtype`
     :param dtype: Data type of array elements.
@@ -1117,7 +1117,7 @@ def zeros(shape=None, dtype="float64", comms_and_distrib=None, order='C', **kwar
     Creates array of zero-initialised elements.
 
     :type shape: :samp:`None` or sequence of :obj:`int`
-    :param shape: **Global** shape to be distributed amongst
+    :param shape: **Globale** shape to be distributed amongst
        memory nodes.
     :type dtype: :obj:`numpy.dtype`
     :param dtype: Data type of array elements.
@@ -1157,7 +1157,7 @@ def ones(shape=None, dtype="float64", comms_and_distrib=None, order='C', **kwarg
     Creates array of one-initialised elements.
 
     :type shape: :samp:`None` or sequence of :obj:`int`
-    :param shape: **Global** shape to be distributed amongst
+    :param shape: **Globale** shape to be distributed amongst
        memory nodes.
     :type dtype: :obj:`numpy.dtype`
     :param dtype: Data type of array elements.

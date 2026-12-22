@@ -92,8 +92,8 @@ def _get_first_attr(sources, name, default, ignore_case=False):
 
 def get_setup_cache_key(func):
     """
-    Returns the key of the cached setup of :samp:`{func}`, its source file and line
-    (:samp:`None` if :samp:`{func}` is :samp:`None`).
+    Returns the key of the cached setup of :samp:`{func}`: its source file and line.
+    Returns :samp:`None` if :samp:`{func}` is :samp:`None`.
     """
     if func is None:
         return None
@@ -505,9 +505,8 @@ class TimeBenchmark(Benchmark):
         if number == 0:
             # Select number & warmup.
             #
-            # This needs to be done at the same time, because the
-            # benchmark timings at the beginning can be larger, and
-            # lead to too small number being selected.
+            # Select them together: the first timings can be longer, and would
+            # lead to too small a number.
             number = 1
             while True:
                 self._redo_setup_next = False

@@ -1033,7 +1033,7 @@ class gndarray(_NDArrayOperatorsMixin):
         of :samp:`{self}` (or write :samp:`{src}`) once it returns.
 
         :type src: :obj:`gndarray`
-        :param src: Global array from which elements are copied.
+        :param src: Globale array from which elements are copied.
         :type casting: :obj:`str`
         :param casting: See :samp:`{casting}` parameter in :func:`numpy.copyto`.
         :raises ValueError: If :samp:`{src}` isn't a :obj:`gndarray`, or (on all processes)
@@ -1319,9 +1319,9 @@ def copyto(dst, src, casting="same_kind", **kwargs):
     the :samp:`dst` array.
 
     :type dst: :obj:`gndarray`
-    :param dst: Global array which receives elements.
+    :param dst: Globale array which receives elements.
     :type src: :obj:`gndarray`
-    :param src: Global array from which elements are copied.
+    :param src: Globale array from which elements are copied.
     :type casting: :obj:`str`
     :param casting: See :samp:`{casting}` parameter in :func:`numpy.copyto`.
     """

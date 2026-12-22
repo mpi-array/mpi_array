@@ -1,7 +1,8 @@
 """
-Benchmarks for ufuncs. A benchmark class is created (:func:`create_ufunc_benchmarks`) for each
-ufunc and implementation, :samp:`NumpyUfuncBench_{ufunc}` and :samp:`MpiArrayUfuncBench_{ufunc}`
-(e.g. :samp:`MpiArrayUfuncBench_add`), from the classes below.
+Benchmarks for ufuncs. The function :func:`create_ufunc_benchmarks` creates a benchmark
+class for each ufunc and implementation, from the classes below. Their names
+are :samp:`NumpyUfuncBench_{ufunc}` and :samp:`MpiArrayUfuncBench_{ufunc}`, for
+example :samp:`MpiArrayUfuncBench_add`.
 
 .. autosummary::
    :toctree: generated/
@@ -185,7 +186,7 @@ class UfuncBench(_Bench):
     def initialise(self, shape, dtype, module_name):
         """
         Sets the :attr:`~mpi_array.benchmarks.core.Bench.module`, :samp:`dtype`
-        and :samp:`ufunc` attributes and initialises the :attr:`a_ary`, :attr:`b_ary`,
+        and :samp:`ufunc` attributes. Initialises the :attr:`a_ary`, :attr:`b_ary`,
         :attr:`b_scalar` and :attr:`c_ary` arrays.
         """
         self.module = _try_import_for_setup(module_name)

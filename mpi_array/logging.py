@@ -185,10 +185,10 @@ class MultiLineFormatter(_builtin_logging.Formatter):
 class MessageFormatFilter(_builtin_logging.Filter):
 
     """
-    A :obj:`logging.Filter` which replaces the message of a record with the record
-    formatted by a :obj:`logging.Formatter` (including the exception traceback and
-    stack information). Added to a logger, the handlers of the logger and of its
-    ancestors then output the formatted message.
+    A :obj:`logging.Filter` which replaces the message of a record with the formatted
+    record. A :obj:`logging.Formatter` formats it, with the exception traceback and the
+    stack information. Added to a logger, the filter makes the handlers of the logger and
+    of its ancestors output the formatted message.
     """
 
     def __init__(self, formatter):
@@ -204,9 +204,9 @@ class MessageFormatFilter(_builtin_logging.Filter):
     def filter(self, record):
         """
         Replaces the message of :samp:`{record}` with the formatted record. If formatting
-        raises (e.g. arguments which don't match the message), :samp:`{record}` is left
-        unchanged, so that the handlers report the error (:meth:`logging.Handler.handleError`)
-        instead of the logging call raising.
+        raises, for example for arguments which don't match the message, it
+        leaves :samp:`{record}` unchanged. The handlers then report the error
+        (:meth:`logging.Handler.handleError`), and the logging call doesn't raise.
 
         :type record: :obj:`logging.LogRecord`
         :param record: The record to format.
@@ -259,10 +259,10 @@ class LoggerFactory (object):
     def get_rank_logger(self, name, comm=None, ranks=None, rank_string="rank"):
         """
         Returns a :obj:`logging.Logger` object with time-stamp, :samp:`{comm}.Get_name()`
-        and :samp:`{comm}.Get_rank()` in the message. The messages, with this prefix on
-        each line (see :meth:`get_formatter`), are output by the handlers of the
-        :samp:`{name}` logger and of its ancestors (as configured, e.g. with
-        :func:`initialise_loggers`).
+        and :samp:`{comm}.Get_rank()` in the message. The handlers of the :samp:`{name}`
+        logger and of its ancestors output the messages. Each line of a message starts
+        with this prefix (see :meth:`get_formatter`). Configure the handlers with, for
+        example, :func:`initialise_loggers`.
 
         :type name: :obj:`str`
         :param name: Name of logger (note that the name of logger actually created
@@ -399,9 +399,9 @@ def initialise_loggers(names, log_level=_builtin_logging.WARNING, handler_class=
     """
     Initialises specified loggers to generate output at the
     specified logging level. If the specified named loggers do not exist,
-    they are created. A :samp:`{handler_class}` handler is only added to a logger
-    which (and whose ancestors to which it propagates messages) doesn't
-    have one already, otherwise messages would be output more than once.
+    they are created. A logger gets a :samp:`{handler_class}` handler only if neither it
+    nor the ancestors it propagates to have one. Otherwise, messages would be output
+    more than once.
 
     :type names: :obj:`list` of :obj:`str`
     :param names: List of logger names.

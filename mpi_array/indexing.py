@@ -65,8 +65,8 @@ class IndexingExtent(object):
     def get_struct_dtype_from_ndim(cls, ndim):
         """
         Returns the struct :obj:`numpy.dtype` of the extents of :samp:`{ndim}` dimensions
-        of the extent class :samp:`{cls}` (created once,
-        see :meth:`create_struct_dtype_from_ndim`).
+        of the extent class :samp:`{cls}`. It is created once,
+        by :meth:`create_struct_dtype_from_ndim`.
         """
         dtype = cls.struct_dtype_dict[ndim]
         if dtype is None:
@@ -226,12 +226,12 @@ class IndexingExtent(object):
 
     def calc_intersection_split(self, other):
         """
-        Returns :samp:`(leftovers, intersection)` pair, where :samp:`intersection`
-        is the :obj:`mpi_array.indexing.IndexingExtent` object (possibly :samp:`None`) indicating
-        the intersection of this (:samp:`{self}`) extent with the :samp:`other` extent
-        and :samp:`leftovers` is a list of :obj:`mpi_array.indexing.IndexingExtent` objects
-        indicating regions of :samp:`self` which do not intersect with
-        the :samp:`other` extent.
+        Returns the :samp:`(leftovers, intersection)` pair of this extent
+        and :samp:`{other}`. The :samp:`intersection` is
+        the :obj:`mpi_array.indexing.IndexingExtent` where they overlap, :samp:`None` if
+        they don't. The :samp:`leftovers` are a :obj:`list`
+        of :obj:`mpi_array.indexing.IndexingExtent` objects: the regions of :samp:`{self}`
+        outside :samp:`{other}`.
 
         :type other: :obj:`mpi_array.indexing.IndexingExtent`
         :param other: Perform intersection calculation using this extent.
@@ -378,10 +378,9 @@ class HaloIndexingExtent(IndexingExtent):
         :param stop: Per axis *stop* indices defining the extent  (**not including ghost
            elements**).
         :type halo: :samp:`(len({slice}), 2)` shaped array of :obj:`int`
-        :param halo: A :samp:`(len(self.start), 2)` shaped array of :obj:`int` indicating the
-           per-axis number of outer ghost elements. :samp:`halo[:,0]` is the number
-           of elements on the low-index *side* and :samp:`halo[:,1]` is the number of
-           elements on the high-index *side*.
+        :param halo: A :samp:`(len(self.start), 2)` shaped array of :obj:`int`: the
+           number of outer ghost elements along each axis. :samp:`halo[:,0]` is the number
+           on the low-index *side*, :samp:`halo[:,1]` the number on the high-index *side*.
 
         """
         struct_is_none = (struct is None)
@@ -400,10 +399,9 @@ class HaloIndexingExtent(IndexingExtent):
     @property
     def halo(self):
         """
-        A :samp:`(len(self.start), 2)` shaped array of :obj:`int` indicating the
-        per-axis number of outer ghost elements. :samp:`halo[:,0]` is the number
-        of elements on the low-index *side* and :samp:`halo[:,1]` is the number of
-        elements on the high-index *side*.
+        A :samp:`(len(self.start), 2)` shaped array of :obj:`int`: the number of outer
+        ghost elements along each axis. :samp:`halo[:,0]` is the number on the low-index
+        *side*, :samp:`halo[:,1]` the number on the high-index *side*.
         """
         return self._struct[self.HALO]
 
@@ -718,11 +716,10 @@ def calc_intersection_split(
 ):
     """
     Calculates intersection between :samp:`{dst_extent}` and :samp:`{src_extent}`.
-    Any regions of :samp:`{dst_extent}` which **do not** intersect with :samp:`{src_extent}`
-    are returned as a :obj:`list` of *left-over* :samp:`type({dst_extent})` elements.
-    The regions of :samp:`{dst_extent}` which **do** intersect with :samp:`{src_extent}`
-    are returned as a :obj:`list` of *update* elements. The *update* elements
-    are created with a call to the factory object :samp:`update_factory`::
+    It returns two lists. The regions of :samp:`{dst_extent}` which **do not**
+    intersect :samp:`{src_extent}` are *left-over* :samp:`type({dst_extent})` elements.
+    The regions which **do** intersect are *update* elements, which a call to the
+    factory object :samp:`update_factory` creates::
 
        update_factory(dst_extent, src_extent, intersection)
 

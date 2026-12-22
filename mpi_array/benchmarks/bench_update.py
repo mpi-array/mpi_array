@@ -3,11 +3,13 @@ Benchmarks for copying elements between arrays of different distributions
 (:func:`mpi_array.copyto <mpi_array.globale.copyto>`) and for halo (ghost element) updates
 (:meth:`mpi_array.globale.gndarray.update`).
 
-The :samp:`*PlanBench` benchmarks time the calculation of the updates on one process,
-for a number of locales which is a parameter (the distributions are created without
-MPI communicators). The other benchmarks time the operations on the locales of the
-processes which run them: with the :samp:`"process"` locale type every process is
-a locale, so the number of locales grows with the number of processes.
+The :samp:`*PlanBench` benchmarks time the calculation of the updates on one process.
+The number of locales is a parameter: the distributions are created without MPI
+communicators.
+
+The other benchmarks time the operations on the locales of the processes which run
+them. With the :samp:`"process"` locale type, every process is a locale. So the number
+of locales grows with the number of processes.
 
 .. autosummary::
    :toctree: generated/
@@ -41,9 +43,9 @@ def _get_num_locales(locale_type):
 
 def _check_single_process():
     """
-    Raises :obj:`NotImplementedError` (the benchmark is skipped) when there
-    is more than one process: the planning benchmarks don't communicate, every
-    process would time the same calculation.
+    Raises :obj:`NotImplementedError`, which skips the benchmark, when there is more
+    than one process. The planning benchmarks don't communicate: every process would
+    time the same calculation.
     """
     mpi = _try_import_for_setup("mpi4py.MPI")
     if mpi.COMM_WORLD.size > 1:
@@ -76,8 +78,8 @@ class CopytoBench(_Bench):
     distributions:
 
     :samp:`"transpose"`
-       The destination is partitioned into slabs along axis 0, the source into slabs
-       along axis 1: every locale gets elements from every locale.
+       The destination is partitioned into slabs along axis 0, the source along axis 1.
+       Every locale gets elements from every locale.
     :samp:`"same"`
        Both arrays have the (default) block distribution: the elements are copied
        within each locale.
@@ -211,18 +213,19 @@ class HaloUpdateBench(_Bench):
 
 class RedistributePlanBench(object):
     """
-    Benchmarks for the calculation of the updates which copy the elements of an
-    array to an array of a different distribution
-    (:obj:`mpi_array.update.UpdatesForRedistribute`), on one process
-    for :samp:`num_locales` locales: the updates of the destination locale of the process
-    (a locale in the middle). The :samp:`pattern` parameter selects the distributions:
+    Benchmarks for calculating the updates which copy the elements of an array to an
+    array of another distribution (:obj:`mpi_array.update.UpdatesForRedistribute`). They
+    run on one process, for :samp:`num_locales` locales. They calculate the updates of
+    the destination locale of the process, a locale in the middle.
+
+    The :samp:`pattern` parameter selects the distributions:
 
     :samp:`"shifted"`
        1-D distributions, each destination locale gets elements from two source locales.
     :samp:`"transpose"`
-       3-D block partitions, the destination is partitioned into slabs along axis 0,
-       the source into slabs along axis 1: each destination locale gets elements from
-       every source locale.
+       3-D block partitions. The destination is partitioned into slabs along axis 0,
+       the source along axis 1. Each destination locale gets elements from every source
+       locale.
     """
 
     #: Number of repetitions to run each benchmark
@@ -285,10 +288,11 @@ class RedistributePlanBench(object):
 
 class HaloPlanBench(object):
     """
-    Benchmarks for the calculation of the halo updates
+    Benchmarks for calculating the halo updates
     (:meth:`mpi_array.globale.PerAxisRmaHaloUpdater.calc_halo_updates`) of a 3-D block
-    partitioned array with a halo of 2 elements, on one process for :samp:`num_locales`
-    locales: the updates of the locale of the process (a locale in the middle).
+    partitioned array, with a halo of 2 elements. They run on one process,
+    for :samp:`num_locales` locales. They calculate the updates of the locale of the
+    process, a locale in the middle.
     """
 
     #: Number of repetitions to run each benchmark

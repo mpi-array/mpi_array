@@ -115,10 +115,9 @@ def log_memory_alloc(logger, pfx, num_rank_bytes, rank_shape, dtype, buffer=None
 class LruCache(object):
 
     """
-    A least recently used cache: a mapping of at most :attr:`~LruCache.max_size` entries,
-    the least
-    recently used entry is removed when there are more. For values which are the same
-    on every process (the entries which are removed can then differ between processes).
+    A least recently used cache: a mapping of at most :attr:`~LruCache.max_size` entries.
+    When there are more, it removes the entry used least recently. Use it for values which
+    are the same on every process: the processes can then remove different entries.
     """
 
     def __init__(self, max_size=256):

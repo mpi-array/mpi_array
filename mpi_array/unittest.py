@@ -27,17 +27,21 @@ Classes and Functions
 Hang detection
 ==============
 
-A deadlock in a multi-process run would otherwise hang forever. Each test is
-therefore run under a :func:`faulthandler.dump_traceback_later` timer: if a single
-test takes longer than the timeout, every rank dumps the stacks of all its threads
-to :obj:`sys.stderr` and, a few seconds later (:attr:`HANG_EXIT_DELAY`, so that all
-the ranks have dumped their stacks), exits with a non-zero status (which makes :samp:`mpirun`
-abort the job). The per-test timeout (in seconds) is read from
-the :samp:`MPI_ARRAY_TEST_TIMEOUT` environment variable, a value of :samp:`0`
-disables the timer. If the :samp:`MPI_ARRAY_TEST_HANG_DIR` environment variable
-names a directory, each rank writes its stacks to the
-file :samp:`hang_stacks_rank{NNNN}.txt` in that directory instead of :obj:`sys.stderr`
-(:samp:`mpirun` may stop forwarding the other ranks' output once the first rank exits).
+A deadlock in a multi-process run would otherwise hang forever. So each test runs
+under a :func:`faulthandler.dump_traceback_later` timer. If a test takes longer than
+the timeout, every rank dumps the stacks of all its threads to :obj:`sys.stderr`.
+
+Each rank then exits with a non-zero status, which makes :samp:`mpirun` abort the job.
+It exits a few seconds later (:attr:`HANG_EXIT_DELAY`), so that all the ranks have
+dumped their stacks.
+
+The :samp:`MPI_ARRAY_TEST_TIMEOUT` environment variable gives the timeout of each test,
+in seconds. A value of :samp:`0` disables the timer.
+
+If the :samp:`MPI_ARRAY_TEST_HANG_DIR` environment variable names a directory, each
+rank writes its stacks to the file :samp:`hang_stacks_rank{NNNN}.txt` in that directory.
+The files keep the stacks of all the ranks. Otherwise, :samp:`mpirun` may stop forwarding
+the output of the other ranks once the first rank exits.
 
 .. autosummary::
    :toctree: generated/
@@ -125,10 +129,10 @@ def _hang_dump_target():
 
 def open_hang_dump_file():
     """
-    If the :samp:`MPI_ARRAY_TEST_HANG_DIR` environment variable names a directory,
-    opens the file :samp:`hang_stacks_rank{NNNN}.txt` (:samp:`{NNNN}` is
-    the :obj:`mpi4py.MPI.COMM_WORLD` rank) in that directory, and the hang detection
-    writes stacks to this file instead of :obj:`sys.stderr`.
+    If the :samp:`MPI_ARRAY_TEST_HANG_DIR` environment variable names a directory, opens
+    the file :samp:`hang_stacks_rank{NNNN}.txt` in it. The :samp:`{NNNN}` is the rank
+    in :obj:`mpi4py.MPI.COMM_WORLD`. The hang detection then writes the stacks to this
+    file instead of :obj:`sys.stderr`.
 
     :rtype: :samp:`None` or :obj:`str`
     :return: The file name, :samp:`None` if the environment variable is not set.
@@ -159,13 +163,14 @@ def close_hang_dump_file():
 
 def arm_hang_detection(timeout=None):
     """
-    (Re)starts the hang-detection timer. If the timer is not re-armed (or cancelled)
-    within :samp:`{timeout}` seconds, the stacks of all threads are written
-    to :obj:`sys.stderr` (or the file opened by :func:`open_hang_dump_file`)
-    and the process exits :attr:`HANG_EXIT_DELAY` seconds later (killed
-    by :samp:`SIGALRM`). The other processes of a hung job then dump their stacks
-    too, before the first exit makes :samp:`mpirun` kill them. Without :func:`signal.alarm`
-    the process exits with status 1 when it dumps its stacks.
+    (Re)starts the hang-detection timer. The timer fires if it is not re-armed or
+    cancelled within :samp:`{timeout}` seconds. It writes the stacks of all threads
+    to :obj:`sys.stderr`, or to the file opened by :func:`open_hang_dump_file`. The
+    process exits :attr:`HANG_EXIT_DELAY` seconds later, killed by :samp:`SIGALRM`.
+
+    The other processes of a hung job then dump their stacks too, before the first exit
+    makes :samp:`mpirun` kill them. Without :func:`signal.alarm`, the process exits with
+    status 1 when it dumps its stacks.
 
     :type timeout: :obj:`float`
     :param timeout: Timeout in seconds, if :samp:`None` uses :func:`get_test_timeout`.
@@ -352,9 +357,9 @@ class TextTestResult(_builtin_unittest.TextTestResult):
 
     def log_error(self, flavour, test, err):
         """
-        Logs the error (or failure) of a test with its traceback, when it happens: an error
-        on some processes can make the others hang in a collective, and then the errors
-        printed after the tests (:meth:`printErrors`) never are.
+        Logs the error (or failure) of a test with its traceback, when it happens. An error
+        on some processes can make the others hang in a collective call. The errors
+        printed after the tests (:meth:`printErrors`) then never appear.
 
         :type flavour: :obj:`str`
         :param flavour: :samp:`"ERROR"` or :samp:`"FAIL"`.
@@ -513,11 +518,9 @@ class TextTestRunner(_builtin_unittest.TextTestRunner):
             if self.warnings:
                 # if self.warnings is set, use it to filter all the warnings
                 _warnings.simplefilter(self.warnings)
-                # if the filter is 'default' or 'always', special-case the
-                # warnings from the deprecated unittest methods to show them
-                # no more than once per module, because they can be fairly
-                # noisy.  The -Wd and -Wa flags can be used to bypass this
-                # only when self.warnings is None.
+                # With the 'default' or 'always' filter, show the warnings of the
+                # deprecated unittest methods once per module at most. They can be noisy.
+                # The -Wd and -Wa flags bypass this only when self.warnings is None.
                 if self.warnings in ['default', 'always']:
                     _warnings.filterwarnings(
                         'module',
@@ -636,10 +639,10 @@ def main(
        is empty no loggers are initialised.
 
     Each test runs under the hang-detection timer (see :func:`arm_hang_detection`).
-    After the tests have run, the ranks of :obj:`mpi4py.MPI.COMM_WORLD` agree on
-    the exit status, so every rank exits with :samp:`0` if all ranks passed, with :samp:`1`
-    if any rank had a failure or error, and with :attr:`NO_TESTS_EXIT_STATUS` if no
-    tests were found.
+    After the tests have run, the ranks of :obj:`mpi4py.MPI.COMM_WORLD` agree on the exit
+    status. Every rank exits with :samp:`0` if all the ranks passed, with :samp:`1` if any
+    had a failure or error. They exit with :attr:`NO_TESTS_EXIT_STATUS` if no tests were
+    found.
     """
     if module_name == "__main__":
         if (init_logger_names is None):

@@ -67,8 +67,8 @@ DOCTEST_MODULE_NAMES = \
 class DocTestTestSuite(_unittest.TestSuite):
 
     """
-    The :mod:`doctest` tests of the README (when it is next to the package) and of
-    the docstrings of the :attr:`DOCTEST_MODULE_NAMES` modules.
+    The :mod:`doctest` tests of the docstrings of the :attr:`DOCTEST_MODULE_NAMES`
+    modules. They include the README when it is next to the package.
     """
 
     def __init__(self):
