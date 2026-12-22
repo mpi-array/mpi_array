@@ -29,6 +29,9 @@ locale holds part of the elements.
 
 - **Creation as in NumPy:** `empty`, `zeros`, `ones` and `full`, their `_like` forms,
   `array`, `asarray` and `copy`.
+- **Assignment to indices:** `a[10, 10, 10] = 1` and `a[2:10] = 5` set elements, as in
+  NumPy. The indices are integers, slices and `...`. The value is a scalar, or an array
+  which broadcasts to the selected elements.
 - **Element-wise computing:** NumPy's ufuncs and the operators apply to the arrays, for
   example `mpi_array.sqrt(a)` and `a + 1`. Each locale computes its own part of the
   result.
@@ -40,8 +43,8 @@ locale holds part of the elements.
 - **Copies between distributions:** `copyto(dst, src)` copies the elements of one array
   to another, which can have another distribution and dtype.
 
-Indexing and slice assignment, such as `a[10:20] = 8`, are not implemented yet. They
-raise `NotImplementedError`. The arrays are C order (row-major) only.
+Reading with an index, such as `a[2:10]`, isn't implemented yet: it raises
+`NotImplementedError`. The arrays are C order (row-major) only.
 
 
 ## Installation

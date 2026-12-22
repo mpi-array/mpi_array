@@ -14,12 +14,15 @@ Classes and Functions
    IndexingExtent - Index range for a tile of a decomposition.
    HaloIndexingExtent - Index range, with ghost elements, for a tile of a decomposition.
    calc_intersection_split - decompose an extent based on intersection with another extent.
+   normalize_basic_index - The elements which a basic index selects.
+   intersect_selection - The elements of a selection within a box of the array.
 
 """
 from __future__ import absolute_import
 
 import numpy as _np
 import copy as _copy
+import operator as _operator
 import collections as _collections
 from array_split.split import convert_halo_to_array_form
 
@@ -767,6 +770,144 @@ def calc_intersection_split(
         leftovers = [dst_extent, ]
 
     return leftovers, updates
+
+
+def normalize_basic_index(index, shape):
+    """
+    Returns the elements which a NumPy *basic index* selects in an array
+    of shape :samp:`{shape}`. A basic index holds integers, slices and at most
+    one :obj:`Ellipsis`. The selection has an item for each axis. It is the :obj:`int`
+    of an integer index, which drops the axis, or the :obj:`range` of a slice.
+
+    The errors are those of NumPy, though the messages can differ.
+
+    :type index: :obj:`int`, :obj:`slice`, :obj:`Ellipsis` or :obj:`tuple` of them
+    :param index: The index, as in :samp:`{a}[{index}]`.
+    :type shape: sequence of :obj:`int`
+    :param shape: The shape of the indexed array.
+    :rtype: :obj:`list`
+    :return: An :obj:`int` or :obj:`range` for each axis, with indices
+       from :samp:`0` to :samp:`{shape}[{axis}] - 1`.
+    :raises IndexError: For an integer out of the bounds of its axis, too many indices,
+       two :obj:`Ellipsis` items, or an index of another type, such as a :obj:`float`.
+    :raises NotImplementedError: For :samp:`None` (:obj:`numpy.newaxis`), and for
+       booleans and sequences of *advanced indexing*.
+
+    Example::
+
+        >>> normalize_basic_index((2, slice(None, None, 2)), (4, 5))
+        [2, range(0, 5, 2)]
+        >>> normalize_basic_index((Ellipsis, -1), (3, 4, 5))
+        [range(0, 3), range(0, 4), 4]
+    """
+    if not isinstance(index, tuple):
+        index = (index,)
+    for item in index:
+        if item is None:
+            raise NotImplementedError(
+                "Indexing with None (numpy.newaxis) is not implemented."
+            )
+        if (
+            isinstance(item, (bool, _np.bool_, list, tuple, range))
+            or
+            (hasattr(item, "ndim") and (item.ndim > 0))
+            or
+            (getattr(getattr(item, "dtype", None), "kind", None) == "b")
+        ):
+            raise NotImplementedError(
+                "Advanced indexing (index item %r) is not implemented: only integers, "
+                "slices and an Ellipsis." % (item,)
+            )
+    num_ellipsis = sum(item is Ellipsis for item in index)
+    if num_ellipsis > 1:
+        raise IndexError("an index can only have a single ellipsis ('...')")
+    num_indexed = len(index) - num_ellipsis
+    if num_indexed > len(shape):
+        raise IndexError(
+            "too many indices for array: array is %d-dimensional, but %d were indexed"
+            %
+            (len(shape), num_indexed)
+        )
+    if num_ellipsis == 0:
+        index = index + (Ellipsis,)
+    selection = []
+    for item in index:
+        axis = len(selection)
+        if item is Ellipsis:
+            for axis in range(axis, axis + len(shape) - num_indexed):
+                selection.append(range(shape[axis]))
+        elif isinstance(item, slice):
+            selection.append(range(*item.indices(shape[axis])))
+        else:
+            try:
+                i = _operator.index(item)
+            except TypeError:
+                raise IndexError(
+                    "only integers, slices (`:`) and ellipsis (`...`) are valid indices,"
+                    " got %r" % (item,)
+                )
+            if (i < -shape[axis]) or (i >= shape[axis]):
+                raise IndexError(
+                    "index %d is out of bounds for axis %d with size %d"
+                    %
+                    (i, axis, shape[axis])
+                )
+            selection.append(i % shape[axis])
+
+    return selection
+
+
+def intersect_selection(selection, slices):
+    """
+    Returns the elements of :samp:`{selection}` which are also elements
+    of :samp:`{slices}`, a box of the indexed array. The result is a pair of indices, or
+    :samp:`None` when there are no such elements. The first index selects these
+    elements in the array :samp:`{a}[{slices}]`. The second selects them in an array of the
+    shape of the selection, such as the value of an assignment.
+
+    :type selection: sequence of :obj:`int` and :obj:`range`
+    :param selection: The elements of a basic index, see :func:`normalize_basic_index`.
+    :type slices: sequence of :obj:`slice`
+    :param slices: A :obj:`slice` of the indexed array for each axis, with :obj:`int`
+       start and stop and no step.
+    :rtype: :obj:`tuple`
+    :return: :samp:`None`, or the pair :samp:`({part_index}, {selection_index})`
+       of :obj:`tuple` indices. The second has no item for the integer indices.
+
+    Example::
+
+        >>> intersect_selection([2, range(9, 0, -3)], (slice(0, 4), slice(4, 8)))
+        ((2, slice(2, None, -3)), (slice(1, 2, None),))
+        >>> intersect_selection([5, range(0, 8)], (slice(0, 4), slice(0, 8))) is None
+        True
+    """
+    part_index = []
+    selection_index = []
+    for item, slyce in zip(selection, slices):
+        lo, hi = slyce.start, slyce.stop
+        if isinstance(item, range):
+            step = item.step
+            if step > 0:
+                # The k of the range's elements item[k] with lo <= item[k] < hi.
+                k_lo = -((item.start - lo) // step)
+                k_hi = -((item.start - hi) // step)
+            else:
+                k_lo = (item.start - hi) // (-step) + 1
+                k_hi = (item.start - lo) // (-step) + 1
+            k_lo = max(k_lo, 0)
+            k_hi = min(k_hi, len(item))
+            if k_lo >= k_hi:
+                return None
+            first = item[k_lo] - lo
+            stop = item[k_hi - 1] - lo + step
+            part_index.append(slice(first, stop if stop >= 0 else None, step))
+            selection_index.append(slice(k_lo, k_hi))
+        else:
+            if (item < lo) or (item >= hi):
+                return None
+            part_index.append(item - lo)
+
+    return tuple(part_index), tuple(selection_index)
 
 
 __all__ = [s for s in dir() if not s.startswith('_')]
