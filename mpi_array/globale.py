@@ -179,11 +179,15 @@ class PerAxisRmaHaloUpdater(CommLogger):
 
     def calc_have_axis_updates(self):
         """
-        Returns the axes which have halo updates: those along which a block partition has
-        more than one locale and which have a halo. It depends on the distribution only,
-        all processes agree on the axes for which they call the (collective) fences without
-        calculating the updates of the other locales. Other distributions (e.g. cloned)
-        have no halo updates, the halos of their locale extents are empty.
+        Returns the axes which have halo updates. An axis has them when it has a halo,
+        and a block partition splits it between several locales.
+
+        Each process calculates the updates of its own locale only. The axes depend on the
+        distribution only, so all processes agree on the axes for which they call the
+        collective fences.
+
+        Other distributions, such as cloned, have no halo updates: the halos of their
+        locale extents are empty.
 
         :rtype: :obj:`numpy.ndarray`
         :return: The :obj:`bool` array, :samp:`have_axis_updates[a]` is true when axis
@@ -205,14 +209,12 @@ class PerAxisRmaHaloUpdater(CommLogger):
         (only, the updates of the other locales are not calculated).
 
         :rtype: :obj:`tuple` pair
-        :return: A :samp:`(halos_update, bool_sequence)` pair where :samp:`halos_update`
-           is a :obj:`mpi_array.update.MpiHalosUpdate` containing the description
-           of regions which are required to be fetched from remote processes,
-           :samp:`None` when no axis has halo updates. The :samp:`bool_sequence` is
-           of length :samp:`ndim` and :samp:`bool_sequence[a] is True`
-           indicates that halo updates are required on axis :samp:`a`
-           (see :meth:`calc_have_axis_updates`), :samp:`halos_update.updates_per_axis[a]`
-           is :samp:`None` for the other axes.
+        :return: A :samp:`(halos_update, bool_sequence)` pair. The :samp:`halos_update`
+           is a :obj:`mpi_array.update.MpiHalosUpdate`, which describes the regions to fetch
+           from remote processes. It is :samp:`None` when no axis has halo updates.
+           The :samp:`bool_sequence[a]` is true when axis :samp:`a` has halo updates
+           (see :meth:`calc_have_axis_updates`). For the other axes,
+           :samp:`halos_update.updates_per_axis[a]` is :samp:`None`.
         """
         have_axis_updates = self.calc_have_axis_updates()
         halos_update = None
@@ -283,9 +285,8 @@ class PerAxisRmaHaloUpdater(CommLogger):
                 for a in range(len(rank_updates_per_axis)):
                     lo_hi_updates_pair = rank_updates_per_axis[a]
 
-                    # When axis doesn't have a halo then lo_hi_updates_pair
-                    # is None on all inter_locale_comm ranks, and we avoid calling the Fence
-                    # in this case
+                    # When the axis doesn't have a halo, lo_hi_updates_pair is None on all
+                    # inter_locale_comm ranks. They all skip the Fence then.
                     if lo_hi_updates_pair is not None:
                         axis_inter_locale_rank_updates = \
                             lo_hi_updates_pair[rank_inter_locale_updates.LO] + \
@@ -372,10 +373,11 @@ class RedistributeUpdatesCache(object):
 
     """
     A least recently used cache of the updates calculated for copies between arrays
-    (:obj:`RmaRedistributeUpdater`), so that repeated copies between arrays of the same
-    distributions (the same objects), element types and orders don't calculate them
-    again. The distributions are weakly referenced: the cache doesn't keep them alive,
-    the entries of a distribution are removed when it is deleted, and an entry is never
+    (:obj:`RmaRedistributeUpdater`). Repeated copies between arrays of the same
+    distributions (the same objects), element types and orders reuse the updates.
+
+    The cache holds weak references to the distributions, so it doesn't keep them alive.
+    The entries of a distribution are removed when it is deleted, and an entry is never
     used for another distribution object.
     """
 
@@ -458,13 +460,13 @@ _redistribute_updates_cache = RedistributeUpdatesCache()
 class RmaRedistributeUpdater(object):
 
     """
-    Helper class for redistributing array to new distribution.
-    Copies the elements of the :samp:`{src}` array to the :samp:`{dst}` array
-    (:meth:`do_update`): the elements of source locales which share processes
-    with the destination locale are copied directly, the others are fetched from the
-    remote source locales using one-sided RMA. The updates are calculated for the
-    destination locale of this process only, and the processes of the locale share
-    them (:attr:`updates`).
+    Copies the elements of the :samp:`{src}` array to the :samp:`{dst}` array, which can
+    have another distribution. In :meth:`do_update`, the elements of source locales which
+    share processes with the destination locale are copied directly. The others are
+    fetched from the remote source locales with one-sided RMA.
+
+    The updates are calculated for the destination locale of this process only, and the
+    processes of the locale share them (:attr:`updates`).
     """
 
     def __init__(self, dst, src, casting="same_kind"):
@@ -569,10 +571,10 @@ class RmaRedistributeUpdater(object):
 
     def do_locale_rma_update(self):
         """
-        Performs RMA to get the elements of the updates of this process from remote
-        locales (all processes of a locale fetch a share of its elements, into the locale
-        array in shared memory). Collective over the :samp:`peer_comm` of the source array
-        when its window is created.
+        Fetches the elements of the updates of this process from remote locales, with RMA.
+        All the processes of a locale fetch a share of its elements, into the locale array
+        in shared memory. Collective over the :samp:`peer_comm` of the source array when
+        its window is created.
         """
         # Created on all processes (collective).
         peer_win = self._src.rma_window_buffer.peer_win
@@ -589,11 +591,12 @@ class RmaRedistributeUpdater(object):
     def do_update(self):
         """
         Copies the elements, collective over the :samp:`peer_comm` of the source array.
-        The first barrier makes sure that the source elements have been written before
-        they are read, the second that all processes have finished reading the source
-        and writing the destination before any of them returns. The direct copies and
-        the fetches read the source and write different regions of the destination,
-        they don't need a barrier between them.
+        A first barrier makes sure that the source elements have been written before they
+        are read. A second makes sure that all processes have finished reading the source
+        and writing the destination before any of them returns.
+
+        The direct copies and the fetches write different regions of the destination, so
+        they need no barrier between them.
 
         :raises ValueError: (on all processes) If elements of the destination are not
            in the source distribution, or if processes of the destination array are not
@@ -727,10 +730,10 @@ class gndarray(_NDArrayOperatorsMixin):
 
     def __del__(self):
         """
-        Garbage collection defers the (collective) free of the MPI windows to a point which
-        all processes reach (:meth:`mpi_array.comms.RmaWindowBuffer.defer_free`), it can
-        happen at different points on different processes. Free explicitly (:meth:`free`
-        or a :samp:`with` statement) to release the memory at once.
+        Defers the collective free of the MPI windows to a point which all processes reach
+        (:meth:`mpi_array.comms.RmaWindowBuffer.defer_free`). Garbage collection can happen
+        at different points on different processes. Free explicitly (:meth:`free` or
+        a :samp:`with` statement) to release the memory at once.
         """
         rma_window_buffer = getattr(self, "_rma_window_buffer", None)
         if rma_window_buffer is not None:
@@ -745,10 +748,11 @@ class gndarray(_NDArrayOperatorsMixin):
     def __exit__(self, type, value, traceback):
         """
         For use with :samp:`with` contexts. Calls :meth:`free` (collective), except
-        when an exception is propagating: the other processes may never reach the
-        collective free, so it is skipped and the exception propagates without waiting.
-        The array is then freed by an explicit :meth:`free`, or after it is garbage
-        collected (see :meth:`__del__`).
+        when an exception is propagating.
+
+        The other processes may never reach the collective free, so it is skipped, and the
+        exception propagates without waiting. The array is then freed by an
+        explicit :meth:`free`, or after it is garbage collected (see :meth:`__del__`).
         """
         if type is None:
             self.free()
@@ -831,9 +835,8 @@ class gndarray(_NDArrayOperatorsMixin):
     @property
     def lndarray_proxy(self):
         """
-        The :obj:`mpi_array.locale.LndarrayProxy` of the locale array (of the locale
-        of this process), which has views of the locale array and of the tile of this
-        process.
+        The :obj:`mpi_array.locale.LndarrayProxy` of the locale array of this process.
+        It has views of the locale array and of the tile of this process.
         """
         return self._lndarray_proxy
 
@@ -875,13 +878,14 @@ class gndarray(_NDArrayOperatorsMixin):
     @property
     def view_n(self):
         """
-        View of the locale array without the halo. Views, and the arrays (of their type)
-        made from them, keep this array alive (its memory is not freed after garbage
-        collection while they exist). Views are invalid after an explicit :meth:`free`.
-        Views can be released at different points on different processes (e.g.
-        :samp:`numpy.ascontiguousarray({view})` makes a view or a copy depending on the layout
-        of the tile of a process): the memory is freed when all processes have released
-        the array (see :obj:`mpi_array.comms.DeferredFrees`).
+        View of the locale array without the halo. Views, and the arrays of their type made
+        from them, keep this array alive: its memory isn't freed while they exist. Views
+        are invalid after an explicit :meth:`free`.
+
+        Processes can release their views at different points. For example,
+        :samp:`numpy.ascontiguousarray({view})` makes a view or a copy, depending on the
+        layout of the tile of the process. The memory is freed when all processes have
+        released the array (see :obj:`mpi_array.comms.DeferredFrees`).
         """
         return self._lndarray_proxy.view_n
 
@@ -970,9 +974,9 @@ class gndarray(_NDArrayOperatorsMixin):
 
     def intra_locale_barrier(self):
         """
-        Barrier of the processes of the locale of this process (collective over
-        the :samp:`intra_locale_comm`), e.g. after writing the locale array and before
-        other processes of the locale read it.
+        Waits until all the processes of the locale of this process have called it, a
+        barrier over the :samp:`intra_locale_comm`. Use it, for example, after writing
+        the locale array and before other processes of the locale read it.
         """
         self.rank_logger.debug(
             "BEG: self.comms_and_distrib.locale_comms.intra_locale_comm.barrier()..."
@@ -1053,7 +1057,7 @@ class gndarray(_NDArrayOperatorsMixin):
     def calculate_copyfrom_updates(self, src, casting="same_kind"):
         """
         Returns the :obj:`RmaRedistributeUpdater` which copies the elements of :samp:`{src}`
-        to this array (see :meth:`copyfrom`), it calculates the updates when they are
+        to this array (see :meth:`copyfrom`). It calculates the updates when they are
         first used.
 
         :type src: :obj:`gndarray`
@@ -1072,11 +1076,12 @@ class gndarray(_NDArrayOperatorsMixin):
 
     def copyfrom(self, src, casting="same_kind"):
         """
-        Copy the elements of the :samp:`{src}` array to corresponding elements of
-        the :samp:`{self}` array, collective over the :samp:`peer_comm` of :samp:`{src}`.
-        The arrays can have different distributions (and dtypes). It synchronises:
-        the processes may write :samp:`{src}` until they call it, and may read the elements
-        of :samp:`{self}` (or write :samp:`{src}`) once it returns.
+        Copies the elements of the :samp:`{src}` array to the same globale indices of
+        the :samp:`{self}` array. Collective over the :samp:`peer_comm` of :samp:`{src}`.
+        The arrays can have different distributions and dtypes.
+
+        It synchronises: the processes may write :samp:`{src}` until they call it. Once it
+        returns, they may read the elements of :samp:`{self}`, or write :samp:`{src}`.
 
         :type src: :obj:`gndarray`
         :param src: Globale array from which elements are copied.
@@ -1200,14 +1205,15 @@ class gndarray(_NDArrayOperatorsMixin):
 
     def locale_get(self, slice=None, start=None, stop=None, halo=0):
         """
-        Collective over :samp:`{self}.locale_comms.intra_locale_comm` to
-        get a portion of the globale array. Returns a view from the
-        locale extent of the array if possible, otherwise allocates
-        shared memory (a :obj:`mpi_array.locale.win_lndarray`) and performs
-        one-sided RMA to fetch data from remote locales. Free the allocated
-        array with its :samp:`free` method (collective over the intra-locale
-        communicator) when it is no longer needed. Raises :obj:`ValueError` if
-        the region is not within the array.
+        Gets a region of the globale array, collective over
+        :samp:`{self}.locale_comms.intra_locale_comm`. Returns a view of the locale array if
+        it holds the region. Otherwise, allocates shared memory
+        (a :obj:`mpi_array.locale.win_lndarray`) and fetches the elements from remote
+        locales with one-sided RMA.
+
+        Free the allocated array with its :samp:`free` method, collective over the
+        intra-locale communicator, when it is no longer needed. Raises :obj:`ValueError`
+        if the region is not within the array.
 
         Either result keeps this array alive (its memory isn't freed after garbage
         collection while the result exists). A fetched result which is garbage collected
@@ -1220,9 +1226,9 @@ class gndarray(_NDArrayOperatorsMixin):
         - before the fetch, the remote locales must have finished writing the requested
           elements, e.g. call :meth:`inter_locale_barrier` (all locales) after writing;
         - the remote locales must not overwrite the elements until every locale has
-          finished fetching, e.g. call :meth:`inter_locale_barrier` and
-          then :meth:`intra_locale_barrier` (all locales) after fetching,
-          so that the other processes of each locale wait as well.
+          finished fetching. For example, call :meth:`inter_locale_barrier` and
+          then :meth:`intra_locale_barrier` (all locales) after fetching. So the other
+          processes of each locale wait as well.
         """
         locale_ary, dst_extent = self.get_view(slice=slice, start=start, stop=stop, halo=halo)
         if locale_ary is None:
@@ -1282,19 +1288,19 @@ class gndarray(_NDArrayOperatorsMixin):
 
     def peer_rank_get(self, slice=None, start=None, stop=None, halo=0):
         """
-        Non-collective, one-sided fetch of data to this peer rank process.
-        Returns a view from the locale extent of the array if possible,
-        otherwise allocates non-shared memory (a :obj:`mpi_array.locale.win_lndarray`)
-        and performs one-sided RMA to fetch data from remote locales. Free the
-        allocated array with its :samp:`free` method when it is no longer needed.
-        Raises :obj:`ValueError` if the region is not within the array. Either
-        result keeps this array alive.
+        Fetches a region of the globale array to this process, one-sided: not collective.
+        Returns a view of the locale array if it holds the region. Otherwise, allocates
+        memory for this process only (a :obj:`mpi_array.locale.win_lndarray`) and fetches
+        the elements from remote locales with one-sided RMA.
 
-        Synchronisation is the caller's responsibility: the processes which write
-        the requested elements must have finished before the fetch, and must not
-        overwrite them until the fetch has finished, e.g. a :samp:`peer_comm`
-        barrier (:samp:`{self}.locale_comms.peer_comm.barrier()`) after writing and
-        after fetching.
+        Free the allocated array with its :samp:`free` method when it is no longer needed.
+        Raises :obj:`ValueError` if the region is not within the array. Either result keeps
+        this array alive.
+
+        Synchronisation is the caller's responsibility. The processes which write the
+        requested elements must finish before the fetch, and not overwrite them until it
+        has finished. For example, call a :samp:`peer_comm` barrier
+        (:samp:`{self}.locale_comms.peer_comm.barrier()`) after writing and after fetching.
         """
         locale_ary, dst_extent = self.get_view(slice=slice, start=start, stop=stop, halo=halo)
         if locale_ary is None:
