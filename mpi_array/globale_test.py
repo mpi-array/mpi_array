@@ -29,6 +29,8 @@ Classes
 """
 from __future__ import absolute_import
 
+import contextlib as _contextlib
+import io as _io
 import os.path as _os_path
 import time as _time
 import weakref as _weakref
@@ -264,20 +266,27 @@ class GndarrayTest(_unittest.TestCase):
             self.assertRaises(NotImplementedError, gary.__getitem__, Ellipsis)
             self.assertTrue((gary == 0).all())
 
-    def test_readme_quick_start(self):
+    def run_doc_script(self, doc_path, script_name):
         """
-        Runs the ``quickstart.py`` code block from :samp:`README.md`
-        (the code asserts the resulting element values).
+        Runs the script of a Markdown page of the source tree: the first fenced code block
+        after the paragraph which introduces it (as "the `{script_name}` script").
+        Skips the test when the page isn't there, as for an installed package.
+
+        :type doc_path: :obj:`str`
+        :param doc_path: The path of the page, relative to the root of the source tree.
+        :type script_name: :obj:`str`
+        :param script_name: The name of the script, such as :samp:`"quickstart.py"`.
+        :rtype: :obj:`tuple`
+        :return: The :samp:`(code, output)` pair: the code of the script, and what it
+           printed on this process.
         """
-        readme_file_name = \
-            _os_path.realpath(_os_path.join(_os_path.dirname(__file__), "..", "README.md"))
-        if not _os_path.exists(readme_file_name):
-            self.skipTest("No README.md at %s." % readme_file_name)
-        with open(readme_file_name, "rt") as readme_file:
-            lines = readme_file.read().split("\n")
-        # The code block is the first fenced block after the
-        # paragraph which introduces the ``quickstart.py`` script.
-        intro = [i for i in range(len(lines)) if "`quickstart.py` script" in lines[i]]
+        file_name = \
+            _os_path.realpath(_os_path.join(_os_path.dirname(__file__), "..", doc_path))
+        if not _os_path.exists(file_name):
+            self.skipTest("No %s at %s." % (doc_path, file_name))
+        with open(file_name, "rt") as doc_file:
+            lines = doc_file.read().split("\n")
+        intro = [i for i in range(len(lines)) if ("`%s` script" % script_name) in lines[i]]
         self.assertTrue(len(intro) > 0)
         start = intro[0]
         while not lines[start].startswith("```"):
@@ -288,8 +297,36 @@ class GndarrayTest(_unittest.TestCase):
                 break
             code_lines.append(line)
         code = "\n".join(code_lines)
+        output = _io.StringIO()
+        with _contextlib.redirect_stdout(output):
+            exec(compile(code, file_name + ":" + script_name, "exec"), dict())
+        return code, output.getvalue()
+
+    def test_readme_quick_start(self):
+        """
+        Runs the ``quickstart.py`` code block from :samp:`README.md`
+        (the code asserts the resulting element values).
+        """
+        code, output = self.run_doc_script("README.md", "quickstart.py")
         self.assertTrue("mpia.zeros" in code)
-        exec(compile(code, readme_file_name + ":quickstart.py", "exec"), dict())
+
+    def test_tutorial_smooth(self):
+        """
+        Runs the ``smooth.py`` script of the tutorial (:samp:`docs/source/tutorial/index.md`).
+        Rank 0 prints whether its result matches NumPy, the other processes print nothing.
+        """
+        code, output = self.run_doc_script("docs/source/tutorial/index.md", "smooth.py")
+        comm = _mpi.COMM_WORLD
+        if comm.rank == 0:
+            is_ok = \
+                (
+                    output.startswith("processes: %s," % comm.size)
+                    and
+                    output.endswith(", matches NumPy: True\n")
+                )
+        else:
+            is_ok = (output == "")
+        self.assertTrue(comm.allreduce(is_ok, op=_mpi.LAND))
 
     def test_copyto_permuted_cart_comm(self):
         """

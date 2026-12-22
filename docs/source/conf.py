@@ -69,11 +69,11 @@ extensions = [
     "sphinx.ext.mathjax",
     "sphinx.ext.ifconfig",
     "sphinx.ext.viewcode",
-    # Parses the README.md included in the docs.
+    # Parses the Markdown pages (the tutorial), and the README.md included in the docs.
     "myst_parser",
 ]
 templates_path = ["_templates"]
-source_suffix = {".rst": "restructuredtext"}
+source_suffix = {".rst": "restructuredtext", ".md": "markdown"}
 root_doc = "index"
 language = "en"
 exclude_patterns = ["_templates*"]
