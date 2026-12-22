@@ -128,10 +128,9 @@ class CommsCache(object):
     @property
     def lookup(self):
         """
-        The :obj:`list` of cached items. Each entry is
-        a pair :samp:`(comms_tuple, obj)` where the *key* :samp:`comms_tuple` is
-        a sequence of :obj:`mpi4py.MPI.Comm` objects and :samp:`obj` is
-        the *value* associated with this *key*.
+        The :obj:`list` of cached items. Each entry is a pair :samp:`(comms_tuple, obj)`.
+        The *key* :samp:`comms_tuple` is a sequence of :obj:`mpi4py.MPI.Comm` objects,
+        and :samp:`obj` is the *value* stored for this key.
         """
         return self._lookup
 
@@ -144,9 +143,9 @@ class CommsCache(object):
 
     def create_hashable_key(self, key):
         """
-        Returns a hashable key which is equal for keys whose elements are all equal
-        (see :meth:`create_key_equality_tuple`): :obj:`mpi4py.MPI.Comm` and :samp:`None`
-        elements are identified by object identity, others by their values.
+        Returns a hashable key, equal for keys whose elements are all equal
+        (see :meth:`create_key_equality_tuple`). It compares :obj:`mpi4py.MPI.Comm`
+        and :samp:`None` elements by object identity, and the others by value.
 
         :type key: :obj:`tuple`
         :param key: A look-up key.
@@ -305,18 +304,20 @@ class RmaWindowBuffer(object):
         self._registration = None
         if peer_comm is not None:
             self._registration = deferred_frees.register(self, peer_comm)
-            # All the processes of the peer communicator create the buffer (see register):
-            # its node communicator, used when the windows are freed (see free), is created
-            # while this is collective over all of them.
+            # All the processes of the peer communicator create the buffer (see register).
+            # Its node communicator is created now, collectively, for when the windows are
+            # freed (see free).
             get_shared_memory_comm(peer_comm)
 
     def defer_free(self):
         """
-        Defers the (collective) free of the windows to a point which all the processes
-        of :attr:`peer_comm` reach (see :obj:`DeferredFrees`), unless they are freed:
-        called when the owner of the buffer is garbage collected, which can happen at
-        different points on different processes. No MPI calls, except that the windows
-        of a single process are freed at once.
+        Defers the collective free of the windows to a point which all the processes
+        of :attr:`peer_comm` reach, see :obj:`DeferredFrees`. Called when the owner of the
+        buffer is garbage collected, which can happen at different points on different
+        processes.
+
+        No MPI calls, except that the windows of a single process are freed at once. Does
+        nothing if the windows are already freed.
         """
         if getattr(self, "_registration", None) is not None:
             if self._peer_comm.size == 1:
@@ -543,11 +544,11 @@ class RmaWindowBuffer(object):
 
     def free(self):
         """
-        Free MPI windows and associated buffer memory (collective). The messages between
-        the processes of a node are processed before each window of one-sided communication
-        is freed (see :func:`flush_shared_memory_channels`): those between the processes of
-        the inter-locale communicator, then those between all the processes of the peer
-        communicator, on the node communicator of the peer communicator.
+        Frees the MPI windows and their memory, collective over :attr:`peer_comm`.
+        Before freeing the inter-locale and peer windows, the processes of a node flush the
+        messages between them (:func:`flush_shared_memory_channels`). The inter-locale
+        processes flush them before freeing the inter-locale window, and all the processes
+        before freeing the peer window.
         """
         if self._registration is not None:
             deferred_frees.unregister(self._registration)
@@ -629,9 +630,9 @@ def create_locale_comms_info(
             !=
             0
         ):
-            # Collect the inconsistent inter-locale-rank to intra-locale-rank
-            # translations so that all peer_comm ranks can raise a ValueError
-            # (i.e. avoid only raising ValueError on some inter_locale_comm ranks)
+            # Collect the inconsistent translations of inter-locale ranks to intra-locale
+            # ranks. Then all the peer_comm processes raise the ValueError, not only some
+            # of the inter_locale_comm processes.
             bad_inter_rank_to_intra_rank = \
                 (
                     (
@@ -680,9 +681,8 @@ def create_locale_comms_info(
                 )
             )
         ):
-            # If all locales have the same intra_locale_comm.size,
-            # then just use a 2D numpy.ndarray of 'int64' elements
-            # (rather than an 1D array of variable-length 'object' elements
+            # If all locales have the same intra_locale_comm.size, use a 2-D array of
+            # int64, not a 1-D array of variable-length object elements.
             num_peer_ranks_per_locale = len(peer_ranks_per_locale[0])
             peer_ranks_per_locale = \
                 _np.array(peer_ranks_per_locale.tolist(), dtype="int64")
@@ -750,12 +750,12 @@ def get_locale_comms_info(
     inter_locale_comm=None
 ):
     """
-    Finds or creates a :obj:`LocaleCommsInfo` associated with
-    the specified communicators. Collective over :samp:`{peer_comm}`. The communicators
-    are cached by object: the processes of a locale must pass the same communicators
-    (e.g. not a communicator on some of them and :samp:`None` on the others), otherwise
-    the cache can have an entry on some of them only, and the collective creation of the
-    communicators doesn't match.
+    Finds or creates the :obj:`LocaleCommsInfo` of the given communicators. Collective
+    over :samp:`{peer_comm}`. The cache compares the communicators by object, so the
+    processes of a locale must pass the same ones.
+
+    If some processes pass a communicator and the others :samp:`None`, only some of them
+    can hit the cache. The collective creation of the communicators then doesn't match.
     """
     key = (peer_comm, intra_locale_comm, inter_locale_comm)
     comms_info = _comms_info_cache.find(key)
@@ -797,8 +797,8 @@ def _check_mpi4py_abort():
     """
     Called at exit (by an :mod:`atexit` function, before the interpreter shuts down and
     before mpi4py finalizes, or aborts, MPI). Records whether mpi4py is going to abort the
-    MPI job: the program was launched with :samp:`python -m mpi4py` and it is exiting
-    because of an unhandled exception.
+    MPI job. It aborts when the program was launched with :samp:`python -m mpi4py` and is
+    exiting because of an unhandled exception.
     """
     global _mpi4py_aborts
     unhandled_exception = \
@@ -813,14 +813,14 @@ def _check_mpi4py_abort():
 
 def can_free_in_del():
     """
-    Returns :samp:`False` if MPI windows must not be freed: MPI is finalized, or mpi4py is
-    going to abort the MPI job (launched with :samp:`python -m mpi4py`, and exiting because
-    of an unhandled exception). The other processes may never make the collective call,
-    and waiting for them would stop the abort.
+    Returns :samp:`False` if MPI windows must not be freed: MPI is finalized, or mpi4py
+    will abort the MPI job. It aborts when launched with :samp:`python -m mpi4py` and
+    exiting because of an unhandled exception. The other processes may never make the
+    collective call, and waiting for them would stop the abort.
 
-    In other cases the windows which are still allocated at exit are freed
-    (see :obj:`DeferredFrees`), they must not be left to :func:`mpi4py.MPI.Finalize`:
-    MPI implementations (e.g. Open MPI 5) can free the windows in a different order on
+    In other cases, the windows which are still allocated at exit are freed
+    (see :obj:`DeferredFrees`). They must not be left to :func:`mpi4py.MPI.Finalize`.
+    MPI implementations, such as Open MPI 5, can free them in a different order on
     different processes, which deadlocks.
 
     :rtype: :obj:`bool`
@@ -833,9 +833,9 @@ def can_free_in_del():
 #: communicator (with a reference to it).
 _shared_memory_comms = dict()
 
-#: The ranks, in the node communicator of a communicator, of the processes of a
-#: sub-communicator which share the memory of this process (see
-#: :func:`flush_shared_memory_channels`), by :samp:`id` of both (with references to them).
+#: The ranks of the processes of a sub-communicator which share the memory of this
+#: process. They are ranks in the node communicator of a communicator, see
+#: :func:`flush_shared_memory_channels`. By :samp:`id` of both, with references to them.
 _shared_memory_ranks = dict()
 
 
@@ -861,23 +861,28 @@ def get_shared_memory_comm(comm):
 
 def flush_shared_memory_channels(comm, sub_comm=None):
     """
-    Each process sends a message to, and receives one from, every other process
-    of :samp:`{comm}` (or of :samp:`{sub_comm}`) which shares its memory (node), on the node
-    communicator of :samp:`{comm}` (:func:`get_shared_memory_comm`). The messages which
-    these processes sent each other before (e.g. those of one-sided communication) are then
-    processed: shared memory transports deliver the messages of a pair of processes in order
-    (a barrier doesn't involve every pair). Collective over :samp:`{comm}`, or
-    over :samp:`{sub_comm}`, a communicator of some of the processes of :samp:`{comm}`: the
-    node communicator of :samp:`{comm}` isn't created then (nothing is exchanged if it
-    doesn't exist).
+    Waits until this process has processed the messages which the other processes of its
+    node sent it. Each process exchanges a message with every other process
+    of :samp:`{comm}` (or of :samp:`{sub_comm}`) on its node. Shared memory transports
+    deliver the messages of a pair of processes in order, so the earlier messages are
+    processed first.
 
-    Called before freeing the windows of one-sided communication. When the shared memory
-    transport can't access the memory of other processes (e.g. without permission to
-    trace them), Open MPI 5.0 emulates one-sided communication with messages, and messages
-    which arrived after their window was freed crashed it (segmentation faults). No node
-    communicator is split from a sub-communicator: with Open MPI 5.0.8 on a cluster,
-    splitting the inter-locale communicators of arrays (which span several nodes) made
-    :func:`mpi4py.MPI.Finalize` abort.
+    A barrier doesn't involve every pair of processes, so it doesn't do this. The messages
+    go over the node communicator of :samp:`{comm}` (see :func:`get_shared_memory_comm`).
+
+    Collective over :samp:`{comm}`, or over :samp:`{sub_comm}`, a communicator of some of
+    the processes of :samp:`{comm}`. With :samp:`{sub_comm}`, only some processes
+    of :samp:`{comm}` call this, so it can't create the node communicator. Nothing is
+    exchanged if that doesn't exist.
+
+    Called before freeing the windows of one-sided communication. A shared memory transport
+    can lack access to the memory of other processes, for example without permission to
+    trace them. Open MPI 5.0 then emulates one-sided communication with messages, and
+    messages which arrived after their window was freed crashed it.
+
+    No node communicator is split from a sub-communicator. With Open MPI 5.0.8 on a
+    cluster, splitting the inter-locale communicators of arrays (which span several nodes)
+    made :func:`mpi4py.MPI.Finalize` abort.
 
     :type comm: :obj:`mpi4py.MPI.Comm`
     :param comm: The communicator of the processes (the peer communicator of an array).
@@ -924,22 +929,29 @@ class DeferredFrees(object):
 
     """
     Frees MPI windows at points which all the processes of their communicator reach,
-    not when the objects which own them are garbage collected. Freeing a window is
-    collective, and garbage collection can happen at different points on different
-    processes: while an exception propagates on one process only, for objects in reference
-    cycles, or for arrays kept alive by views on some processes only.
+    not when their owners are garbage collected. Freeing a window is
+    collective, but garbage collection can happen at different points on different
+    processes:
 
-    The objects which own windows (an object with a :samp:`free` method which frees them,
-    collective over the processes of a communicator) are registered when they are
-    created (:meth:`register`). The processes of the communicator create them in the same
-    order, so they have the same sequence number on all of them. When an object is garbage
-    collected, it is deferred (:meth:`defer`, no MPI calls). When windows are created over
-    the communicator (:meth:`note_allocation`), every :attr:`max_allocations` allocations
-    or after :attr:`max_bytes` bytes, its processes free the objects which are deferred on
-    all of them, in creation order (:meth:`free_agreed`, collective). At exit, the
-    registered objects which haven't been freed, deferred or not, are freed in creation
-    order (:meth:`free_all`), unless mpi4py is going to abort the MPI job
-    (see :func:`can_free_in_del`).
+    - while an exception propagates on one process only;
+    - for objects in reference cycles;
+    - for arrays kept alive by views on some processes only.
+
+    An object which owns windows has a :samp:`free` method, collective over the processes
+    of a communicator, which frees them. The objects go through these steps:
+
+    1. The processes of the communicator register the object when they create it
+       (:meth:`register`). They create the objects in the same order, so an object has
+       the same sequence number on all of them.
+    2. When the object is garbage collected on a process, it is deferred there
+       (:meth:`defer`), with no MPI calls.
+    3. The processes count the allocations of windows over the communicator, and their
+       bytes (:meth:`note_allocation`). After :attr:`max_allocations` allocations
+       or :attr:`max_bytes` bytes, they free the objects which all of them have deferred.
+       They free them in creation order (:meth:`free_agreed`, collective).
+    4. At exit, the registered objects which haven't been freed, deferred or not, are
+       freed in creation order (:meth:`free_all`). They aren't freed if mpi4py is going
+       to abort the MPI job (see :func:`can_free_in_del`).
     """
 
     def __init__(self, max_allocations=32, max_bytes=64 * 2 ** 20):
@@ -975,7 +987,7 @@ class DeferredFrees(object):
     def register(self, obj, comm):
         """
         Registers :samp:`{obj}`, whose windows are freed collectively over the processes
-        of :samp:`{comm}` (all processes of the communicator call this in the same order).
+        of :samp:`{comm}`. All the processes of the communicator call this, in the same order.
 
         :type obj: :obj:`object`
         :param obj: The object, its :samp:`free` method frees its windows and
@@ -1023,11 +1035,12 @@ class DeferredFrees(object):
     def note_allocation(self, comm, nbytes):
         """
         Called when all the processes of :samp:`{comm}` allocate windows, :samp:`{nbytes}`
-        (the same on all of them) bytes per process. Every :attr:`max_allocations`
-        allocations, or when :attr:`max_bytes` bytes have been allocated since the processes
-        last agreed, they free the objects which all of them have deferred
-        (:meth:`free_agreed`, collective). The counts are the same on all processes,
-        so they agree at the same allocations: an agreement synchronises the processes.
+        (the same on all of them) bytes per process. After :attr:`max_allocations`
+        allocations or :attr:`max_bytes` bytes, the processes free the objects deferred on
+        all of them (:meth:`free_agreed`, collective). Then the counts restart.
+
+        The counts are the same on all processes, so they agree at the same allocations:
+        an agreement synchronises the processes.
 
         :type comm: :obj:`mpi4py.MPI.Comm`
         :param comm: The communicator of the allocation.
@@ -1087,8 +1100,8 @@ def _at_exit():
     """
     An :mod:`atexit` function, it runs before the interpreter shuts down and before
     mpi4py finalizes (or aborts) MPI. Records whether mpi4py is going to abort the job
-    (:func:`_check_mpi4py_abort`), otherwise frees the windows which are still allocated,
-    in creation order (:meth:`DeferredFrees.free_all`).
+    (:func:`_check_mpi4py_abort`). Then, unless mpi4py aborts or MPI is finalized, frees
+    the windows which are still allocated, in creation order (:meth:`DeferredFrees.free_all`).
     """
     _check_mpi4py_abort()
     if can_free_in_del():
@@ -1101,8 +1114,9 @@ _atexit.register(_at_exit)
 class WindowFree(object):
 
     """
-    Frees an MPI window (collective over the processes of its communicator), registered
-    with :obj:`DeferredFrees` so that it isn't freed when its owner is garbage collected.
+    Frees an MPI window, collective over the processes of its communicator. It is
+    registered with :obj:`DeferredFrees`, so the window isn't freed when its owner is
+    garbage collected.
     """
 
     def __init__(self, win, comm):
@@ -1132,7 +1146,7 @@ class WindowFree(object):
     def defer(self):
         """
         Called when the owner of the window is garbage collected: defers the free
-        (see :obj:`DeferredFrees`), a window of a single process is freed at once.
+        (see :obj:`DeferredFrees`). A window of a single process is freed at once.
         """
         if self._registration is not None:
             if self._comm.size == 1:
@@ -1144,12 +1158,17 @@ class WindowFree(object):
 
 def agree_on_error(comm, error):
     """
-    Collective over :samp:`{comm}` (it synchronises like a barrier). Returns the
-    exception to raise on this process: :samp:`{error}` if it is not :samp:`None`, otherwise
-    an exception like the error of the lowest rank process which has one (same built-in
-    exception type, e.g. :obj:`ValueError` for a sub-class of it, and same message),
-    or :samp:`None` if no process has an error. One reduction when no process has an error,
-    and a broadcast of the error otherwise.
+    Lets the processes of :samp:`{comm}` raise together when one of them has an error.
+    Collective over :samp:`{comm}`, it synchronises like a barrier. Returns the exception
+    to raise on this process:
+
+    - :samp:`{error}` if it is not :samp:`None`;
+    - otherwise, if a process has an error, an exception like that of the lowest rank
+      process which has one. It has the same message, and the nearest built-in type:
+      :obj:`ValueError` for a sub-class of it, for example;
+    - :samp:`None` if no process has an error.
+
+    One reduction when no process has an error, and a broadcast of the error otherwise.
 
     :type comm: :obj:`mpi4py.MPI.Comm`
     :param comm: The processes which agree.
@@ -1216,9 +1235,9 @@ class LocaleComms(object):
         :param intra_locale_comm: Intra-locale communicator.
            Should be a subset of processes returned
            by :samp:`{peer_comm}.Split_type(mpi4py.MPI.COMM_TYPE_SHARED)`.
-           If :samp:`None`, :samp:`{peer_comm}` is *split* into groups
-           which can use a MPI window to allocate shared memory
-           (i.e. in this case locale is a (possibly NUMA) node).
+           If :samp:`None`, :samp:`{peer_comm}` is split into groups of processes which
+           can share memory through an MPI window. Each locale is then a (possibly NUMA)
+           node.
            Can also specify as :samp:`mpi4py.MPI.COMM_SELF`, in which case the
            locale is a single process and :meth:`alloc_locale_buffer` allocates
            regular (non-shared) memory.
@@ -1257,10 +1276,13 @@ class LocaleComms(object):
 
     def alloc_locale_buffer(self, shape, dtype):
         """
-        Collective over :attr:`intra_locale_comm`. Allocates a buffer which
-        provides storage for the elements of the locale multi-dimensional array,
-        using :meth:`mpi4py.MPI.Win.Allocate_shared` (or :meth:`mpi4py.MPI.Win.Allocate`
-        when :samp:`{self}.intra_locale_comm.size == 1`). Locales can have different
+        Allocates the memory of the locale's array, which the processes of the locale
+        share. Collective over :attr:`peer_comm`, whose processes register the buffer
+        with :obj:`DeferredFrees` in the same order.
+
+        Intra-locale rank 0 allocates all the memory, with
+        :meth:`mpi4py.MPI.Win.Allocate_shared` over :attr:`intra_locale_comm`. A locale of
+        one process uses :meth:`mpi4py.MPI.Win.Allocate`. Locales can have different
         numbers of processes.
 
         :type shape: sequence of :obj:`int`
@@ -1291,8 +1313,8 @@ class LocaleComms(object):
                     dtype.itemsize,
                     comm=self.intra_locale_comm
                 )
-            # Not the displacement unit of the query: for zero size memory MPICH 4.2 gives
-            # zero to the other processes, and Win.Create then fails on them only.
+            # Not the displacement unit of the query: for zero size memory, MPICH 4.2 gives
+            # zero to the other processes. Win.Create then fails on them only.
             buffer, _ = intra_locale_win.Shared_query(0)
             itemsize = dtype.itemsize
             _log_shared_memory_alloc(
@@ -1344,9 +1366,9 @@ class LocaleComms(object):
     @property
     def intra_locale_comm(self):
         """
-        A :obj:`mpi4py.MPI.Comm` object which defines the group of processes
-        which can allocate (and access) MPI window shared memory
-        (allocated via :meth:`mpi4py.MPI.Win.Allocate_shared` if available).
+        A :obj:`mpi4py.MPI.Comm` of the processes of this locale. They share the memory of
+        the locale's array, allocated with :meth:`mpi4py.MPI.Win.Allocate_shared`
+        (or :meth:`mpi4py.MPI.Win.Allocate` for a locale of one process).
         """
         return self._intra_locale_comm
 
@@ -1378,10 +1400,9 @@ class LocaleComms(object):
     @property
     def inter_locale_rank_to_peer_rank_map(self):
         """
-        Returns sequence, :samp:`m` say, of :obj:`int`
-        where :samp:`m[inter_r]` is the *peer rank* of :samp:`self.peer_comm`
-        which corresponds to the *inter-locale rank* :samp:`inter_r`
-        of :samp:`self.inter_locale_comm`.
+        The peer ranks of the inter-locale processes: a sequence :samp:`m` of :obj:`int`.
+        The entry :samp:`m[inter_r]` is the rank in :samp:`self.peer_comm` of the process
+        with rank :samp:`inter_r` in :samp:`self.inter_locale_comm`.
 
         :rtype: :samp:`None` or sequence of :obj:`int`
         :return: Sequence of length :samp:`self.inter_locale_comm.size` on
@@ -1476,9 +1497,9 @@ def get_canonical_dims(num_locales, ndims=None, dims=None, shape=None):
        are chosen (replaced) so that :samp:`num_locales` total number of blocks
        are formed.
     :type shape: :samp:`None` or sequence of :obj:`int`
-    :param shape: The shape of the partitioned array. If given, the chosen numbers of blocks
-       are at most the lengths of their axes (so that no block is empty), when such
-       a partitioning exists.
+    :param shape: The shape of the partitioned array. If given, the chosen number of blocks
+       along each axis is at most the axis length, when such a partitioning exists. Then
+       no block is empty.
     :rtype: :obj:`numpy.ndarray`
     :return: An array of :obj:`int` such that the :samp:`numpy.prod` of the
        returned array is equal to :samp:`{num_locales}`.
@@ -1720,17 +1741,18 @@ class CartLocaleComms(LocaleComms):
     def calc_cart_peer_ranks_per_locale(self):
         """
         Collective over :attr:`~LocaleComms.intra_locale_comm`. Returns the
-        peer-ranks-per-locale table
-        with rows in :attr:`cart_comm` rank order. The :obj:`LocaleComms` table is in the
-        rank order of the inter-locale communicator from which :attr:`cart_comm` was
-        created, but the :attr:`cart_comm` ranks can be ordered differently
-        (:samp:`Create_cart(reorder=True)` is allowed to permute ranks, and :samp:`cart_comm`
-        can be passed in), and block distribution locale extents are indexed by
-        cart rank.
+        peer-ranks-per-locale table with rows in :attr:`cart_comm` rank order.
+        Block distributions index the locale extents by cart rank.
 
-        Not done in the (cached) :func:`create_cart_locale_comms_info`, processes of a locale
-        can get different cache hit/miss results (e.g. when :samp:`cart_comm` is only
-        passed on inter-locale processes), so a collective there could deadlock.
+        The :obj:`LocaleComms` table is in the rank order of the inter-locale communicator
+        from which :attr:`cart_comm` was created. The :attr:`cart_comm` ranks can be in a
+        different order. :samp:`Create_cart(reorder=True)` can permute the ranks, and the
+        caller can pass its own :samp:`cart_comm`.
+
+        This isn't done in the cached :func:`create_cart_locale_comms_info`. Its cache can
+        hit on some processes of a locale and miss on others, so a collective there could
+        deadlock. That happens, for example, when only the inter-locale processes
+        pass :samp:`cart_comm`.
 
         :rtype: :obj:`numpy.ndarray`
         :return: The table with :samp:`table[cart_rank]` the :attr:`~LocaleComms.peer_comm` ranks
@@ -1760,7 +1782,7 @@ class CartLocaleComms(LocaleComms):
                         "Got cart_comm with a group which differs from the inter_locale_comm group."
                 else:
                     peer_ranks_per_locale = peer_ranks_per_locale[inter_locale_ranks]
-        # intra_locale_comm rank 0 is the inter-locale (cart_comm) process, all processes
+        # intra_locale_comm rank 0 is the inter-locale (cart_comm) process. All the processes
         # of the locale use its table, and all raise if any process has an error.
         gathered = self.intra_locale_comm.allgather((error, peer_ranks_per_locale))
         errors = tuple(g[0] for g in gathered if g[0] is not None)
@@ -1815,9 +1837,9 @@ class CartLocaleComms(LocaleComms):
     @property
     def cart_comm(self):
         """
-        A :obj:`mpi4py.MPI.Cartcomm` communicator defining a cartesian topology of
-        MPI processes (typically one process per locale) used for inter-locale
-        exchange of array data.
+        A :obj:`mpi4py.MPI.Cartcomm` of the inter-locale processes, typically one for each
+        locale, in a cartesian grid. They exchange the elements of the array between the
+        locales.
         """
         return self._cart_comm
 
@@ -1853,10 +1875,11 @@ def reshape_comms_distribution(comms_distrib, new_globale_shape):
     """
     Returns the communicators and distribution for an array of
     shape :samp:`{new_globale_shape}` which is distributed like the array
-    of :samp:`{comms_distrib}`. Only the same shape is implemented (the communicators
-    and distribution are shared, a distribution is not modified after it is created),
-    for a different shape (including added or removed axes of length one)
-    returns :samp:`None`, the caller can then create a new distribution.
+    of :samp:`{comms_distrib}`. Only the same shape is implemented: the new array shares
+    the communicators and distribution, which are never modified.
+
+    For a different shape, even with axes of length one added or removed,
+    returns :samp:`None`. The caller can then create a new distribution.
 
     :type comms_distrib: :obj:`CommsAndDistribution`
     :param comms_distrib: The communicators and distribution of an array.
