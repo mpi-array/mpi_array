@@ -3,8 +3,12 @@
 The :mod:`mpi_array.update` Module
 ==================================
 
-Helper classes for calculating sub-extent intersections in order
-to perform remote array element copying/updates.
+Calculates the regions which a process copies or fetches from other locales, and fetches
+them. An *update* is a region of a destination array and the region of a source array which
+holds its elements.
+
+Processes fetch the elements of other locales from their memory, without their help. MPI
+calls this *one-sided communication*, or remote memory access (*RMA*).
 
 Classes and Functions
 =====================
@@ -333,8 +337,8 @@ class MpiExtentAndRegion(ExtentAndRegion):
     def initialise_mpi_data_type(self, dtype, order):
         """
         Creates the MPI data type of the region for the :samp:`{dtype}` element type
-        and :samp:`{order}` memory layout, unless it was created for them already
-        (a data type created for others is freed).
+        and :samp:`{order}` memory layout. Keeps a data type created for them already, and
+        frees one created for another element type or layout.
         """
         dtype = _np.dtype(dtype)
         order = order.lower()
@@ -468,20 +472,18 @@ class MpiPairExtentUpdate(ExtentUpdate):
     @property
     def dst_data_type(self):
         """
-        A :obj:`mpi4py.MPI.Datatype` object created
-        using :meth:`mpi4py.MPI.Datatype.Create_subarray` which
-        defines the sub-array (:attr:`dst_update_extent`) of the destination
-        locale array which receives the update values.
+        The MPI data type of the sub-array (:attr:`dst_update_extent`) of the destination
+        locale array which receives the elements of the update. A :obj:`mpi4py.MPI.Datatype`,
+        created with :meth:`mpi4py.MPI.Datatype.Create_subarray`.
         """
         return self._dst.mpi_data_type
 
     @property
     def src_data_type(self):
         """
-        A :obj:`mpi4py.MPI.Datatype` object created
-        using :meth:`mpi4py.MPI.Datatype.Create_subarray` which
-        defines the sub-array (:attr:`src_update_extent`) of the source
-        locale array from which the update values are read.
+        The MPI data type of the sub-array (:attr:`src_update_extent`) of the source locale
+        array which holds the elements of the update. A :obj:`mpi4py.MPI.Datatype`, created
+        with :meth:`mpi4py.MPI.Datatype.Create_subarray`.
         """
         return self._src.mpi_data_type
 
@@ -602,10 +604,11 @@ class MpiPairExtentUpdateDifferentDtypes(MpiPairExtentUpdate):
 
     def do_get(self, mpi_win, target_src_rank, origin_dst_buffer):
         """
-        Performs calls :meth:`mpi4py.MPI.Win.Get` method of :samp:`mpi_win`
-        to perform the RMA data-transfer. Uses a locally allocated buffer
-        to receive the data and then uses :func:`numpy.copyto` to convert
-        the :attr:`~MpiPairExtentUpdate.src_dtype` to the :attr:`~MpiPairExtentUpdate.dst_dtype`.
+        Starts fetching the elements of the update into a buffer of this process, with
+        the :meth:`mpi4py.MPI.Win.Get` method of :samp:`{mpi_win}`. Once the fetch has
+        completed, :meth:`conclude` copies them to the destination with :func:`numpy.copyto`.
+        The copy converts them from :attr:`~MpiPairExtentUpdate.src_dtype`
+        to :attr:`~MpiPairExtentUpdate.dst_dtype`.
 
         :type mpi_win: :obj:`mpi4py.MPI.Win.Get`
         :param mpi_win: Window used to retrieve update region for array.
@@ -751,10 +754,9 @@ class MpiHaloSingleExtentUpdate(ExtentUpdate):
     @property
     def src_data_type(self):
         """
-        A :obj:`mpi4py.MPI.Datatype` object created
-        using :meth:`mpi4py.MPI.Datatype.Create_subarray` which
-        defines the sub-array of source elements from which
-        the halo elements receive their values.
+        The MPI data type of the sub-array of source elements whose values the halo elements
+        receive. A :obj:`mpi4py.MPI.Datatype`, created
+        with :meth:`mpi4py.MPI.Datatype.Create_subarray`.
         """
         return self._src.mpi_data_type
 
@@ -997,9 +999,9 @@ class UpdatesForRedistribute(object):
         :param src_distrib: Distribution of the array from which the elements are copied.
         :type peer_rank_translator: :obj:`mpi_array.globale.RankTranslator`
         :param peer_rank_translator: Translates ranks between the peer communicators
-           of the destination and source arrays. If given, the regions which can be copied
-           directly from the source locales which share processes with a destination locale
-           are calculated first.
+           of the destination and source arrays. If given, the regions copied directly are
+           calculated first. They come from the source locales which share processes with a
+           destination locale.
         :type dst_inter_locale_rank: :samp:`None` or :obj:`int`
         :param dst_inter_locale_rank: Only calculate the updates of the destination locale
            with this rank, :samp:`None` for the updates of all destination locales.
@@ -1075,18 +1077,17 @@ class UpdatesForRedistribute(object):
     @property
     def dst_translated_peer_ranks(self):
         """
-        The (sorted) peer ranks of each destination locale, translated to the ranks of
-        the peer communicator of the source (:samp:`None` without
-        a :samp:`peer_rank_translator`).
+        The sorted peer ranks of each destination locale, translated to ranks of the peer
+        communicator of the source. It is :samp:`None` without a :samp:`peer_rank_translator`.
         """
         return self._dst_translated_peer_ranks
 
     @property
     def src_translated_peer_ranks(self):
         """
-        The (sorted) peer ranks of each source locale, translated to the ranks of
-        the peer communicator of the destination (:samp:`None` without
-        a :samp:`peer_rank_translator`).
+        The sorted peer ranks of each source locale, translated to ranks of the peer
+        communicator of the destination. It is :samp:`None` without
+        a :samp:`peer_rank_translator`.
         """
         return self._src_translated_peer_ranks
 
@@ -1123,12 +1124,13 @@ class UpdatesForRedistribute(object):
 
     def calc_intersection_split(self, dst_extent, src_extent):
         """
-        Calculates intersection between :samp:`{dst_extent}` and :samp:`{src_extent}`.
-        Any regions of :samp:`{dst_extent}` which **do not** intersect with :samp:`{src_extent}`
-        are returned as a :obj:`list` of *left-over* :samp:`type({dst_extent})` elements.
-        The regions of :samp:`{dst_extent}` which **do** intersect with :samp:`{src_extent}`
-        are returned as a :obj:`list` of *update* :obj:`PairExtentUpdate` elements.
-        Returns :obj:`tuple` pair :samp:`(leftovers, updates)`
+        Splits :samp:`{dst_extent}` where it intersects :samp:`{src_extent}`. Returns
+        a :obj:`tuple` pair :samp:`(leftovers, updates)`:
+
+        - :samp:`leftovers`, the regions of :samp:`{dst_extent}` outside :samp:`{src_extent}`:
+          a :obj:`list` of :samp:`type({dst_extent})` elements;
+        - :samp:`updates`, the regions of :samp:`{dst_extent}` inside :samp:`{src_extent}`:
+          a :obj:`list` of :obj:`PairExtentUpdate` elements.
 
         :type dst_extent: :obj:`mpi_array.indexing.HaloIndexingExtent`
         :param dst_extent: Extent which is to receive update from intersection
@@ -1168,8 +1170,8 @@ class UpdatesForRedistribute(object):
 
     def get_cpy2_src_extents(self, dst_inter_locale_rank):
         """
-        Returns the extents of the source locales (in rank order) which share processes
-        with the destination locale, the elements are copied directly from them.
+        Returns the extents of the source locales which share processes with the
+        destination locale, in rank order. The elements are copied directly from them.
 
         :type dst_inter_locale_rank: :obj:`int`
         :param dst_inter_locale_rank: The rank of the destination locale.
@@ -1221,10 +1223,12 @@ class UpdatesForRedistribute(object):
 
     def initialise_locale_updates(self, dst_inter_locale_rank):
         """
-        Calculates the updates of a destination locale: first those copied directly
-        from the source locales which share processes with it (:meth:`get_cpy2_src_extents`),
-        then those fetched from the source locales which have the remaining elements
-        (:meth:`get_rget_src_extents`), in rank order.
+        Calculates the updates of a destination locale, in two steps:
+
+        1. those copied directly from the source locales which share processes with it
+           (:meth:`get_cpy2_src_extents`);
+        2. those fetched from the source locales which have the remaining elements
+           (:meth:`get_rget_src_extents`), in rank order.
 
         :type dst_inter_locale_rank: :obj:`int`
         :param dst_inter_locale_rank: The rank of the destination locale.
@@ -1246,11 +1250,10 @@ class UpdatesForRedistribute(object):
 
     def check_updates(self):
         """
-        Runs consistency checks on the calculated updates, assumes that
-        the :samp:`{dst_distrib}` and :samp:`{src_distrib}` distributed
-        as a partitioning (no locale extent overlaps except for halo).
-        When only the updates of one destination locale were calculated, the updates
-        are checked against its extent.
+        Checks that the calculated updates are consistent. Assumes that
+        :samp:`{dst_distrib}` and :samp:`{src_distrib}` partition the array: their locale
+        extents overlap only in their halos. When only the updates of one destination locale
+        were calculated, they are checked against its extent.
 
         :raises RuntimeError: If update inconsistency discovered.
         """
@@ -1417,17 +1420,20 @@ class MpiUpdatesForRedistribute(UpdatesForRedistribute):
 
         return [update, ]
 
-    #: Regions are split into pieces of at least this many bytes (smaller regions aren't
-    #: split): many small fetches (or copies) cost more than a few larger ones.
+    #: Regions are split into pieces of at least this many bytes, so a region of fewer
+    #: bytes isn't split. Many small fetches or copies cost more than a few large ones.
     min_piece_nbytes = 64 * 1024
 
     def deal_pieces(self, updates, num_processes, process_index):
         """
-        Returns the pieces of :samp:`{updates}` of a process, when the pieces are dealt to
-        :samp:`{num_processes}` processes in turn: each region is split
-        (:func:`split_region`) into as many pieces of at least :attr:`min_piece_nbytes`
-        bytes as it has (at most :samp:`{num_processes}`), so the small updates are dealt
-        whole to different processes. All processes deal the same pieces in the same order.
+        Returns the pieces of :samp:`{updates}` for process :samp:`{process_index}`, when
+        they are dealt to :samp:`{num_processes}` processes in turn. All processes deal the
+        same pieces in the same order.
+
+        Each region is split (:func:`split_region`) into pieces of at
+        least :attr:`min_piece_nbytes` bytes. It has as many pieces as fit, up
+        to :samp:`{num_processes}`. So the small updates are dealt whole to different
+        processes.
 
         :type updates: sequence of :obj:`MpiPairExtentUpdate`
         :param updates: The updates.
@@ -1471,14 +1477,14 @@ class MpiUpdatesForRedistribute(UpdatesForRedistribute):
     ):
         """
         Returns the updates of a process of the destination locale
-        (:samp:`dst_inter_locale_rank`), its share of the updates of the locale
+        (:samp:`dst_inter_locale_rank`). They are its share of the updates of the locale
         (see :meth:`deal_pieces`):
 
-        - the processes of the locale share the fetched regions (with MPI data types),
-          they all write to the (shared memory) locale array;
+        - the processes of the locale share the fetched regions (with MPI data types).
+          They all write to the locale array, in shared memory;
         - the processes of both the destination locale and a source locale share the
-          regions copied directly from that source locale (its locale array is the source
-          locale array of these processes).
+          regions copied directly from that source locale. Its locale array is the
+          source locale array of these processes.
 
         :type intra_locale_rank: :obj:`int`
         :param intra_locale_rank: The rank of the process in the destination locale.
@@ -1589,12 +1595,13 @@ class UpdatesForGet(object):
 
     def calc_intersection_split(self, dst_extent, src_extent):
         """
-        Calculates intersection between :samp:`{dst_extent}` and :samp:`{src_extent}`.
-        Any regions of :samp:`{dst_extent}` which **do not** intersect with :samp:`{src_extent}`
-        are returned as a :obj:`list` of *left-over* :samp:`type({dst_extent})` elements.
-        The regions of :samp:`{dst_extent}` which **do** intersect with :samp:`{src_extent}`
-        are returned as a :obj:`list` of *update* :obj:`PairExtentUpdate` elements.
-        Returns :obj:`tuple` pair :samp:`(leftovers, updates)`
+        Splits :samp:`{dst_extent}` where it intersects :samp:`{src_extent}`. Returns
+        a :obj:`tuple` pair :samp:`(leftovers, updates)`:
+
+        - :samp:`leftovers`, the regions of :samp:`{dst_extent}` outside :samp:`{src_extent}`:
+          a :obj:`list` of :samp:`type({dst_extent})` elements;
+        - :samp:`updates`, the regions of :samp:`{dst_extent}` inside :samp:`{src_extent}`:
+          a :obj:`list` of :obj:`PairExtentUpdate` elements.
 
         :type dst_extent: :obj:`mpi_array.indexing.HaloIndexingExtent`
         :param dst_extent: Extent which is to receive update from intersection
@@ -1615,8 +1622,9 @@ class UpdatesForGet(object):
 
     def get_cpy2_src_extents(self, dst_inter_locale_rank):
         """
-        Returns the source extents whose elements are copied directly, without RMA: that of
-        the source locale with the inter-locale rank of the destination locale.
+        Returns the source extents whose elements are copied directly, without RMA. There
+        is one: the extent of the source locale with the same inter-locale rank as the
+        destination locale.
         """
         src_extents = (self._src_distrib.get_extent_for_rank(dst_inter_locale_rank),)
         return src_extents
@@ -1841,10 +1849,10 @@ class RmaUpdateExecutor(object):
 
     def order_updates(self, updates):
         """
-        Returns the updates of :samp:`{updates}` grouped by target rank (of :attr:`inter_win`),
-        the targets in a random order which depends on the rank of this process
-        (the :samp:`win_rank` argument of :obj:`RmaUpdateExecutor`), so that the processes don't
-        all fetch from the same targets at the same time.
+        Returns the updates of :samp:`{updates}` grouped by target rank
+        (of :attr:`inter_win`). The targets are in a random order, seeded by the rank of
+        this process (the :samp:`win_rank` argument of :obj:`RmaUpdateExecutor`). So the
+        processes don't all fetch from the same targets at the same time.
 
         :type updates: sequence of :obj:`MpiPairExtentUpdate`
         :param updates: The updates.
@@ -1877,13 +1885,17 @@ class RmaUpdateExecutor(object):
 
     def do_locale_rma_update(self, updates):
         """
-        Performs RMA to get elements from remote (source) locales to
-        update the (destination) locale extent array. Each target (in the order of
-        :meth:`order_updates`) has its own passive target epoch (shared lock), its
-        elements are fetched with :meth:`mpi4py.MPI.Win.Get` and the unlock waits for them.
-        One epoch for all the targets (:meth:`mpi4py.MPI.Win.Lock_all`, with fetches from
-        several targets in flight) intermittently crashed Open MPI 5.0 (one-sided
-        communication over the shared memory transport) in stress tests.
+        Fetches elements from the remote source locales into the destination locale array,
+        with RMA. The target processes are taken in turn, in the order
+        of :meth:`order_updates`.
+
+        Each target has its own *passive target epoch*, in which the target takes no part.
+        This process locks the target's window (a shared lock) and fetches the elements
+        with :meth:`mpi4py.MPI.Win.Get`. The unlock waits until they have arrived.
+
+        One epoch for all the targets (:meth:`mpi4py.MPI.Win.Lock_all`) put fetches from
+        several targets in flight at once. In stress tests, it intermittently crashed
+        Open MPI 5.0, with one-sided communication over the shared memory transport.
 
         :type updates: sequence of :obj:`MpiPairExtentUpdate`
         :param updates: Sequence of destination and source extents.
