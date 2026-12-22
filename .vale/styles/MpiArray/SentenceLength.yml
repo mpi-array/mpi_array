@@ -1,0 +1,6 @@
+extends: occurrence
+message: "Sentence over 22 words: split it into shorter ones."
+level: warning
+scope: sentence
+max: 22
+token: '[^\s]+'

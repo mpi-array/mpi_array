@@ -1,0 +1,9 @@
+# Prose checks of the docs and docstrings (docs/STYLE_GUIDE.md): `pre-commit install`
+# runs them before each commit, `pre-commit run --all-files` runs them on all the files.
+repos:
+  - repo: https://github.com/vale-cli/vale
+    rev: v3.30.0
+    hooks:
+      - id: vale-sync
+      - id: vale
+        files: "^(docs/.*\\.md|README\\.md|mpi_array/.*\\.py)$"

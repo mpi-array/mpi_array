@@ -1,0 +1,7 @@
+extends: existence
+message: '''%s'': a comparison put before its subject reads backwards; start with the subject ("Locales larger than 4 processes do not...").'
+level: error
+ignorecase: true
+scope: sentence
+tokens:
+  - '(?:\A|, (?:and|but|so|yet) )(?:finer|coarser|larger|smaller|higher|lower|faster|slower|closer|further|nearer|wider|narrower|deeper|shallower|longer|shorter) than [^,]+? (?:it|they|he|she|we|you|the|a|an|this|that|these|those|each|its|their)\b'

@@ -1,0 +1,13 @@
+extends: existence
+message: "'%s': marketing or academic filler; say what the code does."
+level: error
+ignorecase: true
+tokens:
+  - novel approach
+  - state[- ]of[- ]the[- ]art
+  - cutting[- ]edge
+  - seamless(?:ly)?
+  - robust(?:ly|ness)?
+  - leverag(?:e|es|ed|ing)
+  - utili[sz](?:e|es|ed|ing|ation)
+  - powerful
