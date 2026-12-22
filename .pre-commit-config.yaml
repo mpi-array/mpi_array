@@ -6,4 +6,4 @@ repos:
     hooks:
       - id: vale-sync
       - id: vale
-        files: "^(docs/.*\\.md|README\\.md|mpi_array/.*\\.py)$"
+        files: "^(docs/.*\\.md|README\\.md|CHANGELOG\\.md|mpi_array/.*\\.py)$"
