@@ -90,9 +90,8 @@ class HaloSubExtent(HaloIndexingExtent):
         struct=None
     ):
         """
-        Construct. Takes care of trimming the halo of this extent so
-        that this extent does not stray outside the halo region of
-        the :samp:`{globale_extent}`
+        Construct. Trims the halo of this extent, so that it stays inside the halo
+        region of :samp:`{globale_extent}`.
 
         :type globale_extent: :obj:`GlobaleExtent`
         :param globale_extent: The indexing extent of the entire array.
@@ -101,9 +100,9 @@ class HaloSubExtent(HaloIndexingExtent):
         :type halo: :samp:`(len({split}), 2)` shaped array of :obj:`int`
         :param halo: Desired halo, a :samp:`(len(self.start), 2)` shaped array of :obj:`int`
            indicating the per-axis number of outer ghost elements. :samp:`halo[:,0]` is the
-           number of ghost elements on the low-index *side* and :samp:`halo[:,1]` is the number
-           of ghost elements on the high-index *side*. **Note**: that the halo will be truncated
-           so that this halo extent does not extend beyond the halo :samp:`{globale_extent}`.
+           number of ghost elements on the low-index side, and :samp:`halo[:,1]` on the
+           high-index side. The halo is trimmed, so that this extent doesn't extend beyond
+           the halo of :samp:`{globale_extent}`.
         :type start: sequence of :obj:`slice`
         :param start: Per-axis start indices (**not including ghost elements**).
         :type stop: sequence of :obj:`slice`
@@ -148,10 +147,10 @@ class HaloSubExtent(HaloIndexingExtent):
 class LocaleExtent(HaloSubExtent):
 
     """
-    Indexing extent for single region of array residing on a locale.
-    Extends :obj:`HaloSubExtent` by storing additional :attr:`~LocaleExtent.peer_rank`
-    and :attr:`~LocaleExtent.inter_locale_rank` rank integers indicating the process
-    responsible for exchanging the data to/from this extent.
+    Indexing extent of the region of the array which a locale holds. Extends
+    :obj:`HaloSubExtent` with the ranks of the process which exchanges the elements of
+    this extent with other locales. They are :attr:`~LocaleExtent.peer_rank`
+    and :attr:`~LocaleExtent.inter_locale_rank`.
     """
 
     PEER_RANK = 3
@@ -207,9 +206,9 @@ class LocaleExtent(HaloSubExtent):
         :type halo: :samp:`(len({split}), 2)` shaped array of :obj:`int`
         :param halo: Desired halo, a :samp:`(len(self.start), 2)` shaped array of :obj:`int`
            indicating the per-axis number of outer ghost elements. :samp:`halo[:,0]` is the
-           number of ghost elements on the low-index *side* and :samp:`halo[:,1]` is the number
-           of ghost elements on the high-index *side*. **Note**: that the halo will be truncated
-           so that this halo extent does not extend beyond the halo :samp:`{globale_extent}`.
+           number of ghost elements on the low-index side, and :samp:`halo[:,1]` on the
+           high-index side. The halo is trimmed, so that this extent doesn't extend beyond
+           the halo of :samp:`{globale_extent}`.
         :type start: sequence of :obj:`slice`
         :param start: Per-axis start indices (**not including ghost elements**).
         :type stop: sequence of :obj:`slice`
@@ -245,9 +244,9 @@ class LocaleExtent(HaloSubExtent):
     @property
     def peer_rank(self):
         """
-        An :obj:`int` indicating the rank of the process in the :samp:`peer_comm` communicator
-        which corresponds to the :attr:`inter_locale_rank` in
-        the :samp:`inter_locale_comm` communicator.
+        The rank in the :samp:`peer_comm` communicator of the process which has
+        rank :attr:`inter_locale_rank` in the :samp:`inter_locale_comm` communicator.
+        An :obj:`int`.
         """
         return self._struct[self.PEER_RANK]
 
@@ -462,9 +461,9 @@ class CartLocaleExtent(LocaleExtent):
         :type halo: :samp:`(len({split}), 2)` shaped array of :obj:`int`
         :param halo: Desired halo, a :samp:`(len(self.start), 2)` shaped array of :obj:`int`
            indicating the per-axis number of outer ghost elements. :samp:`halo[:,0]` is the
-           number of ghost elements on the low-index *side* and :samp:`halo[:,1]` is the number
-           of ghost elements on the high-index *side*. **Note**: that the halo will be truncated
-           so that this halo extent does not extend beyond the halo :samp:`{globale_extent}`.
+           number of ghost elements on the low-index side, and :samp:`halo[:,1]` on the
+           high-index side. The halo is trimmed, so that this extent doesn't extend beyond
+           the halo of :samp:`{globale_extent}`.
         :type start: sequence of :obj:`slice`
         :param start: Per-axis start indices (**not including ghost elements**).
         :type stop: sequence of :obj:`slice`
@@ -502,9 +501,9 @@ class CartLocaleExtent(LocaleExtent):
     @property
     def cart_rank(self):
         """
-        An :obj:`int` indicating the rank of the process in the :samp:`cart_comm`
-        cartesian communicator which corresponds to the :attr:`~LocaleExtent.peer_rank` rank
-        in the :samp:`peer_comm` communicator.
+        The rank in the :samp:`cart_comm` cartesian communicator of the process which has
+        rank :attr:`~LocaleExtent.peer_rank` in the :samp:`peer_comm` communicator.
+        An :obj:`int`.
         """
         return self.inter_locale_rank
 
@@ -660,8 +659,8 @@ class Distribution(object):
     def create_struct_locale_extents(self, num_locales, ndim):
         """
         Returns a zero-initialised structured array for the extents of :samp:`{num_locales}`
-        locales of an :samp:`{ndim}` dimensional array (with the struct :obj:`numpy.dtype`
-        of the locale extent type).
+        locales of an :samp:`{ndim}` dimensional array. Its :obj:`numpy.dtype` is the struct
+        dtype of the locale extent type.
         """
         return \
             _np.zeros(
@@ -674,9 +673,10 @@ class Distribution(object):
 
     def initialise_struct_locale_extents(self, struct_locale_extents, locale_extents_descr):
         """
-        Sets the extents of the locales (:samp:`{struct_locale_extents}`, see
-        :meth:`create_struct_locale_extents`): their inter-locale and peer ranks, their start
-        and stop, and their halo (trimmed by the halo of the globale extent, unless given).
+        Sets the extents of the locales, :samp:`{struct_locale_extents}`
+        (see :meth:`create_struct_locale_extents`). It sets their inter-locale and peer ranks,
+        their start and stop, and their halo. The halo is trimmed by the halo of the globale
+        extent, unless given.
 
         :type struct_locale_extents: :obj:`numpy.ndarray`
         :param struct_locale_extents: The extents, which are set.
@@ -839,9 +839,8 @@ class Distribution(object):
 
     def get_peer_rank(self, inter_locale_rank):
         """
-        Returns the :samp:`peer_rank` rank (of :samp:`peer_comm`) which is
-        is the equivalent process of the  :samp:`{inter_locale_rank}` rank
-        of the :samp:`inter_locale_comm` communicator.
+        Returns the rank in :samp:`peer_comm` of the process which has
+        rank :samp:`{inter_locale_rank}` in the :samp:`inter_locale_comm` communicator.
 
         :type inter_locale_rank: :obj:`int`
         :param inter_locale_rank: A rank of :samp:`inter_locale_comm`.
@@ -913,11 +912,12 @@ class Distribution(object):
 
     def find_overlapping_locales(self, start, stop):
         """
-        Returns the ranks (of the :samp:`inter_locale_comm` communicator, in increasing
-        order) of the locales whose extents (without halo) intersect the
-        region :samp:`[{start}, {stop})`. All locales are checked at once (array
-        operations, no loop over the locales). For a 0-d array every locale intersects
-        the region.
+        Returns the ranks of the locales whose extents (without halo) intersect the
+        region :samp:`[{start}, {stop})`. They are ranks of the :samp:`inter_locale_comm`
+        communicator, in increasing order. For a 0-d array, every locale intersects the
+        region.
+
+        All locales are checked at once, with array operations and no loop over the locales.
 
         :type start: sequence of :obj:`int`
         :param start: Per axis start indices of the region.
@@ -1018,10 +1018,10 @@ class Distribution(object):
     @property
     def peer_ranks_per_locale(self):
         """
-        A :obj:`numpy.ndarray` of length :attr:`num_locales`. Each element
-        of the array is a sequence of :obj:`int` such that :samp:`self.peer_ranks_per_locale[r]`
-        are the ranks of :samp:`peer_comm` which belong to the locale associated
-        with :samp:`self.locale_extents[r]`.
+        A :obj:`numpy.ndarray` of length :attr:`num_locales`. Each element is a sequence
+        of :obj:`int`. The element :samp:`self.peer_ranks_per_locale[r]` holds the ranks
+        in :samp:`peer_comm` of the processes of the locale with
+        extent :samp:`self.locale_extents[r]`.
         """
         return self._peer_ranks_per_locale
 
@@ -1118,12 +1118,13 @@ class SingleLocaleDistribution(Distribution):
 
 def convert_slice_split_to_struct(splt, globale_extent, halo):
     """
-    Converts a split of the globale array (e.g. from
-    :meth:`array_split.ShapeSplitter.calculate_split`) into a structured array of the
-    start, stop and halo of each tile (with the struct :obj:`numpy.dtype`
-    of :obj:`mpi_array.indexing.HaloIndexingExtent`). The halo of a tile is trimmed so
-    that it doesn't extend beyond the halo of :samp:`{globale_extent}`, empty tiles
-    have no halo.
+    Converts a split of the globale array, such as one from
+    :meth:`array_split.ShapeSplitter.calculate_split`, into a structured array. The array
+    holds the start, stop and halo of each part, with the struct :obj:`numpy.dtype`
+    of :obj:`mpi_array.indexing.HaloIndexingExtent`.
+
+    The halo of a part is trimmed so that it doesn't extend beyond the halo
+    of :samp:`{globale_extent}`. Empty parts have no halo.
 
     :type splt: :obj:`numpy.ndarray`
     :param splt: The split, an array of :obj:`tuple` of :obj:`slice` (one tuple for
