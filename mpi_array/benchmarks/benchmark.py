@@ -1,11 +1,35 @@
 """
-Manages finding, running and recoding benchmark results.
+Manages finding, running and recording benchmark results.
 
 This module has shamelessly borrows from
 the `airspeed velocity (asv) <http://asv.readthedocs.io/en/latest>`_
 file `benchmark.py <https://github.com/spacetelescope/asv/blob/master/asv/benchmark.py>`_.
 See the `airspeed velocity (asv) <http://asv.readthedocs.io/en/latest>`_
 `LICENSE <https://github.com/spacetelescope/asv/blob/master/LICENSE.rst>`_.
+
+Classes
+=======
+
+.. autosummary::
+   :toctree: generated/
+
+   Benchmark - A benchmark, found in a benchmark module.
+   TimeBenchmark - A benchmark which times a function.
+   BenchmarkRunner - Finds and runs benchmarks, records their results.
+
+Functions
+=========
+
+.. autosummary::
+   :toctree: generated/
+
+   disc_files - Finds the benchmark modules.
+   disc_benchmarks - Finds the benchmarks of the modules.
+   get_setup_cache_key - The key of the cached setup of a benchmark.
+   get_source_code - The source code of the functions of a benchmark.
+   root_and_package_from_name - The root directory and package of a module name.
+   create_runner_argument_parser - The command line parser of the runner.
+   run_main - Runs the benchmarks from the command line.
 
 """
 from __future__ import absolute_import
@@ -67,6 +91,10 @@ def _get_first_attr(sources, name, default, ignore_case=False):
 
 
 def get_setup_cache_key(func):
+    """
+    Returns the key of the cached setup of :samp:`{func}`: its source file and line.
+    Returns :samp:`None` if :samp:`{func}` is :samp:`None`.
+    """
     if func is None:
         return None
     return '{0}:{1}'.format(inspect.getsourcefile(func),
@@ -106,8 +134,7 @@ def get_source_code(items):
             src = "class {0}:\n    {1}".format(
                 class_name, src.replace("\n", "\n    "))
         elif class_name:
-            src = "    {1}".format(
-                class_name, src.replace("\n", "\n    "))
+            src = "    {0}".format(src.replace("\n", "\n    "))
 
         sources.append(src)
         prev_class_name = class_name
@@ -163,10 +190,7 @@ class Benchmark(object):
             self.setup_cache_timeout = _get_first_attr([self._setup_cache], "timeout", None)
             self.timeout = _get_first_attr(self._attr_sources, "timeout", 60.0)
             self.code = get_source_code([self.func] + self._setups + [self._setup_cache])
-            if sys.version_info[0] >= 3:
-                code_text = self.code.encode('utf-8')
-            else:
-                code_text = self.code
+            code_text = self.code.encode('utf-8')
             code_hash = sha256(code_text).hexdigest()
             self.version = str(_get_first_attr(self._attr_sources, "version", code_hash))
             self.type = "base"
@@ -213,7 +237,7 @@ class Benchmark(object):
     @property
     def comm(self):
         """
-        The :obj:`mpi4pi.MPI.Comm` used for synchronization.
+        The :obj:`mpi4py.MPI.Comm` used for synchronization.
         """
         return self._comm
 
@@ -224,7 +248,7 @@ class Benchmark(object):
     @property
     def setup_error(self):
         """
-        The error which occured during :meth:`do_setup`, :samp:`None` if no error occurred.
+        The error which occurred during :meth:`do_setup`, :samp:`None` if no error occurred.
         """
         return self._setup_error
 
@@ -481,9 +505,8 @@ class TimeBenchmark(Benchmark):
         if number == 0:
             # Select number & warmup.
             #
-            # This needs to be done at the same time, because the
-            # benchmark timings at the beginning can be larger, and
-            # lead to too small number being selected.
+            # Select them together: the first timings can be longer, and would
+            # lead to too small a number.
             number = 1
             while True:
                 self._redo_setup_next = False
@@ -642,6 +665,8 @@ def disc_benchmarks(root, package=None):
 
 def create_runner_argument_parser():
     """
+    Returns the :obj:`argparse.ArgumentParser` of the command line of the runner
+    (see :func:`run_main`).
     """
     import argparse
     ap = argparse.ArgumentParser("mpi-array-benchmarks")
@@ -777,7 +802,7 @@ class BenchmarkRunner(object):
     @property
     def comm(self):
         """
-        A :obj:`mpi4py.MPI.Comm` object, typically :attr:`mpi4py.MPI.COMM_WORLD`.
+        A :obj:`mpi4py.MPI.Comm` object, typically :obj:`mpi4py.MPI.COMM_WORLD`.
         """
         return mpi.COMM_WORLD
 
@@ -833,10 +858,7 @@ class BenchmarkRunner(object):
         :rtype: :obj:`pstats.Stats`
         :return: Stats object initialised with data from :samp:`{profile_file_name}`.
         """
-        if sys.version_info[0] <= 2:
-            from StringIO import StringIO
-        else:
-            from io import StringIO
+        from io import StringIO
 
         profile_stats = pstats.Stats(profile_file_name, stream=StringIO())
 
@@ -895,7 +917,7 @@ class BenchmarkRunner(object):
     @property
     def filter_name_regex(self):
         """
-        The :obj:`re.RegularExpression` used to filter the benchmarks by name.
+        The :obj:`re.Pattern` used to filter the benchmarks by name.
         """
         if self._filter_name_regex is None:
             import re as _re
@@ -990,7 +1012,7 @@ class BenchmarkRunner(object):
                     param_iter = [(None, None)]
 
                 for param_idx, params in param_iter:
-                    started_at = datetime.datetime.utcnow()
+                    started_at = datetime.datetime.now(datetime.timezone.utc)
                     if param_idx is not None:
                         benchmark.set_param_idx(param_idx)
 
@@ -1054,7 +1076,8 @@ class BenchmarkRunner(object):
                     result["skip_reason"] = None
                     if skip:
                         result["skip_reason"] = str(skip_reason)
-                    result["walltime_finished_at"] = str(datetime.datetime.utcnow())
+                    result["walltime_finished_at"] = \
+                        str(datetime.datetime.now(datetime.timezone.utc))
                     result["walltime_started_at"] = str(started_at)
                     result["comm_name"] = self.comm.Get_name()
                     result["comm_size"] = self.comm.size
@@ -1108,13 +1131,13 @@ class BenchmarkRunner(object):
         """
         Dump the profile stats from the :obj:`pstats.Stats` object to file.
 
-        :type profile_stats: :obj:`pstat.Stats`
+        :type profile_stats: :obj:`pstats.Stats`
         :param profile_stats: The stats to dump to file.
         :type profile_file_name: :obj:`str`
         :param profile_file_name: The name of the file where stats are dumped
             (overwritten if it exists).
 
-        .. seealso: :meth:`pstat.Stats.dump_stats`
+        .. seealso:: :meth:`pstats.Stats.dump_stats`
 
         """
         if (profile_stats is not None) and (profile_file_name is not None):
@@ -1124,7 +1147,7 @@ class BenchmarkRunner(object):
         """
         Logs the output from :meth:`pstats.Stats.print_stats`.
 
-        :type profile_stats: :obj:`pstat.Stats`
+        :type profile_stats: :obj:`pstats.Stats`
         :param profile_stats: The stats to dump to file.
         """
         if profile_stats is not None:

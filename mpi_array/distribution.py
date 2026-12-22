@@ -12,13 +12,23 @@ Classes
    :toctree: generated/
 
    GlobaleExtent - Indexing and halo info for globale array.
+   ScalarGlobaleExtent - Indexing extent of a scalar (0-d) globale array.
    HaloSubExtent - Indexing sub-extent of globale extent.
    LocaleExtent - Indexing and halo info for locale array region.
    CartLocaleExtent - Indexing and halo info for a tile in a cartesian distribution.
+   ScalarLocaleExtent - Indexing extent of a scalar (0-d) locale array.
    Distribution - Apportionment of extents amongst locales.
    ClonedDistribution - Entire array occurs in each locale.
    SingleLocaleDistribution - Entire array occurs on a single locale.
    BlockPartition - Block partition distribution of array extents amongst locales.
+
+Functions
+=========
+
+.. autosummary::
+   :toctree: generated/
+
+   convert_slice_split_to_struct - Converts a split into a structured array of extents.
 
 """
 from __future__ import absolute_import
@@ -34,6 +44,7 @@ import array_split.split  # noqa: F401
 from array_split.split import convert_halo_to_array_form as _convert_halo_to_array_form
 
 from .indexing import IndexingExtent, HaloIndexingExtent
+from .utils import LruCache as _LruCache
 
 
 __author__ = "Shane J. Latham"
@@ -79,9 +90,8 @@ class HaloSubExtent(HaloIndexingExtent):
         struct=None
     ):
         """
-        Construct. Takes care of trimming the halo of this extent so
-        that this extent does not stray outside the halo region of
-        the :samp:`{globale_extent}`
+        Construct. Trims the halo of this extent, so that it stays inside the halo
+        region of :samp:`{globale_extent}`.
 
         :type globale_extent: :obj:`GlobaleExtent`
         :param globale_extent: The indexing extent of the entire array.
@@ -90,9 +100,9 @@ class HaloSubExtent(HaloIndexingExtent):
         :type halo: :samp:`(len({split}), 2)` shaped array of :obj:`int`
         :param halo: Desired halo, a :samp:`(len(self.start), 2)` shaped array of :obj:`int`
            indicating the per-axis number of outer ghost elements. :samp:`halo[:,0]` is the
-           number of ghost elements on the low-index *side* and :samp:`halo[:,1]` is the number
-           of ghost elements on the high-index *side*. **Note**: that the halo will be truncated
-           so that this halo extent does not extend beyond the halo :samp:`{globale_extent}`.
+           number of ghost elements on the low-index side, and :samp:`halo[:,1]` on the
+           high-index side. The halo is trimmed, so that this extent doesn't extend beyond
+           the halo of :samp:`{globale_extent}`.
         :type start: sequence of :obj:`slice`
         :param start: Per-axis start indices (**not including ghost elements**).
         :type stop: sequence of :obj:`slice`
@@ -137,10 +147,10 @@ class HaloSubExtent(HaloIndexingExtent):
 class LocaleExtent(HaloSubExtent):
 
     """
-    Indexing extent for single region of array residing on a locale.
-    Extends :obj:`HaloSubExtent` by storing additional :attr:`{peer_rank}`
-    and :attr:`inter_locale_rank` rank integers indicating the process
-    responsible for exchanging the data to/from this extent.
+    Indexing extent of the region of the array which a locale holds. Extends
+    :obj:`HaloSubExtent` with the ranks of the process which exchanges the elements of
+    this extent with other locales. They are :attr:`~LocaleExtent.peer_rank`
+    and :attr:`~LocaleExtent.inter_locale_rank`.
     """
 
     PEER_RANK = 3
@@ -196,9 +206,9 @@ class LocaleExtent(HaloSubExtent):
         :type halo: :samp:`(len({split}), 2)` shaped array of :obj:`int`
         :param halo: Desired halo, a :samp:`(len(self.start), 2)` shaped array of :obj:`int`
            indicating the per-axis number of outer ghost elements. :samp:`halo[:,0]` is the
-           number of ghost elements on the low-index *side* and :samp:`halo[:,1]` is the number
-           of ghost elements on the high-index *side*. **Note**: that the halo will be truncated
-           so that this halo extent does not extend beyond the halo :samp:`{globale_extent}`.
+           number of ghost elements on the low-index side, and :samp:`halo[:,1]` on the
+           high-index side. The halo is trimmed, so that this extent doesn't extend beyond
+           the halo of :samp:`{globale_extent}`.
         :type start: sequence of :obj:`slice`
         :param start: Per-axis start indices (**not including ghost elements**).
         :type stop: sequence of :obj:`slice`
@@ -234,9 +244,9 @@ class LocaleExtent(HaloSubExtent):
     @property
     def peer_rank(self):
         """
-        An :obj:`int` indicating the rank of the process in the :samp:`peer_comm` communicator
-        which corresponds to the :attr:`inter_locale_rank` in
-        the :samp:`inter_locale_comm` communicator.
+        The rank in the :samp:`peer_comm` communicator of the process which has
+        rank :attr:`inter_locale_rank` in the :samp:`inter_locale_comm` communicator.
+        An :obj:`int`.
         """
         return self._struct[self.PEER_RANK]
 
@@ -254,9 +264,10 @@ class LocaleExtent(HaloSubExtent):
 
         :type axis: :obj:`int`
         :param axis: Indexing extent of halo slab for this axis.
-        :type dir: :attr:`LO` or :attr:`HI`
+        :type dir: :attr:`~mpi_array.indexing.HaloIndexingExtent.LO`
+           or :attr:`~mpi_array.indexing.HaloIndexingExtent.HI`
         :param dir: Indicates low-index halo slab or high-index halo slab.
-        :rtype: :obj:`IndexingExtent`
+        :rtype: :obj:`mpi_array.indexing.IndexingExtent`
         :return: Indexing extent for halo slab.
 
         .. todo::
@@ -284,7 +295,7 @@ class LocaleExtent(HaloSubExtent):
 
         :type axis: :obj:`int` or sequence of :obj:`int`
         :param axis: Axis (or axes) for which halo is trimmed.
-        :rtype: :obj:`IndexingExtent`
+        :rtype: :obj:`mpi_array.indexing.IndexingExtent`
         :return: Indexing extent with halo trimmed from specified axis (or axes) :samp:`{axis}`.
 
         .. todo::
@@ -344,8 +355,8 @@ class LocaleExtent(HaloSubExtent):
                     repr(self.start_n.tolist()),
                     repr(self.stop_n.tolist()),
                     repr(self.halo.tolist()),
-                    repr(self.peer_rank),
-                    repr(self.inter_locale_rank),
+                    repr(int(self.peer_rank)),
+                    repr(int(self.inter_locale_rank)),
                 )
             )
 
@@ -438,7 +449,7 @@ class CartLocaleExtent(LocaleExtent):
            which corresponds to the :samp:`{peer_comm}` peer_rank in the :samp:`peer_comm`
            communicator.
         :type cart_coord: sequence of :obj:`int`
-        :param cart_coord: Coordinate index (:meth:`mpi4py.MPI.CartComm.Get_coordinate`) of
+        :param cart_coord: Coordinate index (:meth:`mpi4py.MPI.Cartcomm.Get_coords`) of
            this :obj:`LocaleExtent` in the cartesian domain distribution.
         :type cart_shape: sequence of :obj:`int`
         :param cart_shape: Number of :obj:`LocaleExtent` regions in each axis direction
@@ -450,9 +461,9 @@ class CartLocaleExtent(LocaleExtent):
         :type halo: :samp:`(len({split}), 2)` shaped array of :obj:`int`
         :param halo: Desired halo, a :samp:`(len(self.start), 2)` shaped array of :obj:`int`
            indicating the per-axis number of outer ghost elements. :samp:`halo[:,0]` is the
-           number of ghost elements on the low-index *side* and :samp:`halo[:,1]` is the number
-           of ghost elements on the high-index *side*. **Note**: that the halo will be truncated
-           so that this halo extent does not extend beyond the halo :samp:`{globale_extent}`.
+           number of ghost elements on the low-index side, and :samp:`halo[:,1]` on the
+           high-index side. The halo is trimmed, so that this extent doesn't extend beyond
+           the halo of :samp:`{globale_extent}`.
         :type start: sequence of :obj:`slice`
         :param start: Per-axis start indices (**not including ghost elements**).
         :type stop: sequence of :obj:`slice`
@@ -490,9 +501,9 @@ class CartLocaleExtent(LocaleExtent):
     @property
     def cart_rank(self):
         """
-        An :obj:`int` indicating the rank of the process in the :samp:`cart_comm`
-        cartesian communicator which corresponds to the :attr:`{peer_rank}` rank
-        in the :samp:`peer_comm` communicator.
+        The rank in the :samp:`cart_comm` cartesian communicator of the process which has
+        rank :attr:`~LocaleExtent.peer_rank` in the :samp:`peer_comm` communicator.
+        An :obj:`int`.
         """
         return self.inter_locale_rank
 
@@ -500,7 +511,7 @@ class CartLocaleExtent(LocaleExtent):
     def cart_coord(self):
         """
         A :obj:`tuple` of :obj:`int` indicating the coordinate
-        index (:meth:`mpi4py.MPI.CartComm.Get_coordinate`) of
+        index (:meth:`mpi4py.MPI.Cartcomm.Get_coords`) of
         this :obj:`LocaleExtent` in the cartesian domain distribution.
         """
         return self._struct[self.CART_COORD]
@@ -562,10 +573,10 @@ class CartLocaleExtent(LocaleExtent):
                     repr(self.start_n.tolist()),
                     repr(self.stop_n.tolist()),
                     repr(self.halo.tolist()),
-                    repr(self.peer_rank),
-                    repr(self.inter_locale_rank),
-                    repr(tuple(self.cart_coord)),
-                    repr(tuple(self.cart_shape)),
+                    repr(int(self.peer_rank)),
+                    repr(int(self.inter_locale_rank)),
+                    repr(tuple(_np.asarray(self.cart_coord).tolist())),
+                    repr(tuple(_np.asarray(self.cart_shape).tolist())),
                 )
             )
 
@@ -643,9 +654,13 @@ class Distribution(object):
         self.initialise_struct_locale_extents(self._struct_locale_extents, locale_extents)
 
         self._locale_extents = None
+        self._max_locale_size_h = None
 
     def create_struct_locale_extents(self, num_locales, ndim):
         """
+        Returns a zero-initialised structured array for the extents of :samp:`{num_locales}`
+        locales of an :samp:`{ndim}` dimensional array. Its :obj:`numpy.dtype` is the struct
+        dtype of the locale extent type.
         """
         return \
             _np.zeros(
@@ -658,6 +673,19 @@ class Distribution(object):
 
     def initialise_struct_locale_extents(self, struct_locale_extents, locale_extents_descr):
         """
+        Sets the extents of the locales, :samp:`{struct_locale_extents}`
+        (see :meth:`create_struct_locale_extents`). It sets their inter-locale and peer ranks,
+        their start and stop, and their halo. The halo is trimmed by the halo of the globale
+        extent, unless given.
+
+        :type struct_locale_extents: :obj:`numpy.ndarray`
+        :param struct_locale_extents: The extents, which are set.
+        :type locale_extents_descr: sequence
+        :param locale_extents_descr: The extent of each locale: a structured array (with start,
+           stop and optionally halo fields), or a sequence of :obj:`tuple` of :obj:`slice`, of
+           objects with :samp:`start` and :samp:`stop` attributes, or of shapes (which start
+           at zero).
+        :raises ValueError: If :samp:`{locale_extents_descr}` isn't one of these.
         """
         num_locales = len(locale_extents_descr)
         START_STR = self._locale_extent_type.START_STR
@@ -797,6 +825,8 @@ class Distribution(object):
 
     def create_locale_extents(self, struct_locale_extents):
         """
+        Returns an :obj:`object` array of the locale extents (of the locale extent type)
+        of the elements of :samp:`{struct_locale_extents}`.
         """
         return \
             _np.array(
@@ -809,9 +839,8 @@ class Distribution(object):
 
     def get_peer_rank(self, inter_locale_rank):
         """
-        Returns the :samp:`peer_rank` rank (of :samp:`peer_comm`) which is
-        is the equivalent process of the  :samp:`{inter_locale_rank}` rank
-        of the :samp:`inter_locale_comm` communicator.
+        Returns the rank in :samp:`peer_comm` of the process which has
+        rank :samp:`{inter_locale_rank}` in the :samp:`inter_locale_comm` communicator.
 
         :type inter_locale_rank: :obj:`int`
         :param inter_locale_rank: A rank of :samp:`inter_locale_comm`.
@@ -881,10 +910,36 @@ class Distribution(object):
 
         return globale_extent
 
+    def find_overlapping_locales(self, start, stop):
+        """
+        Returns the ranks of the locales whose extents (without halo) intersect the
+        region :samp:`[{start}, {stop})`. They are ranks of the :samp:`inter_locale_comm`
+        communicator, in increasing order. For a 0-d array, every locale intersects the
+        region.
+
+        All locales are checked at once, with array operations and no loop over the locales.
+
+        :type start: sequence of :obj:`int`
+        :param start: Per axis start indices of the region.
+        :type stop: sequence of :obj:`int`
+        :param stop: Per axis stop indices of the region.
+        :rtype: :obj:`numpy.ndarray`
+        :return: The ranks of the locales which have elements of the region.
+        """
+        struct_locale_extents = self._struct_locale_extents
+        intersects = \
+            _np.all(
+                _np.maximum(struct_locale_extents[self._locale_extent_type.START_N_STR], start)
+                <
+                _np.minimum(struct_locale_extents[self._locale_extent_type.STOP_N_STR], stop),
+                axis=1
+            )
+        return _np.flatnonzero(intersects)
+
     def get_extent_for_rank(self, inter_locale_rank):
         """
         Returns extent associated with the specified rank
-        of the :attr:`inter_locale_comm` communicator.
+        of the :attr:`~mpi_array.comms.LocaleComms.inter_locale_comm` communicator.
 
         :type inter_locale_rank: :obj:`int`
         :param inter_locale_rank: Return the locale extent
@@ -902,8 +957,9 @@ class Distribution(object):
     def halo(self):
         """
         A :samp:`(ndim, 2)` shaped array of :obj:`int` indicating the
-        halo (ghost elements) for extents. This may differ from the :attr:`LocaleExtent.halo`
-        value due to the locale extent halos getting trimmed to lie within the globale extent.
+        halo (ghost elements) for extents. This may differ from the halo of the locale
+        extents (:attr:`~mpi_array.indexing.HaloIndexingExtent.halo`), which are trimmed
+        to lie within the globale extent.
         """
         return self._halo
 
@@ -940,12 +996,32 @@ class Distribution(object):
         return len(self._struct_locale_extents)
 
     @property
+    def max_locale_size_h(self):
+        """
+        An :obj:`int`, the largest number of elements (including the halo) of a locale
+        extent (calculated when first used).
+        """
+        if self._max_locale_size_h is None:
+            s = self._struct_locale_extents
+            max_locale_size_h = 0
+            if len(s) > 0:
+                shapes_h = \
+                    s[self._locale_extent_type.STOP_N_STR] \
+                    - \
+                    s[self._locale_extent_type.START_N_STR] \
+                    + \
+                    _np.sum(s[self._locale_extent_type.HALO_STR], axis=-1)
+                max_locale_size_h = int(_np.max(_np.prod(shapes_h, axis=-1)))
+            self._max_locale_size_h = max_locale_size_h
+        return self._max_locale_size_h
+
+    @property
     def peer_ranks_per_locale(self):
         """
-        A :obj:`numpy.ndarray` of length :attr:`num_locales`. Each element
-        of the array is a sequence of :obj:`int` such that :samp:`self.peer_ranks_per_locale[r]`
-        are the ranks of :samp:`peer_comm` which belong to the locale associated
-        with :samp:`self.locale_extents[r]`.
+        A :obj:`numpy.ndarray` of length :attr:`num_locales`. Each element is a sequence
+        of :obj:`int`. The element :samp:`self.peer_ranks_per_locale[r]` holds the ranks
+        in :samp:`peer_comm` of the processes of the locale with
+        extent :samp:`self.locale_extents[r]`.
         """
         return self._peer_ranks_per_locale
 
@@ -1042,6 +1118,24 @@ class SingleLocaleDistribution(Distribution):
 
 def convert_slice_split_to_struct(splt, globale_extent, halo):
     """
+    Converts a split of the globale array, such as one from
+    :meth:`array_split.ShapeSplitter.calculate_split`, into a structured array. The array
+    holds the start, stop and halo of each part, with the struct :obj:`numpy.dtype`
+    of :obj:`mpi_array.indexing.HaloIndexingExtent`.
+
+    The halo of a part is trimmed so that it doesn't extend beyond the halo
+    of :samp:`{globale_extent}`. Empty parts have no halo.
+
+    :type splt: :obj:`numpy.ndarray`
+    :param splt: The split, an array of :obj:`tuple` of :obj:`slice` (one tuple for
+       each tile, without the halo).
+    :type globale_extent: :obj:`GlobaleExtent`
+    :param globale_extent: The extent of the globale array.
+    :type halo: :obj:`int`, sequence of :obj:`int` or :samp:`(ndim, 2)` shaped array
+    :param halo: The halo of the tiles, see
+       :func:`array_split.split.convert_halo_to_array_form`.
+    :rtype: :obj:`numpy.ndarray`
+    :return: The structured array, of the shape of :samp:`{splt}`.
     """
     LO = HaloIndexingExtent.LO
     HI = HaloIndexingExtent.HI
@@ -1094,7 +1188,8 @@ class BlockPartition(Distribution):
     Block partition of an array (shape) over locales.
     """
 
-    _split_cache = _collections.defaultdict(lambda: None)
+    #: The splits of globale extents (least recently used are removed).
+    _split_cache = _LruCache(max_size=256)
 
     def __init__(
         self,
@@ -1113,14 +1208,14 @@ class BlockPartition(Distribution):
         :type dims: sequence of :obj:`int`
         :param dims: The number of partitions along each
             dimension, :samp:`len({dims}) == len({globale_extent}.shape_n)`
-            and :samp:`num_locales = numpy.product({dims})`.
+            and :samp:`num_locales = numpy.prod({dims})`.
         :type halo: :obj:`int`, sequence of :obj:`int` or :samp:`(len({shape}), 2)` shaped array.
         :param halo: Number of *ghost* elements added per axis
            (low-index number of ghost elements may differ to the
            number of high-index ghost elements).
         :type cart_coord_to_cart_rank: :obj:`dict`
         :param cart_coord_to_cart_rank: Mapping between cartesian
-           communicator coordinate (:meth:`mpi4py.MPI.CartComm.Get_coords`)
+           communicator coordinate (:meth:`mpi4py.MPI.Cartcomm.Get_coords`)
            and cartesian communicator rank.
         """
         self._globale_extent_type = GlobaleExtent
@@ -1130,7 +1225,7 @@ class BlockPartition(Distribution):
         halo = _convert_halo_to_array_form(halo, ndim)
 
         key = (globale_extent.to_tuple(), tuple(self._dims), tuple(tuple(row) for row in halo))
-        splt = self._split_cache[key]
+        splt = self._split_cache.get(key)
         if splt is None:
             shape_splitter = \
                 _array_split.ShapeSplitter(
@@ -1173,8 +1268,29 @@ class BlockPartition(Distribution):
             globale_extent_type=self._globale_extent_type
         )
 
+    @property
+    def dims(self):
+        """
+        The number of blocks (locales) along each axis.
+        """
+        return self._dims
+
+    def get_extent_for_cart_coord(self, cart_coord):
+        """
+        Returns the extent of the locale with the cartesian coordinate :samp:`{cart_coord}`
+        (without creating the extents of the other locales).
+
+        :type cart_coord: sequence of :obj:`int`
+        :param cart_coord: The coordinate of the locale.
+        :rtype: :obj:`CartLocaleExtent`
+        :return: The extent of the locale.
+        """
+        return self.get_extent_for_rank(self._cart_coord_to_cart_rank[tuple(cart_coord)])
+
     def initialise_struct_locale_extents(self, struct_locale_extents, locale_extents_descr):
         """
+        Extends :meth:`Distribution.initialise_struct_locale_extents` with the cartesian
+        coordinate and shape of the locales.
         """
         Distribution.initialise_struct_locale_extents(
             self,

@@ -23,8 +23,19 @@ Functions
    ufunc_result_type - Like :func:`numpy.result_type`.
    broadcast_shape - Calculates broadcast shape from sequence of shape arguments.
    shape_extend_dims - Prepend ones to 1D *shape* sequence to make it a specified dimension.
-   gndarray_array_ufunc - A :obj:`numpy.ndarray` like distributed array.
+   gndarray_array_ufunc - The :samp:`__array_ufunc__` implementation of :obj:`gndarray`.
+   get_extents - The locale and globale extents of a ufunc argument.
+   calc_matching_locale_slices - The parts of the inputs for a locale of the output.
+   calc_matching_peer_rank_slices - The parts of the inputs for a tile of the output.
+   check_equivalent_inter_locale_comms - Checks the inter-locale communicators of arrays.
+   convert_to_array_like - Converts the ufunc arguments which aren't arrays.
+   is_python_scalar - Whether an object is a Python scalar.
+   set_numpy_ufuncs_as_module_attr - Sets the NumPy ufuncs as attributes of a module.
 
+Attributes
+==========
+
+.. autodata:: gndarray_ufunc_executor_factory
 
 """
 
@@ -38,6 +49,8 @@ from .license import license as _license, copyright as _copyright, version as _v
 from . import logging as _logging  # noqa: E402,F401
 from . import globale_creation as _globale_creation
 from . import comms as _comms
+from .comms import agree_on_error  # noqa: F401
+from .locale import win_lndarray as _win_lndarray
 from .distribution import ScalarLocaleExtent, ScalarGlobaleExtent, LocaleExtent, GlobaleExtent
 
 __author__ = "Shane J. Latham"
@@ -77,12 +90,44 @@ def get_dtype_and_ndim(array_like):
     return dt, nd
 
 
+def is_python_scalar(obj):
+    """
+    Returns :samp:`True` if :samp:`{obj}` is a Python :obj:`bool`, :obj:`int`, :obj:`float`
+    or :obj:`complex`. A :obj:`numpy.generic` scalar isn't a Python scalar.
+    Under `NEP 50 <https://numpy.org/neps/nep-0050-scalar-promotion.html>`_
+    these Python scalars are *weakly* typed in :obj:`numpy.ufunc` calls,
+    e.g. :samp:`uint16_array + 1` stays :samp:`uint16`.
+
+    :type obj: :obj:`object`
+    :param obj: Object to check.
+    :rtype: :obj:`bool`
+    :return: :samp:`True` if :samp:`{obj}` is a Python scalar.
+
+    Example::
+
+       >>> import numpy as np
+       >>> is_python_scalar(2), is_python_scalar(2.0), is_python_scalar(np.float64(2.0))
+       (True, True, False)
+    """
+    return isinstance(obj, (int, float, complex)) and not isinstance(obj, _np.generic)
+
+
+def _output_dtype(output):
+    """
+    Returns the :obj:`numpy.dtype` of a ufunc output (:samp:`None` if :samp:`{output}` is None).
+    """
+    if output is None:
+        return None
+    return output.dtype if hasattr(output, "dtype") else _np.asarray(output).dtype
+
+
 def ufunc_result_type(
     ufunc_types,
     inputs,
     outputs=None,
     casting="safe",
-    input_match_casting="safe"
+    input_match_casting="safe",
+    signature=None
 ):
     """
     Attempts to calculate the result type from given ufunc :samp:`{inputs}`
@@ -91,169 +136,242 @@ def ufunc_result_type(
     handles :obj:`mpi_array.globale.gndarray` in the :samp:`{inputs}`
     and handles multiple :samp:`{outputs}` cases.
 
-    :type ufunc_types: sequence of `str`
-    :param ufunc_types: The :attr:`numpy.ufunc.types` attribute,
-       e.g. :samp:`['??->?', 'bb->b', 'BB->B', 'hh->h', 'HH->H', ..., 'mm->m', 'mM->M', 'OO->O']`.
+    Python scalars in :samp:`{inputs}` are treated as weakly typed
+    (`NEP 50 <https://numpy.org/neps/nep-0050-scalar-promotion.html>`_),
+    the result types never depend on scalar values.
+
+    :type ufunc_types: :obj:`numpy.ufunc` or sequence of `str`
+    :param ufunc_types: Either the :obj:`numpy.ufunc` itself, or its
+       :attr:`numpy.ufunc.types` attribute, such as
+       :samp:`['??->?', 'bb->b', 'BB->B', 'hh->h', ..., 'mm->m', 'mM->M', 'OO->O']`.
+
+       For a :obj:`numpy.ufunc`, the types come from a call of it on zero-size arrays.
+       The arrays have the dtypes of the inputs and outputs, and the Python scalars are
+       passed as they are. So NumPy computes the types and raises its exceptions, such
+       as :obj:`OverflowError` for an out-of-range :obj:`int`.
+
+       For :attr:`numpy.ufunc.types`, the first loop matching the input types is chosen.
+       A Python scalar input is matched as
+       type :samp:`numpy.result_type(*other_input_dtypes, *python_scalars)`.
+
+       This doesn't model the type resolution of particular ufuncs, such
+       as :obj:`numpy.true_divide` giving :samp:`float64` for integer inputs. Pass
+       the :obj:`numpy.ufunc` for that.
     :type inputs: sequence of :obj:`object`
     :param inputs: The inputs (e.g. :obj:`numpy.ndarray`, scalars
        or :obj:`mpi_array.globale.gndarray`) to a :obj:`numpy.ufunc` call.
     :type outputs: :samp:`None` or sequence of :obj:`object`
     :param outputs: The output arrays these are explicitly checked casting correctness.
+       :samp:`None` elements indicate outputs which are not specified.
     :type casting: :obj:`str` :samp:`{'no', 'equiv', 'safe', 'same_kind', 'unsafe'}`
     :param casting: Casting mode applied to outputs. See :func:`numpy.can_cast`.
     :type input_match_casting: :obj:`str` :samp:`{'no', 'equiv', 'safe', 'same_kind', 'unsafe'}`
     :param input_match_casting: Casting mode applied to match :samp:`{ufunc_types}` inputs
-       with the :samp:`{inputs}`. See :func:`numpy.can_cast`.
+       with the :samp:`{inputs}`. See :func:`numpy.can_cast`. Not used
+       when :samp:`{ufunc_types}` is a :obj:`numpy.ufunc`.
+    :type signature: :samp:`None` or sequence
+    :param signature: Only used when :samp:`{ufunc_types}` is a :obj:`numpy.ufunc`,
+       the :samp:`signature` argument for the :obj:`numpy.ufunc` call.
     :rtype: :obj:`tuple` of :obj:`numpy.dtype`
     :return: A tuple of :obj:`numpy.dtype` indicating the output types produced for
-       the given inputs.
+       the given inputs. For specified outputs, the type is that of the output.
     :raises ValueError: If the the inputs (and outputs) cannot be cast to an
-       appropriate element of :samp:`{ufunc_types}`.
+       appropriate element of :samp:`{ufunc_types}` (sequence of :obj:`str`).
+    :raises TypeError: (:obj:`numpy.ufunc`) As raised by the :obj:`numpy.ufunc` call,
+       e.g. if no loop matches or an output cannot be cast.
+    :raises OverflowError: (:obj:`numpy.ufunc`) As raised by the :obj:`numpy.ufunc` call,
+       for a Python :obj:`int` input which is out of range for the loop type.
 
     Example::
 
-       >>> import numpy as np
-       >>> import mpi_array as mpia
-       >>> inp = (
-       ... np.zeros((10,10,10), dtype='float16'),
-       ... 16.0,
-       ... mpia.zeros((10,10,10), dtype='float32'),
-       ... )
-       >>> ufunc_result_type(['eee->e?', 'fff->f?', 'ddd->d?'], inputs=inp)
-       (dtype('float32'), dtype('bool'))
-       >>> out = (mpia.zeros((10,10,10), dtype="float64"),)
-       >>> ufunc_result_type(['eee->e?', 'fff->f?', 'ddd->d?'], inputs=inp, outputs=out)
-       (dtype('float64'), dtype('bool'))
-       >>> out += (mpia.zeros((10, 10, 10), dtype="uint16"),)
-       >>> ufunc_result_type(['eee->e?', 'fff->f?', 'ddd->d?'], inputs=inp, outputs=out)
-       (dtype('float64'), dtype('uint16'))
-       >>> mpia.free_all(inp + out)
+        >>> import numpy as np
+        >>> import mpi_array as mpia
+        >>> inp = (
+        ... np.zeros((10,10,10), dtype='float16'),
+        ... 16.0,
+        ... mpia.zeros((10,10,10), dtype='float32'),
+        ... )
+        >>> ufunc_result_type(['eee->e?', 'fff->f?', 'ddd->d?'], inputs=inp)
+        (dtype('float32'), dtype('bool'))
+        >>> out = (mpia.zeros((10,10,10), dtype="float64"),)
+        >>> ufunc_result_type(['eee->e?', 'fff->f?', 'ddd->d?'], inputs=inp, outputs=out)
+        (dtype('float64'), dtype('bool'))
+        >>> out += (mpia.zeros((10, 10, 10), dtype="uint16"),)
+        >>> ufunc_result_type(['eee->e?', 'fff->f?', 'ddd->d?'], inputs=inp, outputs=out)
+        (dtype('float64'), dtype('uint16'))
+        >>> ufunc_result_type(np.add, inputs=(np.zeros((4,), dtype='uint16'), 1))
+        (dtype('uint16'),)
+        >>> mpia.free_all(inp + out)
     """
+    if isinstance(ufunc_types, _np.ufunc):
+        return \
+            _resolve_ufunc_result_types(
+                ufunc_types,
+                inputs,
+                outputs=outputs,
+                casting=casting,
+                signature=signature
+            )
+
     logger = _logging.get_rank_logger(__name__)
-    result_dtypes = None
-    ufunc_in_types = tuple(in2out_str.split("->")[0] for in2out_str in ufunc_types)
     ufunc_in_dtypes = \
-        _np.asarray(
-            tuple(
-                tuple(_np.dtype(c) for c in ufunc_in_types[i])
-                for i in range(len(ufunc_in_types))
-            )
+        tuple(
+            tuple(_np.dtype(c) for c in in2out_str.split("->")[0])
+            for in2out_str in ufunc_types
         )
-    ufunc_out_types = tuple(in2out_str.split("->")[1] for in2out_str in ufunc_types)
     ufunc_out_dtypes = \
-        _np.asarray(
-            tuple(
-                tuple(_np.dtype(c) for c in ufunc_out_types[i])
-                for i in range(len(ufunc_out_types))
-            )
+        tuple(
+            tuple(_np.dtype(c) for c in in2out_str.split("->")[1])
+            for in2out_str in ufunc_types
         )
 
-    in_dtypes_and_ndims = \
-        _np.asarray(tuple(get_dtype_and_ndim(input) for input in inputs))
-
-    in_dtypes = in_dtypes_and_ndims[:, 0]
-    in_ndims = in_dtypes_and_ndims[:, 1]
+    # A (weakly typed) Python scalar is matched as the NEP 50 promotion
+    # of the other input types and the Python scalars.
+    is_weak = tuple(is_python_scalar(input) for input in inputs)
+    strong_dtypes = \
+        tuple(get_dtype_and_ndim(inputs[j])[0] for j in range(len(inputs)) if not is_weak[j])
+    if any(is_weak):
+        weak_dtype = \
+            _np.result_type(
+                *(strong_dtypes + tuple(inputs[j] for j in range(len(inputs)) if is_weak[j]))
+            )
+    in_dtypes = \
+        tuple(
+            weak_dtype if is_weak[j] else get_dtype_and_ndim(inputs[j])[0]
+            for j in range(len(inputs))
+        )
 
     logger.debug("inputs=%s", inputs)
     logger.debug("in_dtypes=%s", in_dtypes)
-    logger.debug("in_ndims=%s", in_ndims)
     logger.debug("ufunc_in_dtypes=%s", ufunc_in_dtypes)
 
-    out_dtypes = None
-    if (outputs is not None) and (len(outputs) > 0):
-        out_dtypes = \
-            _np.asarray(
-                tuple(
-                    output.dtype
-                    if hasattr(output, "dtype") else _np.asarray(output).dtype
-                    for output in outputs
+    out_dtypes = ()
+    if outputs is not None:
+        out_dtypes = tuple(_output_dtype(output) for output in outputs)
+
+    def loop_matches(loop_in_dtypes, dtype_matches):
+        return \
+            (
+                (len(loop_in_dtypes) == len(inputs))
+                and
+                all(
+                    dtype_matches(in_dtypes[j], loop_in_dtypes[j])
+                    for j in range(len(inputs))
                 )
             )
 
+    # Prefer a loop which exactly matches the input types,
+    # otherwise take the first loop to which the inputs can be cast.
     idx = None
-    idxs = _np.where(_np.logical_and.reduce(ufunc_in_dtypes == in_dtypes, axis=1))
-    if len(idxs) > 0 and len(idxs[0]) > 0:
-        idx = idxs[0][0]
+    for dtype_matches in (
+        lambda dt, loop_dt: dt == loop_dt,
+        lambda dt, loop_dt: _np.can_cast(dt, loop_dt, casting=input_match_casting)
+    ):
+        idxs = \
+            tuple(
+                i for i in range(len(ufunc_in_dtypes))
+                if loop_matches(ufunc_in_dtypes[i], dtype_matches)
+            )
+        if len(idxs) > 0:
+            idx = idxs[0]
+            break
 
     if idx is None:
-        in_scalars_and_dtypes = \
-            tuple(
-                inputs[i]
-                if in_ndims[i] <= 0 else in_dtypes[i]
-                for i in range(len(inputs))
-            )
-        idxs = \
-            _np.where(
-                _np.asarray(
-                    tuple(
-                        _np.all(
-                            tuple(
-                                _np.can_cast(
-                                    in_scalars_and_dtypes[j],
-                                    ufunc_in_dtypes[i, j],
-                                    casting=input_match_casting
-                                )
-                                for j in range(ufunc_in_dtypes.shape[1])
-                            )
-                        )
-                        for i in range(ufunc_in_dtypes.shape[0])
-                    )
-                )
-            )
-        if len(idxs) > 0 and len(idxs[0]) > 0:
-            idx = idxs[0][0]
-
-    if idx is not None:
-        ufunc_out_dtypes_for_in = ufunc_out_dtypes[idx]
-        if (
-            (out_dtypes is not None)
-            and
-            _np.any(ufunc_out_dtypes_for_in[:len(out_dtypes)] != out_dtypes)
-        ):
-            if (
-                _np.any(
-                    tuple(
-                        not _np.can_cast(ufunc_out_dtypes_for_in[i], out_dtypes[i], casting=casting)
-                        for i in range(len(out_dtypes))
-                    )
-                )
-            ):
-                raise ValueError(
-                    "Could not cast ufunc-output-types %s to desired output-types = %s."
-                    %
-                    (
-                        tuple(ufunc_out_dtypes_for_in),
-                        tuple(out_dtypes)
-                    )
-                )
-        if out_dtypes is None:
-            out_dtypes = _np.array((), dtype='O')
-        result_dtypes = \
-            tuple(
-                out_dtypes.tolist()
-                +
-                ufunc_out_dtypes_for_in[len(out_dtypes):].tolist()
-            )
-    else:
         raise ValueError(
             "Could not cast (with input_match_casting='%s') inputs types = %s to ufunc types=\n%s"
             %
             (input_match_casting, in_dtypes, ufunc_in_dtypes, )
         )
 
-    return result_dtypes
+    ufunc_out_dtypes_for_in = ufunc_out_dtypes[idx]
+    if len(out_dtypes) > len(ufunc_out_dtypes_for_in):
+        raise ValueError(
+            "Got %s outputs, but ufunc loop %s only has %s outputs."
+            %
+            (len(out_dtypes), ufunc_types[idx], len(ufunc_out_dtypes_for_in))
+        )
+    for i in range(len(out_dtypes)):
+        if (
+            (out_dtypes[i] is not None)
+            and
+            (out_dtypes[i] != ufunc_out_dtypes_for_in[i])
+            and
+            (not _np.can_cast(ufunc_out_dtypes_for_in[i], out_dtypes[i], casting=casting))
+        ):
+            raise ValueError(
+                "Could not cast ufunc-output-types %s to desired output-types = %s."
+                %
+                (
+                    tuple(ufunc_out_dtypes_for_in),
+                    out_dtypes
+                )
+            )
+
+    return \
+        tuple(
+            out_dtypes[i]
+            if (i < len(out_dtypes)) and (out_dtypes[i] is not None) else
+            ufunc_out_dtypes_for_in[i]
+            for i in range(len(ufunc_out_dtypes_for_in))
+        )
+
+
+def _resolve_ufunc_result_types(ufunc, inputs, outputs=None, casting="same_kind", signature=None):
+    """
+    Returns the output :obj:`numpy.dtype` elements for a :samp:`{ufunc}` call.
+    The types come from a :samp:`{ufunc}` call on zero-size arrays with the dtypes of
+    the :samp:`{inputs}` and :samp:`{outputs}`. Python scalars are passed unchanged.
+
+    So NumPy promotion (Python scalars are weakly typed), casting checks and range
+    checks of Python :obj:`int` inputs (:obj:`OverflowError`) all apply. The trial does not
+    depend on array elements, so it raises the same exception on every process. The
+    per-tile calls differ: processes with empty tiles skip them.
+
+    For specified outputs, the type is that of the output.
+    """
+    if len(inputs) != ufunc.nin:
+        raise TypeError(
+            "%s takes %s inputs, got %s." % (ufunc.__name__, ufunc.nin, len(inputs))
+        )
+    out_dtypes = [None, ] * ufunc.nout
+    if outputs is not None:
+        if len(outputs) > ufunc.nout:
+            raise TypeError(
+                "%s has %s outputs, got %s." % (ufunc.__name__, ufunc.nout, len(outputs))
+            )
+        for i in range(len(outputs)):
+            out_dtypes[i] = _output_dtype(outputs[i])
+
+    trial_inputs = \
+        tuple(
+            input if is_python_scalar(input) else
+            _np.empty((0,), dtype=get_dtype_and_ndim(input)[0])
+            for input in inputs
+        )
+    trial_outputs = \
+        tuple(None if dtype is None else _np.empty((0,), dtype=dtype) for dtype in out_dtypes)
+    kwargs = dict(casting=casting)
+    if signature is not None:
+        kwargs["signature"] = signature
+    with _np.errstate(all="ignore"):
+        results = ufunc(*trial_inputs, out=trial_outputs, **kwargs)
+    if ufunc.nout == 1:
+        results = (results,)
+
+    return tuple(result.dtype for result in results)
 
 
 def broadcast_shape(*shape_args):
     """
     Returns
-    the :mod:`numpy` `broadcast <https://docs.scipy.org/doc/numpy/user/basics.broadcasting.html>`_
-    shape for the give shape arguments.
+    the :mod:`numpy` `broadcast <https://numpy.org/doc/stable/user/basics.broadcasting.html>`_
+    shape for the give shape arguments (see :func:`numpy.broadcast_shapes`).
 
-    :type shape1, shape2, ...: sequence of `int`
-    :param shape1, shape2, ...: Array shapes to be broadcast.
-    :rtype: sequence of `int`
+    :type shape_args: sequence of :obj:`int`
+    :param shape_args: Array shapes to be broadcast.
+    :rtype: :obj:`tuple` of :obj:`int`
     :return: The broadcast shape.
+    :raises ValueError: If the shapes cannot be broadcast together.
 
     Examples::
 
@@ -265,30 +383,15 @@ def broadcast_shape(*shape_args):
         (4, 8, 3, 7)
         >>> broadcast_shape((3, 7), ())
         (3, 7)
+        >>> broadcast_shape((0,), (1,))
+        (0,)
     """
-    ndim = _np.max(tuple(len(shape) for shape in shape_args))
-
-    bcast_shape = ()
-    if ndim > 0:
-        ndim_shapes = \
-            _np.asarray(tuple((1,) * (ndim - len(shape)) + tuple(shape) for shape in shape_args))
-        bcast_shape = _np.amax(ndim_shapes, axis=0)
-
-        if (_np.any(_np.logical_and(ndim_shapes != 1, ndim_shapes != bcast_shape))):
-            raise ValueError(
-                "shape mismatch - objects cannot be broadcast to a single shape:\n%s"
-                %
-                (shape_args,)
-            )
-
-        bcast_shape = tuple(bcast_shape)
-
-    return bcast_shape
+    return tuple(int(s) for s in _np.broadcast_shapes(*(tuple(shape) for shape in shape_args)))
 
 
 def shape_extend_dims(ndim, shape):
     """
-    Returns :obj:`shape` pre-prepended with ones so returned 1D array has length :samp:`{ndim}`.
+    Returns :samp:`{shape}` prepended with ones so returned 1D array has length :samp:`{ndim}`.
 
     :type ndim: :obj:`int`
     :param ndim: Length of returned 1D sequence.
@@ -299,12 +402,12 @@ def shape_extend_dims(ndim, shape):
 
     Example::
 
-       >>> shape_extend_dims(5, (3, 1, 5))
-       (1, 1, 3, 1, 5)
-       >>> shape_extend_dims(3, (3, 1, 5))
-       (3, 1, 5)
-       >>> shape_extend_dims(1, (3, 1, 5))
-       (3, 1, 5)
+        >>> shape_extend_dims(5, (3, 1, 5))
+        (1, 1, 3, 1, 5)
+        >>> shape_extend_dims(3, (3, 1, 5))
+        (3, 1, 5)
+        >>> shape_extend_dims(1, (3, 1, 5))
+        (3, 1, 5)
 
     """
     return (1,) * (ndim - len(shape)) + tuple(shape)
@@ -312,10 +415,9 @@ def shape_extend_dims(ndim, shape):
 
 def get_extents(input, locale_info):
     """
-    Returns a :samp:`(locale_extent, globale_extent)` pair for
-    the given :samp:`input`, where :samp:`locale_extent` is
-    a :obj:`mpi_array.distribution.LocaleExtent` instance and :samp:`globale_extent` is
-    a :obj:`mpi_array.distribution.GlobaleExtent` instance.
+    Returns a :samp:`(locale_extent, globale_extent)` pair for the given :samp:`input`.
+    The :samp:`locale_extent` is a :obj:`mpi_array.distribution.LocaleExtent`,
+    and :samp:`globale_extent` a :obj:`mpi_array.distribution.GlobaleExtent`.
 
     :type input: scalar, array like or :obj:`mpi_array.globale.gndarray`
     :param input: Return extents for this input.
@@ -370,7 +472,7 @@ def calc_matching_locale_slices(out_locale_extent, out_globale_extent, inp_local
     :param out_locale_extent: A locale extent of the output array.
     :type out_globale_extent: :obj:`mpi_array.distribution.GlobaleExtent`
     :param out_globale_extent: The globale extent of the output :obj:`mpi_array.globale.gndarray`.
-    :type inp_locale_extents: sequence of extent pairs
+    :type inp_locale_extents: sequence of :obj:`tuple`
     :param inp_locale_extents: This is the sequence
        of :samp:`(inp_locale_extent, inp_globale_extent)` pairs, one pair for
        each ufunc input.
@@ -410,7 +512,7 @@ def calc_matching_locale_slices(out_locale_extent, out_globale_extent, inp_local
 
 def calc_matching_peer_rank_slices(out_slice, inp_arys):
     """
-    For each input array in :samp:`{inp_arys}, calculates the portion
+    For each input array in :samp:`{inp_arys}`, calculates the portion
     which broadcasts to the :samp:`{out_slice}`.
     Returns :obj:`tuple` of :obj:`slice` (one tuple for each array/scalar element
     in :samp:`{inp_arys}`). The returned *slices* indicate the
@@ -452,34 +554,44 @@ def calc_matching_peer_rank_slices(out_slice, inp_arys):
 def convert_to_array_like(inputs):
     """
     Uses :obj:`numpy.asanyarray` to convert input ufunc arguments
-    to array-like objects.
+    to array-like objects. Python scalars (see :func:`is_python_scalar`) are
+    not converted, because NumPy treats them as weakly typed
+    (`NEP 50 <https://numpy.org/neps/nep-0050-scalar-promotion.html>`_).
+    For example, :samp:`uint16_array + 1` stays :samp:`uint16`,
+    but :samp:`uint16_array + numpy.asarray(1)` becomes :samp:`int64`.
 
     :type inputs: sequence of :obj:`object`
-    :param inputs: Elements of this sequence which to not have both :samp:`"shape"`
-       and :samp:`"ndim"` attributes are converted to a new object
-       using :obj:`numpy.asanyarray`.
+    :param inputs: Elements of this sequence which are not Python scalars and which
+       do not have both :samp:`"shape"` and :samp:`"ndim"` attributes are converted to
+       a new object using :obj:`numpy.asanyarray`.
     :rtype: sequence of :obj:`object`
     :return: Sequence where elements of :samp:`{inputs}` have been converted to array-like objects.
 
     Example::
-       >>> import numpy as np
-       >>> inputs = (np.array([1, 2, 3, 4], dtype="uint8"), 32.0, [[1, 2], [3, 4], [5, 6]])
-       >>> convert_to_array_like(inputs)
-       (array([1, 2, 3, 4], dtype=uint8), array(32.0), array([[1, 2],
-              [3, 4],
-              [5, 6]]))
-       >>> converted = convert_to_array_like(inputs)
-       >>> converted[0] is inputs[0]
-       True
-       >>> converted[1] is inputs[1]
-       False
-       >>> converted[2] is inputs[2]
-       False
+
+        >>> import numpy as np
+        >>> inputs = (np.array([1, 2, 3, 4], dtype="uint8"), 32.0, [[1, 2], [3, 4], [5, 6]])
+        >>> convert_to_array_like(inputs)
+        (array([1, 2, 3, 4], dtype=uint8), 32.0, array([[1, 2],
+               [3, 4],
+               [5, 6]]))
+        >>> converted = convert_to_array_like(inputs)
+        >>> converted[0] is inputs[0]
+        True
+        >>> converted[1] is inputs[1]
+        True
+        >>> converted[2] is inputs[2]
+        False
     """
     return \
         tuple(
             input
-            if hasattr(input, "shape") and hasattr(input, "ndim") else _np.asanyarray(input)
+            if (
+                is_python_scalar(input)
+                or
+                (hasattr(input, "shape") and hasattr(input, "ndim"))
+            ) else
+            _np.asanyarray(input)
             for input in inputs
         )
 
@@ -492,11 +604,19 @@ def check_equivalent_inter_locale_comms(
     Checks that all the :obj:`mpi_array.globale.gndarray` elements
     of :samp:`{gndarrays}` have equivalent inter-locale communicators.
 
+    On processes which are not inter-locale processes, the communicators are
+    all :obj:`mpi4py.MPI.COMM_NULL`, so there is nothing to compare. For two or more
+    arrays, this is collective over the intra-locale communicator
+    of :samp:`{gndarrays}[0]`. So all processes of a locale raise if any does.
+
     :raises ValueError: if the arrays do not have equivalent inter-locale communicators.
     """
-    if (gndarrays is not None) and (len(gndarrays) > 0):
+    if (gndarrays is not None) and (len(gndarrays) > 1):
+        error = None
         inter_locale_comm0 = gndarrays[0].locale_comms.inter_locale_comm
         for c in (gndary.locale_comms.inter_locale_comm for gndary in gndarrays[1:]):
+            if (c == _mpi.COMM_NULL) and (inter_locale_comm0 == _mpi.COMM_NULL):
+                continue
             if (
                 (
                     (c == _mpi.COMM_NULL)
@@ -512,29 +632,34 @@ def check_equivalent_inter_locale_comms(
                 or
                 _mpi.Comm.Compare(inter_locale_comm0, c) not in equivalent_compare
             ):
-                raise ValueError(
+                error = \
                     (
-                        "Got inter_locale_comm=%s (name=%s) non-congruent with "
-                        +
-                        " inter_locale_comm=%s (name=%s)."
+                        (
+                            "Got inter_locale_comm=%s (name=%s) non-congruent with"
+                            +
+                            " inter_locale_comm=%s (name=%s)."
+                        )
+                        %
+                        (
+                            inter_locale_comm0,
+                            inter_locale_comm0.name if inter_locale_comm0 != _mpi.COMM_NULL else "",
+                            c,
+                            c.name if c != _mpi.COMM_NULL else ""
+                        )
                     )
-                    %
-                    (
-                        inter_locale_comm0,
-                        inter_locale_comm0.name if inter_locale_comm0 != _mpi.COMM_NULL else "",
-                        c,
-                        c.name if c != _mpi.COMM_NULL else ""
-                    )
-                )
+                break
+        errors = gndarrays[0].locale_comms.intra_locale_comm.allgather(error)
+        errors = tuple(e for e in errors if e is not None)
+        if len(errors) > 0:
+            raise ValueError(errors[0])
 
 
 class GndarrayArrayUfuncExecutor(object):
 
     """
-    Instances execute a ufunc for a :obj:`mpi_array.globale.gndarray`.
-    Takes care of creating outputs, remote fetching of required parts of inputs
-    and forwarding call to :obj:`numpy.ufunc` instance to perform
-    the computation on the locale :obj:`numpy.ndarray` instances.
+    Executes a ufunc for a :obj:`mpi_array.globale.gndarray`. It creates the outputs, and
+    fetches the parts of the inputs which each tile needs from remote locales. Then it calls
+    the :obj:`numpy.ufunc` on each tile of the locale arrays.
     """
 
     def __init__(self, array_like_obj, ufunc, method, *inputs, **kwargs):
@@ -549,9 +674,9 @@ class GndarrayArrayUfuncExecutor(object):
         :type method: :obj:`str`
         :param method: The name of the method of :samp:`{ufunc}` which is
            to be executed.
-        :type inputs: array like
+        :type inputs: sequence of array_like
         :param inputs: The ufunc inputs.
-        :type kwargs: keyword args
+        :type kwargs: :obj:`dict`
         :param kwargs: The ufunc keyword arguments.
         """
         self._array_like_obj = array_like_obj
@@ -567,6 +692,7 @@ class GndarrayArrayUfuncExecutor(object):
             self._casting = self._kwargs["casting"]
         else:
             self._casting = "same_kind"
+        self._fetched_locale_arys = []
 
     @property
     def array_like_obj(self):
@@ -632,6 +758,23 @@ class GndarrayArrayUfuncExecutor(object):
         """
         return self._method
 
+    def get_signature(self):
+        """
+        Returns the :samp:`signature` (for the :obj:`numpy.ufunc` call) given
+        by the :samp:`signature` or :samp:`dtype` ufunc keyword argument.
+
+        :rtype: :samp:`None` or :obj:`tuple`
+        :return: The ufunc signature, :samp:`None` if neither keyword argument was given.
+        :raises TypeError: If both :samp:`signature` and :samp:`dtype` were given.
+        """
+        signature = self._kwargs.get("signature", None)
+        dtype = self._kwargs.get("dtype", None)
+        if dtype is not None:
+            if signature is not None:
+                raise TypeError("cannot specify both 'signature' and 'dtype'")
+            signature = (None,) * self.ufunc.nin + (_np.dtype(dtype),) * self.ufunc.nout
+        return signature
+
     def get_inputs_shapes(self):
         """
         Returns a *shape* :obj:`tuple` for each element of :attr:`inputs`.
@@ -649,38 +792,42 @@ class GndarrayArrayUfuncExecutor(object):
 
     def get_best_match_input(self, result_shape):
         """
-        Returns the element of :attr:`inputs` whose globale shape
-        best matches :samp:`{result_shape}`.
+        Returns the :obj:`mpi_array.globale.gndarray` element of :attr:`inputs`
+        whose globale shape best matches :samp:`{result_shape}`. Other inputs
+        (e.g. :obj:`numpy.ndarray` or scalars) have no distribution, they are not considered.
 
         :rtype: :samp:`None` or :obj:`mpi_array.globale.gndarray`.
         :return: The input array whose shape matches :samp:`{result_shape}`,
            or :samp:`None` if none of the inputs are a good match.
         """
         best_input = None
-        result_shape = _np.array(result_shape, dtype="int64")
-        input_shapes = self.get_inputs_shapes()
-        are_same_shape = \
-            _np.array(
-                tuple(
-                    (len(result_shape) == len(in_shape)) and _np.all(result_shape == in_shape)
-                    for in_shape in input_shapes
-                )
-            )
-        if _np.any(are_same_shape):
-            best_input = self._inputs[_np.where(are_same_shape)[0][0]]
-        else:
-            input_shapes = \
+        gndarray_inputs = \
+            tuple(input for input in self._inputs if hasattr(input, "comms_and_distrib"))
+        if len(gndarray_inputs) > 0:
+            result_shape = _np.array(result_shape, dtype="int64")
+            input_shapes = tuple(input.shape for input in gndarray_inputs)
+            are_same_shape = \
                 _np.array(
                     tuple(
-                        _np.array(shape_extend_dims(len(result_shape), in_shape))
+                        (len(result_shape) == len(in_shape)) and _np.all(result_shape == in_shape)
                         for in_shape in input_shapes
-                    ),
-                    dtype="int64"
+                    )
                 )
-            d = input_shapes - result_shape
-            d *= d
-            d = d.sum(axis=1)
-            best_input = self._inputs[_np.argmin(d)]
+            if _np.any(are_same_shape):
+                best_input = gndarray_inputs[_np.where(are_same_shape)[0][0]]
+            else:
+                input_shapes = \
+                    _np.array(
+                        tuple(
+                            _np.array(shape_extend_dims(len(result_shape), in_shape))
+                            for in_shape in input_shapes
+                        ),
+                        dtype="int64"
+                    )
+                d = input_shapes - result_shape
+                d *= d
+                d = d.sum(axis=1)
+                best_input = gndarray_inputs[_np.argmin(d)]
 
         return best_input
 
@@ -690,7 +837,8 @@ class GndarrayArrayUfuncExecutor(object):
 
         :type outputs: :samp:`None` or :obj:`tuple` of :obj:`mpi_array.globale.gndarray`
         :param outputs: Output arrays passed in as the :samp:`out` argument
-           of the :obj:`numpy.ufunc`.
+           of the :obj:`numpy.ufunc`. A new array is created for each :samp:`None` element
+           (and for the outputs which are not given).
         :type result_shape: sequence of :obj:`int`
         :param result_shape: The shape of all output arrays.
         :type result_types: sequence of :samp:`numpy.dtype`
@@ -703,10 +851,27 @@ class GndarrayArrayUfuncExecutor(object):
            each element is a :obj:`mpi_array.globale.gndarray`.
         """
 
+        outputs = () if outputs is None else tuple(outputs)
+        outputs = outputs + (None,) * (len(result_types) - len(outputs))
+        given_outputs = tuple(output for output in outputs if output is not None)
+        if len(given_outputs) > 0:
+            # As for numpy.ndarray outputs: the inputs broadcast to the output shape,
+            # but the outputs aren't broadcast.
+            output_shapes = tuple(tuple(output.shape) for output in given_outputs)
+            try:
+                full_shape = broadcast_shape(result_shape, *output_shapes)
+            except ValueError:
+                full_shape = None
+            if any(output_shape != full_shape for output_shape in output_shapes):
+                raise ValueError(
+                    "Got output arrays of shapes %s, the inputs have the broadcast shape %s."
+                    %
+                    (output_shapes, tuple(result_shape))
+                )
         template_output_gary = None
-        if (outputs is not None) and (len(outputs) > 0):
-            check_equivalent_inter_locale_comms(outputs)
-            template_output_gary = outputs[-1]
+        if len(given_outputs) > 0:
+            check_equivalent_inter_locale_comms(given_outputs)
+            template_output_gary = given_outputs[-1]
         else:
             best_match_input = self.get_best_match_input(result_shape)
             comms_distrib = None
@@ -724,23 +889,23 @@ class GndarrayArrayUfuncExecutor(object):
                         dtype=result_types[0]
                     )
             else:
+                # The inter-locale communicator is not passed. It is COMM_NULL on the
+                # processes which are not inter-locale processes, and a cartesian
+                # communicator for block distributions. The processes of a locale would then
+                # look up different keys in the (collective) communicators cache.
                 template_output_gary = \
                     _globale_creation.empty(
                         result_shape,
                         dtype=result_types[0],
                         peer_comm=self.peer_comm,
-                        intra_locale_comm=self.intra_locale_comm,
-                        inter_locale_comm=self.inter_locale_comm
+                        intra_locale_comm=self.intra_locale_comm
                     )
-            outputs = (template_output_gary,)
+            outputs = (template_output_gary,) + outputs[1:]
         outputs = \
-            (
-                outputs
-                +
-                tuple(
-                    _globale_creation.empty_like(template_output_gary, dtype=result_types[i])
-                    for i in range(len(outputs), len(result_types))
-                )
+            tuple(
+                output if output is not None else
+                _globale_creation.empty_like(template_output_gary, dtype=result_types[i])
+                for i, output in enumerate(outputs)
             )
 
         return outputs
@@ -783,7 +948,11 @@ class GndarrayArrayUfuncExecutor(object):
         out_globale_extent = out_gndarray.distribution.globale_extent
         out_locale_extent = out_gndarray.lndarray_proxy.locale_extent
         ret = None
-        if _np.product(out_locale_extent.shape_n) > 0:
+        # All processes of a locale share the element of a 0-d output, so one of them
+        # computes it. Several would race when the output is also an input.
+        is_computed_here = \
+            (out_gndarray.ndim > 0) or (out_gndarray.locale_comms.intra_locale_comm.rank == 0)
+        if (_np.prod(out_locale_extent.shape_n) > 0) and is_computed_here:
             inp_locale_extents = \
                 self.get_input_extents(out_gndarray.comms_and_distrib.this_locale)
             inp_locale_slices = \
@@ -801,9 +970,16 @@ class GndarrayArrayUfuncExecutor(object):
                     if hasattr(input, "locale_get"):
                         # is a gndarray
                         inp_locale_arys[i] = input.locale_get(slice_tuple)
+                        if isinstance(inp_locale_arys[i], _win_lndarray):
+                            # Not a view, newly allocated memory holding elements
+                            # fetched from remote locales, freed in execute___call__.
+                            self._fetched_locale_arys.append(inp_locale_arys[i])
                     else:
                         # is a numpy array (or similar)
                         inp_locale_arys[i] = input[slice_tuple]
+                elif hasattr(input, "lndarray_proxy"):
+                    # is a 0-d gndarray, every locale has a copy of its element
+                    inp_locale_arys[i] = input.lndarray_proxy.lndarray
                 else:
                     # is a scalar
                     inp_locale_arys[i] = input
@@ -827,11 +1003,12 @@ class GndarrayArrayUfuncExecutor(object):
                     # is a scalar
                     inp_peer_rank_arys[i] = input
 
+            # The Ellipsis gives a 0-d view of a 0-d output (not a NumPy scalar).
             ret = \
                 (
                     tuple(inp_peer_rank_arys),
                     tuple(
-                        out_gndarray.view_n[out_peer_rank_slice]
+                        out_gndarray.view_n[tuple(out_peer_rank_slice) + (Ellipsis,)]
                         for out_gndarray in gndarray_outputs
                     )
                 )
@@ -839,9 +1016,8 @@ class GndarrayArrayUfuncExecutor(object):
 
     def need_remote_data(self, gndarray_outputs):
         """
-        Returns :samp:`True` if any locale needs to fetch remote
-        input data in order to compute the all elements of the
-        outputs :samp:`{gndarray_outputs}`.
+        Returns :samp:`True` if any locale needs input elements from remote locales to
+        compute its part of :samp:`{gndarray_outputs}`.
 
         :type gndarray_outputs: sequence of :obj:`mpi_array.globale.gndarray`
         :param gndarray_outputs: Check whether any of the locales require remote
@@ -855,10 +1031,13 @@ class GndarrayArrayUfuncExecutor(object):
         if out_gndary.locale_comms.inter_locale_comm != _mpi.COMM_NULL:
             START_STR = LocaleExtent.START_N_STR
             STOP_STR = LocaleExtent.STOP_N_STR
+            # A 0-d gndarray input doesn't need remote data, every locale has a
+            # copy of its element.
             gndarray_inputs = \
                 tuple(
                     input for input in self.inputs
                     if hasattr(input, "distribution") and hasattr(input, "locale_comms")
+                    and (input.ndim > 0)
                 )
             out_s_ext = out_gndary.distribution.struct_locale_extents
             for inp_gndary in gndarray_inputs:
@@ -889,7 +1068,7 @@ class GndarrayArrayUfuncExecutor(object):
                     # because of broadcasting rules.
                     need_remote = True
                     not_out_empty = \
-                        _np.product(out_s_ext[STOP_STR] - out_s_ext[START_STR], axis=1) > 0
+                        _np.prod(out_s_ext[STOP_STR] - out_s_ext[START_STR], axis=1) > 0
 
                     ndim = inp_gndary.ndim
 
@@ -921,6 +1100,19 @@ class GndarrayArrayUfuncExecutor(object):
 
     def execute___call__(self):
         """
+        Executes the :samp:`__call__` method of the ufunc, in three steps:
+
+        1. it creates the outputs, collective over the :samp:`peer_comm` of the
+           first :obj:`mpi_array.globale.gndarray` argument;
+        2. it fetches the parts of the inputs which each tile of the outputs needs;
+        3. it calls the ufunc on each tile.
+
+        When remote elements are fetched, the inter-locale processes synchronise before and
+        after the fetches. All the processes of a locale raise if the ufunc raised on any of
+        them (see :func:`mpi_array.comms.agree_on_error`).
+
+        :rtype: :obj:`mpi_array.globale.gndarray` or :obj:`tuple`
+        :return: The output (or the :obj:`tuple` of outputs).
         """
         from .globale import gndarray as _gndarray
 
@@ -929,7 +1121,14 @@ class GndarrayArrayUfuncExecutor(object):
         self.array_like_obj.rank_logger.debug("result_shape=%s", result_shape)
 
         # Calculate the result dtype for each output array
-        result_types = ufunc_result_type(self.ufunc.types, self.inputs, self.outputs, self.casting)
+        result_types = \
+            ufunc_result_type(
+                self.ufunc,
+                self.inputs,
+                self.outputs,
+                self.casting,
+                signature=self.get_signature()
+            )
         self.array_like_obj.rank_logger.debug("result_types=%s", result_types)
 
         # Create the output gndarray instances
@@ -943,7 +1142,8 @@ class GndarrayArrayUfuncExecutor(object):
         # have local data then this barrier isn't be necessary.
         # Otherwise, we have to sync to make sure that remote ranks have
         # finished writing data before starting to fetch it.
-        if self.need_remote_data(gndarray_outputs):
+        need_remote_data = self.need_remote_data(gndarray_outputs)
+        if need_remote_data:
             for i in self.inputs:
                 if isinstance(i, _gndarray):
                     i.initialise_windows()
@@ -954,6 +1154,7 @@ class GndarrayArrayUfuncExecutor(object):
         np_ufunc_inputs_and_outputs = \
             self.get_numpy_ufunc_peer_rank_inputs_outputs(gndarray_outputs)
 
+        error = None
         if np_ufunc_inputs_and_outputs is not None:
             np_ufunc_inputs, np_ufunc_outputs = np_ufunc_inputs_and_outputs
 
@@ -966,7 +1167,10 @@ class GndarrayArrayUfuncExecutor(object):
                 "Calling numpy.ufunc=%s:\ninputs=%s\noutputs=%s",
                 self.ufunc, np_ufunc_inputs, kwargs["out"]
             )
-            self.ufunc.__call__(*np_ufunc_inputs, **kwargs)
+            try:
+                self.ufunc.__call__(*np_ufunc_inputs, **kwargs)
+            except Exception as e:
+                error = e
             self.array_like_obj.rank_logger.debug(
                 "Finished numpy.ufunc=%s:\noutputs=%s",
                 self.ufunc,
@@ -979,7 +1183,33 @@ class GndarrayArrayUfuncExecutor(object):
                 gndarray_outputs[0].lndarray_proxy.locale_extent
             )
 
-        gndarray_outputs[0].intra_locale_barrier()
+        # In place of a barrier: after it, all processes of this locale have finished.
+        # They all raise if the ufunc raised on any of them. Not every process calls it:
+        # some have empty tiles, and one process computes a 0-d output.
+        error = agree_on_error(gndarray_outputs[0].locale_comms.intra_locale_comm, error)
+
+        # All processes of this locale have finished reading the fetched input
+        # elements, free their memory (collective over the intra-locale communicator).
+        for ary in self._fetched_locale_arys:
+            ary.free()
+        self._fetched_locale_arys = []
+
+        if error is not None:
+            try:
+                raise error
+            finally:
+                # The frame shouldn't reference its own exception (a reference cycle).
+                error = None
+
+        if need_remote_data:
+            # Other locales may still be fetching (RMA) input elements from this locale.
+            # Wait for all locales to finish, with an inter-locale barrier: every locale has
+            # concluded its fetches before its intra-locale agreement above. Then make the
+            # other processes of this locale wait too. So no process returns and overwrites
+            # an input which is still being read. That would be a write-after-read race, as
+            # in c = b + a; a += 1.
+            gndarray_outputs[0].inter_locale_barrier()
+            gndarray_outputs[0].intra_locale_barrier()
 
         # return the outputs
         if len(gndarray_outputs) == 1:
@@ -1021,7 +1251,13 @@ class GndarrayArrayUfuncExecutor(object):
         Perform the ufunc operation. Call is forwarded to one
         of: :meth:`execute___call__`, :meth:`execute_accumulate`, :meth:`execute_at`
         , :meth:`execute_outer`, :meth:`execute_reduce` or :meth:`execute_reduceat`.
+
+        Returns :obj:`NotImplemented`, so that NumPy raises :obj:`TypeError`, for
+        generalised ufuncs such as :obj:`numpy.matmul` (:samp:`ufunc.signature is not None`).
+        Their core dimensions span the locale tiles, so they can't be computed tile by tile.
         """
+        if self.ufunc.signature is not None:
+            return NotImplemented
         return getattr(self, "execute_" + self.method)()
 
 
@@ -1047,13 +1283,13 @@ def gndarray_array_ufunc(array_like_obj, ufunc, method, *inputs, **kwargs):
 
 def set_numpy_ufuncs_as_module_attr(set_attr_module, search_module):
     """
-    Finds all :obj:`numpy.ufunc` attributes in the :samp:`{search_module}` :obj:`module`
-    and sets corresponding attributes of :samp:`{set_attr_module}` :obj:`module`.
+    Finds all :obj:`numpy.ufunc` attributes in the :samp:`{search_module}` module
+    and sets corresponding attributes of the :samp:`{set_attr_module}` module.
 
-    :type set_attr_module: :obj:`module`
+    :type set_attr_module: :obj:`types.ModuleType`
     :param set_attr_module: Set ufunc attributes of this module to those found
        in the :samp:`{search_module}` module
-    :type search_module: :obj:`module`
+    :type search_module: :obj:`types.ModuleType`
     :param search_module: Find :obj:`numpy.ufunc` attributes in this module.
 
     """

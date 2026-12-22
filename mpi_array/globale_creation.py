@@ -64,19 +64,28 @@ def empty(
     Creates array of uninitialised elements.
 
     :type shape: :samp:`None` or sequence of :obj:`int`
-    :param shape: **Global** shape to be distributed amongst
+    :param shape: **Globale** shape to be distributed amongst
        memory nodes.
     :type dtype: :obj:`numpy.dtype`
     :param dtype: Data type of array elements.
     :type order: :samp:`{'C', 'F'}`
-    :param order: Only :samp:`'C'` implemented.
+    :param order: Only :samp:`'C'` implemented, :samp:`'F'`
+       raises :obj:`NotImplementedError` (see :func:`mpi_array.locale.check_order`).
        Whether to store multi-dimensional data in row-major (C-style)
        or column-major (Fortran-style) order in memory.
-    :type comms_and_distrib: :obj:`numpy.dtype`
-    :param comms_and_distrib: Data type of array elements.
+    :type comms_and_distrib: :obj:`mpi_array.comms.CommsAndDistribution`
+    :param comms_and_distrib: The communicators and distribution of the array
+       (e.g. the :samp:`comms_and_distrib` of another array), :samp:`{shape}` is then
+       ignored. If :samp:`None`, :func:`mpi_array.comms.create_distribution` creates them
+       from :samp:`{shape}` and :samp:`{kwargs}`. Such keyword arguments
+       are :samp:`locale_type`, :samp:`distrib_type`, :samp:`dims` and :samp:`halo`.
+    :type intra_partition_dims: :samp:`None` or sequence of :obj:`int`
+    :param intra_partition_dims: The number of tiles (one for each process of a locale)
+       along each axis of the locale arrays, see :func:`mpi_array.locale.empty`.
     :rtype: :obj:`mpi_array.globale.gndarray`
     :return: Newly created array with uninitialised elements.
     """
+    order = _locale.check_order(order)
     if comms_and_distrib is None:
         comms_and_distrib = _comms.create_distribution(shape, **kwargs)
     lndarray_proxy, rma_window_buffer = \
@@ -101,12 +110,15 @@ def empty_like(ary, dtype=None, order='K', subok=True, **kwargs):
     """
     Return a new array with the same shape and type as a given array.
 
-    :type ary: :obj:`numpy.ndarray`
-    :param ary: Copy attributes from this array.
+    :type ary: :obj:`mpi_array.globale.gndarray` or array-like
+    :param ary: Copy attributes from this array. A :obj:`mpi_array.globale.gndarray` gives
+       an array with the same communicators and distribution. Otherwise, the array is
+       created from the shape of :samp:`{ary}` and from :samp:`{kwargs}` (see :func:`empty`).
     :type dtype: :obj:`numpy.dtype`
     :param dtype: Specifies different dtype for the returned array.
     :type order: :samp:`{'C', 'F', 'A', or 'K'}`
-    :param order: Only :samp:`'K'` implemented.
+    :param order: Only C order is implemented: :samp:`'C'`, :samp:`'A'` and :samp:`'K'` all give
+        a C order array, :samp:`'F'` raises :obj:`NotImplementedError`.
         Overrides the memory layout of the result. :samp:`'C'` means C-order, :samp:`'F'`
         means F-order, :samp:`'A'` means :samp:`'F'` if a is Fortran
         contiguous, :samp:`'C'` otherwise. :samp:`'K'` means match the layout
@@ -115,25 +127,25 @@ def empty_like(ary, dtype=None, order='K', subok=True, **kwargs):
     :param subok: Ignored.
        If True, then the newly created array will use the sub-class type of :samp:`{ary}`,
        otherwise it will be a base-class array. Defaults to True.
-    :rtype: :samp:`type(ary)`
+    :rtype: :obj:`mpi_array.globale.gndarray`
     :return: Array of uninitialized (arbitrary) data with the same shape and type as :samp:`{ary}`.
     """
+    if not isinstance(ary, _globale.gndarray):
+        ary = _np.asanyarray(ary)
     if dtype is None:
         dtype = ary.dtype
-    if order == 'K':
-        order = 'C'
+    order = _locale.check_order(order)
 
     if (isinstance(ary, _globale.gndarray)):
         ret_ary = \
             empty(
-                dtype=ary.dtype,
+                dtype=dtype,
                 comms_and_distrib=ary.comms_and_distrib,
                 order=order,
-                intra_partition_dims=ary.lndarray_proxy.intra_partition_dims
+                intra_partition_dims=ary.lndarray_proxy.requested_intra_partition_dims
             )
     else:
-        ary = _np.asanyarray(ary)
-        ret_ary = empty(ary.shape, dtype=ary.dtype, order=order, **kwargs)
+        ret_ary = empty(ary.shape, dtype=dtype, order=order, **kwargs)
 
     return ret_ary
 
@@ -148,20 +160,22 @@ def full(
     Return a new array of given shape and type, filled with :samp:`fill_value`.
 
     :type shape: :samp:`None` or sequence of :obj:`int`
-    :param shape: **Global** shape to be distributed amongst
+    :param shape: **Globale** shape to be distributed amongst
        memory nodes.
     :type fill_value: scalar
     :param fill_value: Fill value.
     :type dtype: :obj:`numpy.dtype`
     :param dtype: Data type of array elements.
     :type order: :samp:`{'C', 'F'}`
-    :param order: Only :samp:`'C'` implemented.
+    :param order: Only :samp:`'C'` implemented, see :func:`empty`.
        Whether to store multi-dimensional data in row-major (C-style)
        or column-major (Fortran-style) order in memory.
-    :type comms_and_distrib: :obj:`numpy.dtype`
-    :param comms_and_distrib: Data type of array elements.
+    :type comms_and_distrib: :obj:`mpi_array.comms.CommsAndDistribution`
+    :param comms_and_distrib: The communicators and distribution of the array,
+       see :func:`empty`.
     :rtype: :obj:`mpi_array.globale.gndarray`
-    :return: Newly created array with uninitialised elements.
+    :return: Newly created array with all elements (including the halo) set
+       to :samp:`{fill_value}`.
     """
     ary = empty(shape, *args, **kwargs)
     ary.fill_h(ary.dtype.type(fill_value))
@@ -171,16 +185,17 @@ def full(
 
 def full_like(ary, fill_value, *args, **kwargs):
     """
-    Return a new array with the same shape and type as a given array.
+    Return a new array with the same shape and type as a given array,
+    filled with :samp:`{fill_value}`.
 
-    :type ary: :obj:`numpy.ndarray`
-    :param ary: Copy attributes from this array.
+    :type ary: :obj:`mpi_array.globale.gndarray` or array-like
+    :param ary: Copy attributes from this array, see :func:`empty_like`.
     :type fill_value: scalar
     :param fill_value: Fill value.
     :type dtype: :obj:`numpy.dtype`
     :param dtype: Specifies different dtype for the returned array.
     :type order: :samp:`{'C', 'F', 'A', or 'K'}`
-    :param order: Only :samp:`'K'` implemented.
+    :param order: Only C order is implemented, see :func:`empty_like`.
         Overrides the memory layout of the result. :samp:`'C'` means C-order, :samp:`'F'`
         means F-order, :samp:`'A'` means :samp:`'F'` if a is Fortran
         contiguous, :samp:`'C'` otherwise. :samp:`'K'` means match the layout
@@ -189,8 +204,9 @@ def full_like(ary, fill_value, *args, **kwargs):
     :param subok: Ignored.
        If True, then the newly created array will use the sub-class type of :samp:`{ary}`,
        otherwise it will be a base-class array. Defaults to True.
-    :rtype: :samp:`type(ary)`
-    :return: Array of uninitialized (arbitrary) data with the same shape and type as :samp:`{ary}`.
+    :rtype: :obj:`mpi_array.globale.gndarray`
+    :return: Array with all elements (including the halo) set to :samp:`{fill_value}`,
+       with the same shape and type as :samp:`{ary}`.
     """
     ary = empty_like(ary, *args, **kwargs)
     ary.fill_h(ary.dtype.type(fill_value))
@@ -203,16 +219,17 @@ def zeros(shape=None, dtype="float64", order='C', comms_and_distrib=None, **kwar
     Creates array of zero-initialised elements.
 
     :type shape: :samp:`None` or sequence of :obj:`int`
-    :param shape: **Global** shape to be distributed amongst
+    :param shape: **Globale** shape to be distributed amongst
        memory nodes.
     :type dtype: :obj:`numpy.dtype`
     :param dtype: Data type of array elements.
     :type order: :samp:`{'C', 'F'}`
-    :param order: Only :samp:`'C'` implemented.
+    :param order: Only :samp:`'C'` implemented, see :func:`empty`.
        Whether to store multi-dimensional data in row-major (C-style)
        or column-major (Fortran-style) order in memory.
-    :type comms_and_distrib: :obj:`numpy.dtype`
-    :param comms_and_distrib: Data type of array elements.
+    :type comms_and_distrib: :obj:`mpi_array.comms.CommsAndDistribution`
+    :param comms_and_distrib: The communicators and distribution of the array,
+       see :func:`empty`.
     :rtype: :obj:`mpi_array.globale.gndarray`
     :return: Newly created array with zero-initialised elements.
     """
@@ -236,7 +253,7 @@ def zeros_like(ary, *args, **kwargs):
     :type dtype: :obj:`numpy.dtype`
     :param dtype: Specifies different dtype for the returned array.
     :type order: :samp:`{'C', 'F', 'A', or 'K'}`
-    :param order: Only :samp:`'K'` implemented.
+    :param order: Only C order is implemented, see :func:`empty_like`.
         Overrides the memory layout of the result. :samp:`'C'` means C-order, :samp:`'F'`
         means F-order, :samp:`'A'` means :samp:`'F'` if a is Fortran
         contiguous, :samp:`'C'` otherwise. :samp:`'K'` means match the layout
@@ -251,21 +268,22 @@ def zeros_like(ary, *args, **kwargs):
     return full_like(ary, 0, *args, **kwargs)
 
 
-def ones(shape=None, dtype="float64", comms_and_distrib=None, order='C', **kwargs):
+def ones(shape=None, dtype="float64", order='C', comms_and_distrib=None, **kwargs):
     """
     Creates array of one-initialised elements.
 
     :type shape: :samp:`None` or sequence of :obj:`int`
-    :param shape: **Global** shape to be distributed amongst
+    :param shape: **Globale** shape to be distributed amongst
        memory nodes.
     :type dtype: :obj:`numpy.dtype`
     :param dtype: Data type of array elements.
     :type order: :samp:`{'C', 'F'}`
-    :param order: Only :samp:`'C'` implemented.
+    :param order: Only :samp:`'C'` implemented, see :func:`empty`.
        Whether to store multi-dimensional data in row-major (C-style)
        or column-major (Fortran-style) order in memory.
-    :type comms_and_distrib: :obj:`numpy.dtype`
-    :param comms_and_distrib: Data type of array elements.
+    :type comms_and_distrib: :obj:`mpi_array.comms.CommsAndDistribution`
+    :param comms_and_distrib: The communicators and distribution of the array,
+       see :func:`empty`.
     :rtype: :obj:`mpi_array.globale.gndarray`
     :return: Newly created array with one-initialised elements.
     """
@@ -289,7 +307,7 @@ def ones_like(ary, *args, **kwargs):
     :type dtype: :obj:`numpy.dtype`
     :param dtype: Specifies different dtype for the returned array.
     :type order: :samp:`{'C', 'F', 'A', or 'K'}`
-    :param order: Only :samp:`'K'` implemented.
+    :param order: Only C order is implemented, see :func:`empty_like`.
         Overrides the memory layout of the result. :samp:`'C'` means C-order, :samp:`'F'`
         means F-order, :samp:`'A'` means :samp:`'F'` if a is Fortran
         contiguous, :samp:`'C'` otherwise. :samp:`'K'` means match the layout
@@ -304,7 +322,7 @@ def ones_like(ary, *args, **kwargs):
     return full_like(ary, 1, *args, **kwargs)
 
 
-def eye(N, M=None, k=0, dtype=_np.float):
+def eye(N, M=None, k=0, dtype=float):
     """
     Not implemented.
     Return a 2-D array with ones on the diagonal and zeros elsewhere.
@@ -339,23 +357,37 @@ def copy(ary, **kwargs):
 def array(a, dtype=None, copy=True, order='K', subok=False, ndmin=0, **kwargs):
     """
     Create a :obj:`mpi_array.globale.gndarray` from an existing *array-like* object.
+    Creating the array is collective over its peer communicator.
 
-    :type object: array_like
-    :param object: An array, any object exposing the array interface, an object
+    An :samp:`{a}` which isn't a :obj:`mpi_array.globale.gndarray` must be the same on all
+    processes. Each process copies the elements of its own part of the new array from
+    its :samp:`{a}`. The :samp:`{kwargs}` give the distribution of the new array
+    (see :func:`empty`).
+
+    Without a :samp:`distrib_type` in them, the array is
+    cloned (:attr:`mpi_array.comms.DT_CLONED`): every locale has all the elements. A copy
+    of a :obj:`mpi_array.globale.gndarray` has its distribution, and the :samp:`{kwargs}`
+    are ignored.
+
+    :type a: array_like
+    :param a: An array, any object exposing the array interface, an object
        whose :samp:`__array__` method returns an array, or any (nested) sequence.
     :type dtype: :obj:`numpy.dtype`
     :param dtype: The desired data-type for the array. If not given,
        then the type will be determined as the minimum type required to hold the
-       objects in the sequence. This argument can only be used to `upcast` the
-       array.
+       objects in the sequence.
     :type copy: :obj:`bool`
     :param copy: If :samp:`True`, then the object is copied.
-       Otherwise, a copy will only be made if :samp:`__array__` returns a copy,
-       if :samp:`a` is a nested sequence, or if a copy is needed to satisfy any of
+       Otherwise, a copy is made only if :samp:`__array__` returns a copy, or
+       if :samp:`a` is a nested sequence. A copy is also made if one is needed to satisfy
        the other requirements (:samp:`dtype`, :samp:`order`, etc.).
+       A sub-class instance :samp:`{a}` is copied when :samp:`{subok}` is :samp:`False`.
+       The result is :samp:`{a}` itself or a new array: never another array which shares
+       the memory (windows) of :samp:`{a}`.
     :type order: :samp:`{'K', 'A', 'C', 'F'}`
-    :param order: Only :samp:`C` implemented. Specify the memory layout of the array.
-        If object is not an array, the newly created array will be in C order (row major)
+    :param order: Only C order is implemented: :samp:`'C'`, :samp:`'A'` and :samp:`'K'` all give
+        a C order array, :samp:`'F'` raises :obj:`NotImplementedError`.
+        Specify the memory layout of the array.
     :type subok: :obj:`bool`
     :param subok: If :samp:`True`, then sub-classes will be passed-through, otherwise the
         returned array will be forced to be a base-class array.
@@ -367,34 +399,39 @@ def array(a, dtype=None, copy=True, order='K', subok=False, ndmin=0, **kwargs):
 
     .. seealso:: :func:`asarray`, :func:`asanyarray`
     """
-    if order == 'K':
-        order = 'C'
+    order = _locale.check_order(order)
 
-    if hasattr(a, "__class__") and (a.__class__ is _globale.gndarray):
-        if copy:
-            ret_ary = a.copy()
-        else:
+    if isinstance(a, _globale.gndarray):
+        if a.ndim < ndmin:
+            raise NotImplementedError(
+                "Got ndmin=%s for a gndarray with ndim=%s, reshaping a gndarray is not implemented."
+                %
+                (ndmin, a.ndim)
+            )
+        dtype = a.dtype if dtype is None else _np.dtype(dtype)
+        if (
+            (not copy)
+            and
+            (subok or (a.__class__ is _globale.gndarray))
+            and
+            (dtype == a.dtype)
+        ):
             ret_ary = a
-    elif isinstance(a, _globale.gndarray):
-        if subok:
-            ret_ary = a
         else:
-            ret_ary =\
-                _globale.gndarray(
-                    comms_and_distrib=a.comms_and_distrib,
-                    rma_window_buffer=a.rma_window_buffer,
-                    lndarray_proxy=a.lndarray_proxy
-                )
-        if copy:
-            ret_ary = a.copy()
+            # A new array, a second gndarray with the windows of a would also free them.
+            ret_ary = empty_like(a, dtype=dtype, order=order)
+            ret_ary.lndarray_proxy.rank_view_partition_h[...] = \
+                a.lndarray_proxy.rank_view_partition_h[...]
+            ret_ary.intra_locale_barrier()
     else:
         if "distrib_type" not in kwargs.keys() or kwargs["distrib_type"] is None:
             kwargs["distrib_type"] = _comms.DT_CLONED
-        np_ary = _np.array(a, dtype=dtype, order=order, copy=False, subok=True, ndmin=ndmin)
+        np_ary = _np.array(a, dtype=dtype, order=order, copy=None, subok=True, ndmin=ndmin)
         ret_ary = \
             empty(
                 shape=np_ary.shape,
                 dtype=np_ary.dtype,
+                order=order,
                 **kwargs
             )
         if (ret_ary.ndim == 0) and (ret_ary.locale_comms.have_valid_inter_locale_comm):
@@ -411,9 +448,6 @@ def array(a, dtype=None, copy=True, order='K', subok=False, ndmin=0, **kwargs):
 
         ret_ary.intra_locale_barrier()
 
-    if ret_ary.ndim < ndmin:
-        ret_ary = ret_ary.reshape((1,) * (ndmin - ret_ary.ndim) + tuple(ret_ary.shape))
-
     return ret_ary
 
 
@@ -421,7 +455,7 @@ def asarray(a, dtype=None, order=None, **kwargs):
     """
     Converts :samp:`{a}` (potentially via a copy)
     to a :obj:`mpi_array.globale.gndarray`.
-    The :samp:`{kwargs}` are as for the :func:`mpi_array.comms.create_distributon` function
+    The :samp:`{kwargs}` are as for the :func:`mpi_array.comms.create_distribution` function
     and determine the distribution for the
     returned :obj:`mpi_array.globale.gndarray`.
 
@@ -434,7 +468,7 @@ def asarray(a, dtype=None, order=None, **kwargs):
        Whether to store multi-dimensional data in row-major (C-style)
        or column-major (Fortran-style) order in memory. Defaults to :samp:`'C'`.
     :rtype: :obj:`mpi_array.globale.gndarray`
-    :return: The object :obj:`a` converted to an instance
+    :return: The object :samp:`{a}` converted to an instance
        of :obj:`mpi_array.globale.gndarray`.
 
     .. seealso:: :func:`array`, :func:`asanyarray`
@@ -455,7 +489,7 @@ def asanyarray(a, dtype=None, order=None, **kwargs):
        Whether to store multi-dimensional data in row-major (C-style)
        or column-major (Fortran-style) order in memory. Defaults to :samp:`'C'`.
     :rtype: :obj:`mpi_array.globale.gndarray`
-    :return: The object :obj:`a` converted to an instance
+    :return: The object :samp:`{a}` converted to an instance
        of :obj:`mpi_array.globale.gndarray`.
 
     .. seealso:: :func:`array`, :func:`asarray`

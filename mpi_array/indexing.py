@@ -33,14 +33,14 @@ __version__ = _version()
 
 class IndexingExtent(object):
 
+    """
+    Indexing bounds for a single tile of domain decomposition.
+    """
+
     START = 0
     START_STR = "start"
     STOP = 1
     STOP_STR = "stop"
-
-    """
-    Indexing bounds for a single tile of domain decomposition.
-    """
 
     struct_dtype_dict = _collections.defaultdict(lambda: None)
 
@@ -64,6 +64,9 @@ class IndexingExtent(object):
     @staticmethod
     def get_struct_dtype_from_ndim(cls, ndim):
         """
+        Returns the struct :obj:`numpy.dtype` of the extents of :samp:`{ndim}` dimensions
+        of the extent class :samp:`{cls}`. It is created once,
+        by :meth:`create_struct_dtype_from_ndim`.
         """
         dtype = cls.struct_dtype_dict[ndim]
         if dtype is None:
@@ -73,6 +76,8 @@ class IndexingExtent(object):
 
     def get_struct_dtype(self, ndim):
         """
+        Returns the struct :obj:`numpy.dtype` of the extents of :samp:`{ndim}` dimensions
+        of the class of this extent, see :meth:`get_struct_dtype_from_ndim`.
         """
         return self.__class__.get_struct_dtype_from_ndim(self.__class__, ndim)
 
@@ -124,8 +129,8 @@ class IndexingExtent(object):
         """
         Creates a struct instance with :obj:`numpy.dtype` :samp:`self.struct_dtype_dict[ndim]`.
 
-        :rtype: struct
-        :return: A struct.
+        :rtype: :obj:`numpy.void`
+        :return: A structured scalar.
         """
         return _np.zeros((1,), dtype=self.get_struct_dtype(ndim))[0]
 
@@ -177,9 +182,9 @@ class IndexingExtent(object):
         Returns the indexing extent which is the intersection of
         this extent with the :samp:`{other}` extent.
 
-        :type other: :obj:`IndexingExtent`
+        :type other: :obj:`mpi_array.indexing.IndexingExtent`
         :param other: Perform intersection calculation using this extent.
-        :rtype: :obj:`IndexingExtent`
+        :rtype: :obj:`mpi_array.indexing.IndexingExtent`
         :return: :samp:`None` if the extents do not intersect, otherwise
            returns the extent of overlapping indices.
         """
@@ -221,14 +226,14 @@ class IndexingExtent(object):
 
     def calc_intersection_split(self, other):
         """
-        Returns :samp:`(leftovers, intersection)` pair, where :samp:`intersection`
-        is the :obj:`IndexingExtent` object (possibly :samp:`None`) indicating
-        the intersection of this (:samp:`{self}`) extent with the :samp:`other` extent
-        and :samp:`leftovers` is a list of :obj:`IndexingExtent` objects
-        indicating regions of :samp:`self` which do not intersect with
-        the :samp:`other` extent.
+        Returns the :samp:`(leftovers, intersection)` pair of this extent
+        and :samp:`{other}`. The :samp:`intersection` is
+        the :obj:`mpi_array.indexing.IndexingExtent` where they overlap, :samp:`None` if
+        they don't. The :samp:`leftovers` are a :obj:`list`
+        of :obj:`mpi_array.indexing.IndexingExtent` objects: the regions of :samp:`{self}`
+        outside :samp:`{other}`.
 
-        :type other: :obj:`IndexingExtent`
+        :type other: :obj:`mpi_array.indexing.IndexingExtent`
         :param other: Perform intersection calculation using this extent.
         :rtype: :obj:`tuple`
         :return: :samp:`(leftovers, intersection)` pair.
@@ -250,7 +255,7 @@ class IndexingExtent(object):
                     if hi is not None:
                         leftovers.append(hi)
         else:
-            leftovers.append(other)
+            leftovers.append(self)
 
         return leftovers, intersection
 
@@ -293,7 +298,11 @@ class IndexingExtent(object):
             (
                 "%s(start=%s, stop=%s)"
                 %
-                (self.__class__.__name__, tuple(self.start), tuple(self.stop))
+                (
+                    self.__class__.__name__,
+                    tuple(_np.asarray(self.start).tolist()),
+                    tuple(_np.asarray(self.stop).tolist())
+                )
             )
 
     def __str__(self):
@@ -369,10 +378,9 @@ class HaloIndexingExtent(IndexingExtent):
         :param stop: Per axis *stop* indices defining the extent  (**not including ghost
            elements**).
         :type halo: :samp:`(len({slice}), 2)` shaped array of :obj:`int`
-        :param halo: A :samp:`(len(self.start), 2)` shaped array of :obj:`int` indicating the
-           per-axis number of outer ghost elements. :samp:`halo[:,0]` is the number
-           of elements on the low-index *side* and :samp:`halo[:,1]` is the number of
-           elements on the high-index *side*.
+        :param halo: A :samp:`(len(self.start), 2)` shaped array of :obj:`int`: the
+           number of outer ghost elements along each axis. :samp:`halo[:,0]` is the number
+           on the low-index *side*, :samp:`halo[:,1]` the number on the high-index *side*.
 
         """
         struct_is_none = (struct is None)
@@ -391,10 +399,9 @@ class HaloIndexingExtent(IndexingExtent):
     @property
     def halo(self):
         """
-        A :samp:`(len(self.start), 2)` shaped array of :obj:`int` indicating the
-        per-axis number of outer ghost elements. :samp:`halo[:,0]` is the number
-        of elements on the low-index *side* and :samp:`halo[:,1]` is the number of
-        elements on the high-index *side*.
+        A :samp:`(len(self.start), 2)` shaped array of :obj:`int`: the number of outer
+        ghost elements along each axis. :samp:`halo[:,0]` is the number on the low-index
+        *side*, :samp:`halo[:,1]` the number on the high-index *side*.
         """
         return self._struct[self.HALO]
 
@@ -478,14 +485,14 @@ class HaloIndexingExtent(IndexingExtent):
         """
         Integer indicating the number of elements in this extent without halo ("no halo")
         """
-        return _np.product(self.shape_n)
+        return _np.prod(self.shape_n)
 
     @property
     def size_h(self):
         """
         Integer indicating the number of elements in this extent including halo.
         """
-        return _np.product(self.shape_h)
+        return _np.prod(self.shape_h)
 
     def __eq__(self, other):
         """
@@ -708,29 +715,28 @@ def calc_intersection_split(
     update_dst_halo
 ):
     """
-    Calculates intersection between :samp:`{dst_extent}` and `{src_extent}`.
-    Any regions of :samp:`{dst_extent}` which **do not** intersect with :samp:`{src_extent}`
-    are returned as a :obj:`list` of *left-over* :samp:`type({dst_extent})` elements.
-    The regions of :samp:`{dst_extent}` which **do** intersect with :samp:`{src_extent}`
-    are returned as a :obj:`list` of *update* elements. The *update* elements
-    are created with a call to the factory object :samp:`update_factory`::
+    Calculates intersection between :samp:`{dst_extent}` and :samp:`{src_extent}`.
+    It returns two lists. The regions of :samp:`{dst_extent}` which **do not**
+    intersect :samp:`{src_extent}` are *left-over* :samp:`type({dst_extent})` elements.
+    The regions which **do** intersect are *update* elements, which a call to the
+    factory object :samp:`update_factory` creates::
 
        update_factory(dst_extent, src_extent, intersection)
 
     Returns :obj:`tuple` pair :samp:`(leftovers, updates)`.
 
-    :type dst_extent: :obj:`HaloIndexingExtent`
+    :type dst_extent: :obj:`mpi_array.indexing.HaloIndexingExtent`
     :param dst_extent: Extent which is to receive update from intersection
        with :samp:`{src_extent}`.
-    :type src_extent: :obj:`HaloIndexingExtent`
+    :type src_extent: :obj:`mpi_array.indexing.HaloIndexingExtent`
     :param src_extent: Extent which is to provide update for the intersecting
        region of :samp:`{dst_extent}`.
     :type update_factory: callable :obj:`object`
-    :param update_factory: Object called to create instances
-       of :obj:`mpi_array.decomposition.PairUpdateExtent`.
+    :param update_factory: Object called to create the :obj:`list` of updates of
+       the intersection (e.g. :obj:`mpi_array.update.PairExtentUpdate` instances).
     :type update_dst_halo: :obj:`bool`
     :param update_dst_halo: If true, then the halo of :samp:`{dst_extent}` is
-       include when calculating the intersection with :samp:`{src_extent}`.
+       included when calculating the intersection with :samp:`{src_extent}`.
     :rtype: :obj:`tuple`
     :return: Returns :obj:`tuple` pair of :samp:`(leftovers, updates)`.
     """

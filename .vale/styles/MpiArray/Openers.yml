@@ -1,0 +1,10 @@
+extends: existence
+message: "'%s': throat-clearing opener; start with what the section does."
+level: error
+ignorecase: true
+# "In this module" only at the start of a sentence: "the arrays are kept in this module"
+# is no opener.
+scope: sentence
+tokens:
+  - '\Ain this (?:module|section|page|document|guide|overview|chapter|tutorial)'
+  - this (?:module|section|page|document|guide|overview|chapter|tutorial) (?:describes|explains|covers|shows|presents|outlines|discusses|first says|says)

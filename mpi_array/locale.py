@@ -10,20 +10,11 @@ using :meth:`mpi4py.MPI.Win.Allocate_shared` or :meth:`mpi4py.MPI.Win.Allocate`.
 Classes
 =======
 
-..
-   Special template for mpi_array.locale.LndarrayProxy to avoid numpydoc
-   documentation style sphinx warnings/errors from numpy.ndarray inheritance.
-
 .. autosummary::
    :toctree: generated/
-   :template: autosummary/inherits_ndarray_class.rst
 
    lndarray - Sub-class of :obj:`numpy.ndarray` which uses MPI allocated memory buffer.
-
-.. autosummary::
-   :toctree: generated/
-   :template: autosummary/class.rst
-
+   win_lndarray - Sub-class of :obj:`numpy.ndarray` which allocates its memory in an MPI window.
    LndarrayProxy - Thin container for :obj:`lndarray` which provides convenience views.
    PartitionViewSlices - Container for per-rank slices for created locale extent array views.
 
@@ -48,12 +39,14 @@ Utilities
    :toctree: generated/
 
    NdarrayMetaData - Strides, offset and order info.
+   check_order - Checks the memory layout (order) argument, only C order is implemented.
+   check_intra_partition_dims - Checks the partitioning of the locale arrays into tiles.
 
 """
 
 from __future__ import absolute_import
 
-import sys as _sys
+import weakref as _weakref
 import numpy as _np
 import mpi4py.MPI as _mpi
 import array_split as _array_split
@@ -62,11 +55,15 @@ import collections as _collections
 
 from .license import license as _license, copyright as _copyright, version as _version
 from .comms import create_distribution, get_win_memory
+from .comms import deferred_frees as _deferred_frees
+from .comms import WindowFree as _WindowFree
+from .comms import get_canonical_dims as _get_canonical_dims
 from .distribution import LocaleExtent as _LocaleExtent
 from .distribution import HaloSubExtent as _HaloSubExtent
 from .distribution import IndexingExtent as _IndexingExtent
 from .utils import log_shared_memory_alloc as _log_shared_memory_alloc
 from .utils import log_memory_alloc as _log_memory_alloc
+from .utils import LruCache as _LruCache
 from . import logging as _logging
 
 
@@ -79,7 +76,7 @@ __version__ = _version()
 class NdarrayMetaData(object):
 
     """
-    Encapsulates, strides, offset and order argument of :meth:`LndarrayProxy.__new__`.
+    Encapsulates the strides, offset and order arguments of :obj:`LndarrayProxy`.
     """
 
     def __init__(self, offset, strides, order):
@@ -100,6 +97,10 @@ class NdarrayMetaData(object):
 
     @property
     def order(self):
+        """
+        The memory layout, :samp:`'C'` (row-major) or :samp:`'F'` (column-major)
+        or :samp:`None`.
+        """
         return self._order
 
 
@@ -109,6 +110,19 @@ class win_lndarray(_np.ndarray):
     Sub-class of :obj:`numpy.ndarray` which allocates buffer using
     MPI window allocated memory.
     """
+
+    _comm = None
+    _win = None
+    #: Only the array which allocated the window frees it, not views or derived arrays.
+    _owns_win = False
+    #: The :obj:`mpi_array.comms.WindowFree` of the window this array allocated.
+    _win_free = None
+    #: The :obj:`mpi_array.globale.gndarray` whose :samp:`locale_get` (or :samp:`peer_rank_get`)
+    #: fetched the elements of this array. Arrays made from this array get it too.
+    #:
+    #: This array keeps it alive, as do the views which these methods return where the region
+    #: is local. So it is freed, collectively, at the same point on every process.
+    _fetched_from = None
 
     def __new__(
         cls,
@@ -122,17 +136,19 @@ class win_lndarray(_np.ndarray):
         root_rank=0
     ):
         """
-        Construct. Allocates shared-memory (:func:`mpi4py.MPI.Win.Allocated_shared`)
-        buffer when :samp:`{comm}.size > 1`. Uses :func:`mpi4py.MPI.Win.Allocate`
-        to allocate buffer when :samp:`{comm}.size == 1`.
+        Construct. When :samp:`{buffer}` is :samp:`None`, allocates shared memory
+        (:meth:`mpi4py.MPI.Win.Allocate_shared`) when :samp:`{comm}.size > 1`, and
+        uses :meth:`mpi4py.MPI.Win.Allocate` when :samp:`{comm}.size == 1`.
 
-        :type shape: :samp:`None` or sequence of :obj:`int`
-        :param shape: **Local** shape of the array, this parameter is ignored.
+        :type shape: sequence of :obj:`int`
+        :param shape: Shape of the array. When the memory is allocated, all processes
+           of :samp:`{comm}` must pass the same shape: they share the memory.
         :type dtype: :obj:`numpy.dtype`
         :param dtype: Data type for elements of the array.
-        :type buffer: :obj:`buffer`
+        :type buffer: :samp:`None` or :obj:`memoryview`
         :param buffer: The sequence of bytes providing array element storage.
-           Raises :obj:`ValueError` if :samp:`{buffer} is None`.
+           If :samp:`None`, the memory is allocated in an MPI window (collective
+           over :samp:`{comm}`), otherwise no window is created.
         :type offset: :samp:`None` or :obj:`int`
         :param offset: Offset of array data in buffer, i.e where array begins in buffer
            (in buffer bytes).
@@ -140,10 +156,12 @@ class win_lndarray(_np.ndarray):
         :param strides: Strides of data in memory.
         :type order: {:samp:`C`, :samp:`F`} or :samp:`None`
         :param order: Row-major (C-style) or column-major (Fortran-style) order.
-        :type comm: :obj:`mpi4py.Comm`
+        :type comm: :obj:`mpi4py.MPI.Comm`
         :param comm: Communicator used for allocating MPI window memory.
         :type root_rank: :obj:`int`
-        :param root_rank: Rank of root process which allocates the shared memory.
+        :param root_rank: Rank (of :samp:`{comm}`) of the process which allocates the memory,
+           the other processes of :samp:`{comm}` share it. Raises :obj:`ValueError` if it
+           isn't a rank of :samp:`{comm}` (when the memory is allocated).
         """
         dtype = _np.dtype(dtype)
         if comm is None:
@@ -152,11 +170,21 @@ class win_lndarray(_np.ndarray):
             raise ValueError(
                 "Got comm is COMM_NULL, require comm to be a valid mpi4py.MPI.Comm object"
             )
+        win = None
         if buffer is None:
+            if not (0 <= root_rank < comm.size):
+                raise ValueError(
+                    "Got root_rank=%s, expected a rank of comm (of size %s)."
+                    %
+                    (root_rank, comm.size)
+                )
+            # All the processes of comm allocate (an array of the same shape), they free
+            # the windows which all of them have deferred.
+            _deferred_frees.note_allocation(comm, int(_np.prod(shape)) * dtype.itemsize)
             num_rank_bytes = 0
             rank_shape = shape
             if comm.rank == root_rank:
-                num_rank_bytes = int(_np.product(rank_shape) * dtype.itemsize)
+                num_rank_bytes = int(_np.prod(rank_shape) * dtype.itemsize)
             else:
                 rank_shape = tuple(_np.zeros_like(rank_shape))
 
@@ -175,7 +203,7 @@ class win_lndarray(_np.ndarray):
                 _log_shared_memory_alloc(
                     logger.debug, "END: ", num_rank_bytes, rank_shape, dtype
                 )
-                buf_isize_pair = win.Shared_query(0)
+                buf_isize_pair = win.Shared_query(root_rank)
                 buffer = buf_isize_pair[0]
             else:
                 _log_memory_alloc(
@@ -186,7 +214,11 @@ class win_lndarray(_np.ndarray):
                     logger.debug, "END: ", num_rank_bytes, rank_shape, dtype
                 )
                 buffer = get_win_memory(win)
-        buffer = _np.array(buffer, dtype='B', copy=False)
+        else:
+            buffer = _np.frombuffer(buffer, dtype='B')
+        # The window memory buffer is the base, not a numpy.ndarray of it. So
+        # numpy.asarray of this array (a base class array) has this array as its base,
+        # and doesn't skip it.
         self = \
             _np.ndarray.__new__(
                 cls,
@@ -199,13 +231,17 @@ class win_lndarray(_np.ndarray):
             )
         self._comm = comm
         self._win = win
+        self._owns_win = win is not None
+        if win is not None:
+            self._win_free = _WindowFree(win, comm)
 
         return self
 
     def __array_finalize__(self, obj):
         """
-        Sets :attr:`md` attribute for :samp:`{self}`
-        from :samp:`{obj}` if required.
+        Sets the :attr:`comm` and :attr:`win` attributes of a view from :samp:`{obj}`.
+        An array with its own memory (e.g. a copy or a ufunc output) has no window.
+        Neither owns the window, so their :meth:`free` doesn't free it.
 
         :type obj: :obj:`object` or :samp:`None`
         :param obj: Object from which attributes are set.
@@ -213,8 +249,13 @@ class win_lndarray(_np.ndarray):
         if obj is None:
             return
 
-        self._comm = getattr(obj, '_comm', None)
-        self._win = getattr(obj, '_win', None)
+        is_view = _np.may_share_memory(self, obj)
+        self._comm = getattr(obj, '_comm', None) if is_view else None
+        self._win = getattr(obj, '_win', None) if is_view else None
+        self._owns_win = False
+        # All arrays made from this array keep it alive, whether they are views or not.
+        # Being a view can depend on the layout, and so differ between processes.
+        self._fetched_from = getattr(obj, '_fetched_from', None)
 
     @property
     def comm(self):
@@ -234,12 +275,28 @@ class win_lndarray(_np.ndarray):
 
     def free(self):
         """
-        Collective (over all processes in :attr:`comm`) free the MPI window
-        and associated memory buffer.
+        Frees the MPI window and its memory, collective over the processes of :attr:`comm`.
+        Only the array which allocated the window frees it. Does nothing for views, copies
+        and other derived arrays, or if the array was created from a :samp:`buffer`.
+
+        It also does nothing if the window has already been freed. The array, and any views
+        of it, must not be accessed after the window is freed.
         """
-        self.shape = tuple(_np.zeros_like(self.shape))
-        if self._win is not None:
-            self._win.Free()
+        if self._owns_win and (self._win_free is not None):
+            self._win_free.free()
+
+    def __del__(self):
+        """
+        Defers the collective free of the window to a point which all the processes
+        of :attr:`comm` reach (see :obj:`mpi_array.comms.DeferredFrees`). Only the array
+        which allocated the window does this. Garbage collection can happen at different
+        points on different processes.
+
+        Free explicitly (:meth:`free` or a :samp:`with` statement) to release the memory at
+        once.
+        """
+        if self._owns_win and (self._win_free is not None):
+            self._win_free.defer()
 
     def __enter__(self):
         """
@@ -249,9 +306,12 @@ class win_lndarray(_np.ndarray):
 
     def __exit__(self, type, value, traceback):
         """
-        For use with :samp:`with` contexts.
+        For use with :samp:`with` contexts. Calls :meth:`free` (collective), except
+        when an exception is propagating. The other processes may never reach the
+        collective free, so it is skipped, and the exception propagates without waiting.
         """
-        self.free()
+        if type is None:
+            self.free()
         return False
 
 
@@ -261,6 +321,13 @@ class lndarray(_np.ndarray):
     Sub-class of :obj:`numpy.ndarray` which requires :samp:`{buffer}` to
     be specified for instantiation.
     """
+
+    #: The object which frees the memory of the array, such as the
+    #: :obj:`mpi_array.globale.gndarray`. The views which :obj:`LndarrayProxy` returns hold
+    #: it, which keeps it alive. Arrays made from a view (views and copies) get it too.
+    #:
+    #: It is not set for the locale array itself, as that would be a reference cycle.
+    _memory_owner = None
 
     def __new__(
         cls,
@@ -272,14 +339,14 @@ class lndarray(_np.ndarray):
         order=None
     ):
         """
-        Construct, at least one of :samp:{shape} or :samp:`decomp` should
-        be specified (i.e. at least one should not be :samp:`None`).
+        Construct an array of the memory :samp:`{buffer}` (e.g. the buffer of
+        an :obj:`mpi_array.comms.RmaWindowBuffer`), which must be given.
 
-        :type shape: :samp:`None` or sequence of :obj:`int`
-        :param shape: **Local** shape of the array, this parameter is ignored.
+        :type shape: sequence of :obj:`int`
+        :param shape: Shape of the array.
         :type dtype: :obj:`numpy.dtype`
         :param dtype: Data type for elements of the array.
-        :type buffer: :obj:`buffer`
+        :type buffer: :obj:`memoryview`
         :param buffer: The sequence of bytes providing array element storage.
            Raises :obj:`ValueError` if :samp:`{buffer} is None`.
         :type offset: :samp:`None` or :obj:`int`
@@ -320,6 +387,13 @@ class lndarray(_np.ndarray):
             return
 
         self._md = getattr(obj, '_md', None)
+        memory_owner = getattr(obj, '_memory_owner', None)
+        # Whether an array is kept alive must not depend on the processes (the frees
+        # are collective). So views and copies both get the owner. Whether NumPy makes a
+        # view (e.g. ravel, reshape) can depend on the layout of a tile. An empty view
+        # shares no memory.
+        if memory_owner is not None:
+            self._memory_owner = memory_owner
 
     @property
     def md(self):
@@ -330,7 +404,9 @@ class lndarray(_np.ndarray):
 
     def free(self):
         """
-        Release reference to buffer, and zero-ise :samp:`self.shape`.
+        Does nothing: the array doesn't own its memory. The memory is freed with the
+        windows of the :obj:`mpi_array.comms.RmaWindowBuffer` it belongs to, for example
+        by :meth:`LndarrayProxy.free`.
         """
         pass
 
@@ -346,38 +422,37 @@ PartitionViewSlices = \
             "lndarray_view_slice_n"
         ]
     )
-if (_sys.version_info[0] >= 3) and (_sys.version_info[1] >= 5):
-    PartitionViewSlices.__doc__ =\
-        """
-        Stores multiple :obj:`tuple`-of-:obj:`slice` objects indicating
-        the slice (tile) of the :obj:`lndarray` on which a :samp:`intra_locale_comm`
-        rank MPI process operates.
-        """
-    PartitionViewSlices.rank_view_slice_n.__doc__ =\
-        """
-        Slice indicating tile of the non-halo array.
-        """
-    PartitionViewSlices.rank_view_slice_h.__doc__ =\
-        """
-        The slice :attr:`rank_view_slice_n` with halo added.
-        """
-    PartitionViewSlices.rank_view_relative_slice_n.__doc__ =\
-        """
-        *Relative* slice which can be used to remove the
-        halo elements from a view generated using :attr:`rank_view_slice_h`.
-        """
-    PartitionViewSlices.rank_view_partition_slice_h.__doc__ =\
-        """
-        Slice indicating tile of the halo array.
-        """
-    PartitionViewSlices.lndarray_view_slice_n.__doc__ =\
-        """
-        Slice for generating a view of a :obj:`lndarray` with
-        the halo removed.
-        """
+PartitionViewSlices.__doc__ =\
+    """
+    Stores multiple :obj:`tuple`-of-:obj:`slice` objects indicating
+    the slice (tile) of the :obj:`lndarray` on which a :samp:`intra_locale_comm`
+    rank MPI process operates.
+    """
+PartitionViewSlices.rank_view_slice_n.__doc__ =\
+    """
+    Slice indicating tile of the non-halo array.
+    """
+PartitionViewSlices.rank_view_slice_h.__doc__ =\
+    """
+    The slice :attr:`rank_view_slice_n` with halo added.
+    """
+PartitionViewSlices.rank_view_relative_slice_n.__doc__ =\
+    """
+    *Relative* slice which can be used to remove the
+    halo elements from a view generated using :attr:`rank_view_slice_h`.
+    """
+PartitionViewSlices.rank_view_partition_slice_h.__doc__ =\
+    """
+    Slice indicating tile of the halo array.
+    """
+PartitionViewSlices.lndarray_view_slice_n.__doc__ =\
+    """
+    Slice for generating a view of a :obj:`lndarray` with
+    the halo removed.
+    """
 
-#: Cache for locale array partitioning
-_intra_partition_cache = _collections.defaultdict(lambda: None)
+#: Cache for locale array partitioning (least recently used are removed).
+_intra_partition_cache = _LruCache(max_size=1024)
 
 
 class LndarrayProxy(object):
@@ -410,12 +485,12 @@ class LndarrayProxy(object):
         rma_window_buffer=None
     ):
         """
-        Initialise, at least one of :samp:{shape} or :samp:`locale_extent` should
-        be specified (i.e. at least one should not be :samp:`None`).
+        Initialise, :samp:`{locale_extent}` must be specified (raises :obj:`ValueError`
+        otherwise), it determines the shape of the locale array.
 
         :type shape: :samp:`None` or sequence of :obj:`int`
-        :param shape: Shape of the array apportioned to this locale. If :samp:`None`
-           shape is taken as :samp:`{locale_extent}.shape_h`.
+        :param shape: Shape of the array apportioned to this locale. If not :samp:`None`,
+           it must equal :samp:`{locale_extent}.shape_h` (raises :obj:`ValueError` otherwise).
         :type dtype: :obj:`numpy.dtype`
         :param dtype: Data type for elements of the array.
         :type buffer: :obj:`memoryview`
@@ -435,9 +510,10 @@ class LndarrayProxy(object):
         self = object.__new__(cls)
 
         # initialise these members before potential exceptions
-        # because they are referenced in self.free (via self.__del__).
+        # because they are referenced in self.free.
         self._lndarray = None
         self.rma_window_buffer = None
+        self._memory_owner_ref = None
 
         if locale_extent is None or (not isinstance(locale_extent, _LocaleExtent)):
             raise ValueError(
@@ -447,7 +523,7 @@ class LndarrayProxy(object):
             )
         if (shape is not None) and (not _np.all(locale_extent.shape_h == shape)):
             raise ValueError(
-                "Got conflicting locale shape: shape=%s, locale_extent.shape_n=%s"
+                "Got conflicting locale shape: shape=%s, locale_extent.shape_h=%s"
                 %
                 (shape, locale_extent.shape_h)
             )
@@ -463,10 +539,12 @@ class LndarrayProxy(object):
             )
         self._intra_locale_rank = intra_locale_rank
         self._intra_locale_size = intra_locale_size
+        self._requested_intra_partition_dims = intra_partition_dims
+        if intra_partition_dims is None:
+            intra_partition_dims = _np.zeros_like(locale_extent.shape_h)
         self._intra_partition_dims = intra_partition_dims
         self._locale_extent = locale_extent
         self._halo = _convert_halo_to_array_form(halo, self._locale_extent.ndim)
-        self._intra_partition_dims = _np.zeros_like(locale_extent.shape_h)
         self._intra_partition_dims, self._intra_partition = \
             self.calculate_intra_partition(
                 intra_locale_size=self._intra_locale_size,
@@ -501,9 +579,14 @@ class LndarrayProxy(object):
 
     def __del__(self):
         """
-        Calls :meth:`free`.
+        Defers the collective free of the MPI windows of the array to a point which all
+        processes reach (:meth:`mpi_array.comms.RmaWindowBuffer.defer_free`). Does nothing if
+        the proxy has no windows of its own. Garbage collection can happen at different
+        points on different processes.
         """
-        self.free()
+        rma_window_buffer = getattr(self, "rma_window_buffer", None)
+        if rma_window_buffer is not None:
+            rma_window_buffer.defer_free()
 
     def __enter__(self):
         """
@@ -513,9 +596,12 @@ class LndarrayProxy(object):
 
     def __exit__(self, type, value, traceback):
         """
-        For use with :samp:`with` contexts.
+        For use with :samp:`with` contexts. Calls :meth:`free` (can be collective),
+        except when an exception is propagating. The other processes may never reach
+        the collective free, so it is skipped, and the exception propagates without waiting.
         """
-        self.free()
+        if type is None:
+            self.free()
         return False
 
     def calculate_intra_partition(
@@ -530,7 +616,6 @@ class LndarrayProxy(object):
         Splits :samp:`{extent}` into :samp:`self.intra_locale_size` number
         of tiles.
         """
-        global _intra_partition_cache
         key = \
             (
                 intra_locale_size,
@@ -539,7 +624,7 @@ class LndarrayProxy(object):
                 extent.to_tuple(),
                 tuple(tuple(row) for row in halo.tolist())
             )
-        partition_pair = _intra_partition_cache[key]
+        partition_pair = _intra_partition_cache.get(key)
 
         if partition_pair is None:
             ndim = extent.ndim
@@ -551,9 +636,10 @@ class LndarrayProxy(object):
 
             if ndim > 0:
                 intra_locale_dims = \
-                    _array_split.split.calculate_num_slices_per_axis(
-                        intra_locale_dims,
-                        intra_locale_size
+                    _get_canonical_dims(
+                        intra_locale_size,
+                        dims=intra_locale_dims,
+                        shape=extent.shape_n
                     )
                 if extent.size_n > 0:
 
@@ -593,7 +679,7 @@ class LndarrayProxy(object):
                                 halo=0,
                             )
                         split = shape_splitter.calculate_split()
-                        rank_view_partition_h = split.flatten()[intra_locale_rank]
+                        rank_view_partition_h = tuple(split.flatten()[intra_locale_rank])
                     lndarray_view_slice_n = extent.globale_to_locale_extent_h(extent).to_slice_n()
 
             partition_pair = \
@@ -611,11 +697,69 @@ class LndarrayProxy(object):
 
         return partition_pair
 
+    def set_memory_owner(self, owner):
+        """
+        Sets the object which frees the memory of the locale array, when it is not this
+        proxy. An example is the :obj:`mpi_array.globale.gndarray` which has this proxy.
+        Only a weak reference to :samp:`{owner}` is kept.
+
+        :type owner: :obj:`object`
+        :param owner: The object which frees the memory of :attr:`lndarray`.
+        """
+        self._memory_owner_ref = _weakref.ref(owner)
+
+    @property
+    def memory_owner(self):
+        """
+        The object which frees the memory of the locale array:
+
+        - the object given to :meth:`set_memory_owner`;
+        - otherwise, this proxy when it has an RMA window buffer
+          (its :samp:`rma_window_buffer`);
+        - otherwise, :samp:`None`.
+
+        The views of the array, such as :attr:`view_n`, keep it alive, as do
+        the :obj:`lndarray` arrays made from them. Its memory isn't freed while they exist.
+        Views are invalid after an explicit :meth:`free` of the owner.
+        """
+        owner = None
+        if self._memory_owner_ref is not None:
+            owner = self._memory_owner_ref()
+        elif self.rma_window_buffer is not None:
+            owner = self
+        return owner
+
+    def keep_owner_alive(self, view):
+        """
+        Returns :samp:`{view}`, a view of :attr:`lndarray`, which keeps
+        the :attr:`memory_owner` alive.
+
+        :type view: :obj:`lndarray`
+        :param view: A view (or copy) of :attr:`lndarray`, other objects (e.g. the scalars
+           returned by indexing) are returned unchanged.
+        :rtype: :samp:`type({view})`
+        :return: The :samp:`{view}`.
+        """
+        if isinstance(view, lndarray):
+            owner = self.memory_owner
+            if owner is not None:
+                view._memory_owner = owner
+        return view
+
     def __getitem__(self, *args, **kwargs):
         """
         Return slice/item from :attr:`lndarray` array.
         """
-        return self._lndarray.__getitem__(*args, **kwargs)
+        return self.keep_owner_alive(self._lndarray.__getitem__(*args, **kwargs))
+
+    def _view(self, slice_tuple):
+        """
+        Returns the view :samp:`{self}.lndarray[{slice_tuple}]`, which keeps
+        the :attr:`memory_owner` alive. It indexes with an :obj:`Ellipsis` appended, which
+        gives the same view. For a 0-d array, it gives a 0-d view instead of a NumPy scalar,
+        which would be a copy.
+        """
+        return self.keep_owner_alive(self._lndarray[tuple(slice_tuple) + (Ellipsis,)])
 
     def __setitem__(self, *args, **kwargs):
         """
@@ -635,7 +779,8 @@ class LndarrayProxy(object):
     def lndarray(self):
         """
         An :obj:`lndarray` instance containing array data in (potentially)
-        shared memory.
+        shared memory. Unlike its views (e.g. :attr:`view_h`) it doesn't keep
+        the :attr:`memory_owner` alive.
         """
         return self._lndarray
 
@@ -655,18 +800,31 @@ class LndarrayProxy(object):
         return self._intra_partition_dims
 
     @property
+    def requested_intra_partition_dims(self):
+        """
+        The :samp:`intra_partition_dims` argument this array was created with, or :samp:`None`.
+        Its zero elements are calculated for each locale, see :attr:`intra_partition_dims`.
+
+        An array created like this one, such as a copy, gets the same partitioning when
+        created with these dims. The calculated dims can differ between locales of different
+        sizes.
+        """
+        return self._requested_intra_partition_dims
+
+    @property
     def locale_extent(self):
         """
-        A :obj:`LocaleExtent` describing the portion of the array assigned to this locale.
+        A :obj:`mpi_array.distribution.LocaleExtent` describing the portion of the array
+        assigned to this locale.
         """
         return self._locale_extent
 
     @property
     def halo(self):
         """
-        The number of ghost cells for intra locale partitioning of the extent.
-        This is an upper bound on the per-rank partitions, with the halo possibly
-        trimmed by the halo extent (due to being on globale boundary).
+        The halo of the tiles of the locale array, an array of shape :samp:`(ndim, 2)`.
+        It holds the low and high halo widths of each axis. They are upper bounds, because
+        a tile's halo is trimmed at the edges of the globale array.
         """
         return self._halo
 
@@ -696,14 +854,14 @@ class LndarrayProxy(object):
         """
         A tile view of the array for this rank of :samp:`peer_comm`.
         """
-        return self._lndarray[self._intra_partition.rank_view_slice_n]
+        return self._view(self._intra_partition.rank_view_slice_n)
 
     @property
     def rank_view_h(self):
         """
         A tile view (including halo elements) of the array for this rank of :samp:`peer_comm`.
         """
-        return self._lndarray[self._intra_partition.rank_view_slice_h]
+        return self._view(self._intra_partition.rank_view_slice_h)
 
     @property
     def rank_view_slice_n(self):
@@ -722,25 +880,25 @@ class LndarrayProxy(object):
     @property
     def rank_view_partition_h(self):
         """
-        Rank tile view from the paritioning of entire :samp:`self._lndarray`
+        Rank tile view from the partitioning of entire :samp:`self._lndarray`
         (i.e. partition of halo array). Same as :samp:`self.rank_view_n` when
         halo is zero.
         """
-        return self._lndarray[self._intra_partition.rank_view_partition_slice_h]
+        return self._view(self._intra_partition.rank_view_partition_slice_h)
 
     @property
     def view_n(self):
         """
         View of entire array without halo.
         """
-        return self._lndarray[self._intra_partition.lndarray_view_slice_n]
+        return self._view(self._intra_partition.lndarray_view_slice_n)
 
     @property
     def view_h(self):
         """
         The entire :obj:`LndarrayProxy` view including halo (i.e. :samp:{self}).
         """
-        return self._lndarray.view()
+        return self.keep_owner_alive(self._lndarray.view())
 
     def fill(self, value):
         """
@@ -749,7 +907,7 @@ class LndarrayProxy(object):
         :type value: scalar
         :param value: All non-ghost elements are assigned this value.
         """
-        self._lndarray[self._intra_partition.rank_view_slice_n].fill(value)
+        self._view(self._intra_partition.rank_view_slice_n).fill(value)
 
     def fill_h(self, value):
         """
@@ -758,7 +916,84 @@ class LndarrayProxy(object):
         :type value: scalar
         :param value: All elements (including ghost elements) are assigned this value.
         """
-        self._lndarray[self._intra_partition.rank_view_partition_slice_h].fill(value)
+        self._view(self._intra_partition.rank_view_partition_slice_h).fill(value)
+
+
+def check_order(order):
+    """
+    Checks the memory layout argument of the array creation functions.
+    Only C (row-major) order is implemented: the locale arrays are always C-contiguous.
+
+    :type order: :samp:`None` or :obj:`str`
+    :param order: Memory layout, :samp:`'C'`, :samp:`'K'`, :samp:`'A'` and :samp:`None`
+       all mean C order (case-insensitive).
+    :rtype: :obj:`str`
+    :return: :samp:`'C'`.
+    :raises NotImplementedError: If :samp:`{order}` is :samp:`'F'` (Fortran order).
+    :raises ValueError: If :samp:`{order}` is not a valid order.
+
+    Example::
+
+       >>> check_order('K')
+       'C'
+    """
+    if order is None:
+        return 'C'
+    if isinstance(order, str):
+        if order.upper() in ('C', 'K', 'A'):
+            return 'C'
+        if order.upper() == 'F':
+            raise NotImplementedError(
+                "Got order=%r, only C (row-major) order arrays are implemented." % (order,)
+            )
+    raise ValueError("Got order=%r, expected one of 'C', 'F', 'A', 'K' or None." % (order,))
+
+
+def check_intra_partition_dims(intra_partition_dims, ndim, locale_sizes):
+    """
+    Checks that :samp:`{intra_partition_dims}` partitions a locale array
+    of :samp:`{ndim}` dimensions into one tile for each process of the locale. Checks
+    it for each locale size (number of processes) in :samp:`{locale_sizes}`.
+
+    Zero elements are calculated, see :func:`array_split.split.calculate_num_slices_per_axis`.
+    All processes have the sizes of all locales, so they all raise, or none does.
+
+    :type intra_partition_dims: sequence of :obj:`int`
+    :param intra_partition_dims: The number of tiles along each axis.
+    :type ndim: :obj:`int`
+    :param ndim: The number of dimensions of the array.
+    :type locale_sizes: sequence of :obj:`int`
+    :param locale_sizes: The number of processes of each locale.
+    :raises ValueError: If a locale doesn't get one tile for each of its processes.
+
+    Example::
+
+       >>> check_intra_partition_dims((0, 1), 2, (4, 3))
+       >>> check_intra_partition_dims((2, 1), 2, (4,))
+       Traceback (most recent call last):
+       ...
+       ValueError: Got intra_partition_dims=(2, 1) ...
+    """
+    for locale_size in sorted(set(int(size) for size in locale_sizes)):
+        try:
+            dims = \
+                _array_split.split.calculate_num_slices_per_axis(
+                    intra_partition_dims,
+                    locale_size
+                )
+            is_valid = (len(dims) == ndim) and (_np.prod(dims) == locale_size)
+        except ValueError:
+            is_valid = False
+        if not is_valid:
+            raise ValueError(
+                (
+                    "Got intra_partition_dims=%s which doesn't partition a %s dimensional"
+                    +
+                    " locale array into one tile for each of the %s processes of a locale."
+                )
+                %
+                (tuple(int(d) for d in intra_partition_dims), ndim, locale_size)
+            )
 
 
 def empty(
@@ -774,15 +1009,32 @@ def empty(
     Creates array of uninitialised elements.
 
     :type shape: :samp:`None` or sequence of :obj:`int`
-    :param shape: **Global** shape to be distributed amongst
+    :param shape: **Globale** shape to be distributed amongst
        memory nodes.
     :type dtype: :obj:`numpy.dtype`
     :param dtype: Data type of array elements.
-    :type comms_and_distrib: :obj:`numpy.dtype`
-    :param comms_and_distrib: Data type of array elements.
+    :type comms_and_distrib: :obj:`mpi_array.comms.CommsAndDistribution`
+    :param comms_and_distrib: The communicators and distribution of the array
+       (e.g. from :func:`mpi_array.comms.create_distribution`), :samp:`{shape}` is then
+       ignored. If :samp:`None`, they are created by :func:`mpi_array.comms.create_distribution`
+       from :samp:`{shape}` and :samp:`{kwargs}`.
+    :type order: :samp:`{'C', 'K', 'A'}` or :samp:`None`
+    :param order: Only C order is implemented, see :func:`check_order`.
+    :type return_rma_window_buffer: :obj:`bool`
+    :param return_rma_window_buffer: If :samp:`True`, returns the locale array and
+       its :obj:`mpi_array.comms.RmaWindowBuffer`, which the caller frees (the returned
+       :obj:`LndarrayProxy` doesn't have it).
+    :type intra_partition_dims: :samp:`None` or sequence of :obj:`int`
+    :param intra_partition_dims: The number of tiles (one for each process of the locale)
+       along each axis of the locale array, zero elements are calculated.
+       See :func:`check_intra_partition_dims`.
     :rtype: :obj:`LndarrayProxy`
-    :return: Newly created array with uninitialised elements.
+    :return: Newly created array with uninitialised elements, or
+       the :samp:`(lndarray_proxy, rma_window_buffer)` pair
+       when :samp:`{return_rma_window_buffer}` is :samp:`True`.
+    :raises NotImplementedError: If :samp:`{order}` is :samp:`'F'`.
     """
+    order = check_order(order)
     if comms_and_distrib is None:
         comms_and_distrib = create_distribution(shape=shape, **kwargs)
 
@@ -792,7 +1044,21 @@ def empty(
         comms_and_distrib.distribution.get_extent_for_rank(
             inter_locale_rank=comms_and_distrib.this_locale.inter_locale_rank
         )
+    if (intra_partition_dims is not None) and (locale_extent.ndim > 0):
+        peer_ranks_per_locale = comms_and_distrib.locale_comms.peer_ranks_per_locale
+        check_intra_partition_dims(
+            intra_partition_dims,
+            locale_extent.ndim,
+            tuple(len(peer_ranks_per_locale[i]) for i in range(len(peer_ranks_per_locale)))
+        )
 
+    # All the processes of peer_comm create the array, they free the windows which all
+    # of them have deferred (see mpi_array.comms.DeferredFrees). The number of bytes of
+    # the largest locale array is the same on all processes.
+    _deferred_frees.note_allocation(
+        comms_and_distrib.locale_comms.peer_comm,
+        comms_and_distrib.distribution.max_locale_size_h * _np.dtype(dtype).itemsize
+    )
     rma_window_buffer = \
         comms_and_distrib.locale_comms.alloc_locale_buffer(
             shape=locale_extent.shape_h,
@@ -826,24 +1092,27 @@ def empty(
 
 def empty_like(ary, dtype=None):
     """
-    Return a new array with the same shape and type as a given array.
+    Return a new array with the same shape and type as a given array. For
+    an :obj:`LndarrayProxy`, the new array has the same communicators and distribution
+    (collective, see :func:`empty`).
 
-    :type ary: :obj:`numpy.ndarray`
+    :type ary: :obj:`LndarrayProxy` or :obj:`numpy.ndarray`
     :param ary: Copy attributes from this array.
     :type dtype: :obj:`numpy.dtype`
     :param dtype: Specifies different dtype for the returned array.
     :rtype: :samp:`type(ary)`
-    :return: Array of uninitialized (arbitrary) data with the same shape and type as :samp:`{a}`.
+    :return: Array of uninitialized (arbitrary) data with the same shape and type
+       as :samp:`{ary}`.
     """
     if dtype is None:
         dtype = ary.dtype
     if (isinstance(ary, LndarrayProxy)):
         ret_ary = \
             empty(
-                dtype=ary.dtype,
+                dtype=dtype,
                 comms_and_distrib=ary.comms_and_distrib,
                 order=ary.md.order,
-                intra_partition_dims=ary.intra_partition_dims
+                intra_partition_dims=ary.requested_intra_partition_dims
             )
     else:
         ret_ary = _np.empty_like(ary, dtype=dtype)
@@ -856,12 +1125,15 @@ def zeros(shape=None, dtype="float64", comms_and_distrib=None, order='C', **kwar
     Creates array of zero-initialised elements.
 
     :type shape: :samp:`None` or sequence of :obj:`int`
-    :param shape: **Global** shape to be distributed amongst
+    :param shape: **Globale** shape to be distributed amongst
        memory nodes.
     :type dtype: :obj:`numpy.dtype`
     :param dtype: Data type of array elements.
-    :type comms_and_distrib: :obj:`numpy.dtype`
-    :param comms_and_distrib: Data type of array elements.
+    :type comms_and_distrib: :obj:`mpi_array.comms.CommsAndDistribution`
+    :param comms_and_distrib: The communicators and distribution of the array,
+       see :func:`empty`.
+    :type order: :samp:`{'C', 'K', 'A'}` or :samp:`None`
+    :param order: Only C order is implemented, see :func:`check_order`.
     :rtype: :obj:`LndarrayProxy`
     :return: Newly created array with zero-initialised elements.
     """
@@ -893,12 +1165,15 @@ def ones(shape=None, dtype="float64", comms_and_distrib=None, order='C', **kwarg
     Creates array of one-initialised elements.
 
     :type shape: :samp:`None` or sequence of :obj:`int`
-    :param shape: **Global** shape to be distributed amongst
+    :param shape: **Globale** shape to be distributed amongst
        memory nodes.
     :type dtype: :obj:`numpy.dtype`
     :param dtype: Data type of array elements.
-    :type comms_and_distrib: :obj:`numpy.dtype`
-    :param comms_and_distrib: Data type of array elements.
+    :type comms_and_distrib: :obj:`mpi_array.comms.CommsAndDistribution`
+    :param comms_and_distrib: The communicators and distribution of the array,
+       see :func:`empty`.
+    :type order: :samp:`{'C', 'K', 'A'}` or :samp:`None`
+    :param order: Only C order is implemented, see :func:`check_order`.
     :rtype: :obj:`LndarrayProxy`
     :return: Newly created array with one-initialised elements.
     """

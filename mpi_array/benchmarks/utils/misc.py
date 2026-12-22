@@ -7,41 +7,20 @@ file `benchmark.py <https://github.com/spacetelescope/asv/blob/master/asv/benchm
 
 See the `LICENSE <https://github.com/spacetelescope/asv/blob/master/LICENSE.rst>`_.
 
+.. autosummary::
+   :toctree: generated/
+
+   try_import_for_setup - Imports a module, for the setup of a benchmark.
+   SpecificImporter - Imports a given module from a given path.
+   update_sys_path - Inserts a :obj:`SpecificImporter` into :obj:`sys.meta_path`.
+
 """
 from __future__ import absolute_import
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 
-import sys as _sys
 from ...init import get_process_time_timer  # noqa: F401
 
 __license__ = "https://github.com/spacetelescope/asv/blob/master/LICENSE.rst"
-
-if _sys.version_info[0] <= 2:
-    # Work around lack of pickling of instance methods in python-2
-    from copy_reg import pickle as _pickle
-    from types import MethodType as _MethodType
-
-    def _pickle_method(method):
-        func_name = method.im_func.__name__
-        obj = method.im_self
-        cls = method.im_class
-        if func_name.startswith('__') and not func_name.endswith('__'):
-            cls_name = cls.__name__.lstrip('_')
-            if cls_name:
-                func_name = '_' + cls_name + func_name
-        return _unpickle_method, (func_name, obj, cls)
-
-    def _unpickle_method(func_name, obj, cls):
-        for cls in cls.mro():
-            try:
-                func = cls.__dict__[func_name]
-            except KeyError:
-                pass
-            else:
-                break
-        return func.__get__(obj, cls)
-
-    _pickle(_MethodType, _pickle_method, _unpickle_method)
 
 
 def try_import_for_setup(module_name):
@@ -54,7 +33,7 @@ def try_import_for_setup(module_name):
 
     :type module_name: :obj:`str`
     :param module_name: Attempt to import this module.
-    :rtype: :obj:`module`
+    :rtype: :obj:`types.ModuleType`
     :returns: The imported module named :samp:`{module_name}`.
     :raises NotImplementedError: if there is an :obj:`ImportError`.
     """
@@ -75,31 +54,32 @@ class SpecificImporter(object):
     Using this enables importing the asv benchmark suite without
     adding its parent directory to sys.path. The parent directory can
     in principle contain anything, including some version of the
-    project module (common situation if asv.conf.json is on project
-    repository top level).
+    project module. That is common if asv.conf.json is at the top level of the
+    project repository.
     """
 
     def __init__(self, name, root):
         self._name = name
         self._root = root
 
-    def find_module(self, fullname, path=None):
+    def find_spec(self, fullname, path=None, target=None):
+        """
+        Returns the module spec for module :samp:`{fullname}` when it is the
+        module named in the constructor, otherwise :samp:`None`. The module is searched
+        for only in the :samp:`root` directory.
+        """
         if fullname == self._name:
-            return self
+            from importlib.machinery import PathFinder
+            return PathFinder.find_spec(fullname, [self._root])
         return None
-
-    def load_module(self, fullname):
-        import imp
-        file, pathname, desc = imp.find_module(fullname, [self._root])
-        return imp.load_module(fullname, file, pathname, desc)
 
 
 def update_sys_path(root):
     """
-    Inserts a :obj:`SpecificImporter` instance into the :attr:`sys.meta_path`.
+    Inserts a :obj:`SpecificImporter` instance into the :obj:`sys.meta_path`.
 
     :type root: :obj:`str`
-    :param root: The :obj`SpecificImported` path inserted at the head of :attr:`sys.meta_path`.
+    :param root: The :obj:`SpecificImporter` path inserted at the head of :obj:`sys.meta_path`.
     """
     import os
     import sys

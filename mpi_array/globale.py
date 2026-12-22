@@ -15,6 +15,9 @@ Classes
    gndarray - A :obj:`numpy.ndarray` like distributed array.
    PerAxisRmaHaloUpdater - Helper class for performing ghost element updates.
    RmaRedistributeUpdater - Helper class for redistributing elements between distributions.
+   RedistributeUpdatesCache - Cache of the updates of copies between arrays.
+   RankTranslator - Translates ranks between two process groups.
+   CommLogger - Has a logger for all processes and a logger for the root process.
 
 Functions
 =========
@@ -23,24 +26,26 @@ Functions
    :toctree: generated/
 
    copyto - Copy elements of one array to another array.
+   free_all - Free the arrays of a sequence.
 
 
 """
 
 from __future__ import absolute_import
 
+import collections as _collections
+import weakref as _weakref
 import mpi4py.MPI as _mpi
 import numpy as _np
 from numpy.lib.mixins import NDArrayOperatorsMixin as _NDArrayOperatorsMixin
 
 from .license import license as _license, copyright as _copyright, version as _version
-from .update import UpdatesForRedistribute as _UpdatesForRedistribute
+from .update import MpiUpdatesForRedistribute as _MpiUpdatesForRedistribute
 from .update import MpiUpdatesForGet as _MpiUpdatesForGet
 from .update import MpiHalosUpdate as _MpiHalosUpdate
-from .update import MpiPairExtentUpdate as _MpiPairExtentUpdate
-from .update import MpiPairExtentUpdateDifferentDtypes as _MpiPairExtentUpdateDifferentDtypes
 from .update import RmaUpdateExecutor as _RmaUpdateExecutor
 from .locale import win_lndarray as _win_lndarray
+from .comms import agree_on_error as _agree_on_error
 from .distribution import LocaleExtent as _LocaleExtent
 from .indexing import HaloIndexingExtent as _HaloIndexingExtent
 
@@ -55,14 +60,19 @@ _builtin_slice = slice
 class CommLogger:
 
     """
+    Has a logger for messages from all processes (:attr:`~CommLogger.rank_logger`) and
+    a logger for messages from the root process (:attr:`~CommLogger.root_logger`).
     """
 
     def __init__(self, rank_logger=None, root_logger=None):
-        self._rank_logger = None
-        self._root_logger = None
+        self._rank_logger = rank_logger
+        self._root_logger = root_logger
 
     @property
     def rank_logger(self):
+        """
+        A :obj:`logging.Logger` for messages from all processes.
+        """
         return self._rank_logger
 
     @rank_logger.setter
@@ -71,6 +81,9 @@ class CommLogger:
 
     @property
     def root_logger(self):
+        """
+        A :obj:`logging.Logger` for messages from the root process.
+        """
         return self._root_logger
 
     @root_logger.setter
@@ -91,14 +104,20 @@ class PerAxisRmaHaloUpdater(CommLogger):
     #: Halo "high index" indices.
     HI = _HaloIndexingExtent.HI
 
-    def __init__(self, locale_extents, dtype, order, inter_locale_win, dst_buffer):
+    def __init__(
+        self,
+        distribution,
+        dtype,
+        order,
+        inter_locale_win,
+        dst_buffer,
+        inter_locale_rank
+    ):
         """
         Initialise.
 
-        :type locale_extents: sequence of :obj:`mpi_array.distributon.LocaleExtent`
-        :param locale_extents: :samp:`locale_extents[r]` is the extent of the array
-           elements which reside on rank :samp:`r` of the :samp:`inter_locale_comm`
-           communicator.
+        :type distribution: :obj:`mpi_array.distribution.Distribution`
+        :param distribution: The distribution of the array.
         :type dtype: :obj:`numpy.dtype`
         :param dtype: Data type of elements in array.
         :type order: :obj:`str`
@@ -107,15 +126,26 @@ class PerAxisRmaHaloUpdater(CommLogger):
         :param inter_locale_win: The window used to exchange halo element data.
         :type dst_buffer: :obj:`memoryview`
         :param dst_buffer: The buffer into which the halo elements are written.
+        :type inter_locale_rank: :obj:`int`
+        :param inter_locale_rank: The rank (of the :samp:`inter_locale_comm` communicator)
+           of the locale whose halo elements are updated.
         """
         CommLogger.__init__(self)
-        self._locale_extents = locale_extents
+        self._distribution = distribution
         self._dtype = dtype
         self._order = order
         self._inter_locale_win = inter_locale_win
         self._dst_buffer = dst_buffer
+        self._inter_locale_rank = inter_locale_rank
         self._halo_updates = None
         self._have_axis_updates = None
+
+    @property
+    def distribution(self):
+        """
+        The :obj:`mpi_array.distribution.Distribution` of the array.
+        """
+        return self._distribution
 
     @property
     def locale_extents(self):
@@ -123,7 +153,15 @@ class PerAxisRmaHaloUpdater(CommLogger):
         Sequence of :obj:`mpi_array.distribution.LocaleExtent` objects which
         define the partitioning of the array.
         """
-        return self._locale_extents
+        return self._distribution.locale_extents
+
+    @property
+    def inter_locale_rank(self):
+        """
+        The rank (of the :samp:`inter_locale_comm` communicator) of the locale whose
+        halo elements are updated.
+        """
+        return self._inter_locale_rank
 
     @property
     def dtype(self):
@@ -139,58 +177,67 @@ class PerAxisRmaHaloUpdater(CommLogger):
         """
         return self._order
 
+    def calc_have_axis_updates(self):
+        """
+        Returns the axes which have halo updates. An axis has them when it has a halo,
+        and a block partition splits it between several locales.
+
+        Each process calculates the updates of its own locale only. The axes depend on the
+        distribution only, so all processes agree on the axes for which they call the
+        collective fences.
+
+        Other distributions, such as cloned, have no halo updates: the halos of their
+        locale extents are empty.
+
+        :rtype: :obj:`numpy.ndarray`
+        :return: The :obj:`bool` array, :samp:`have_axis_updates[a]` is true when axis
+           :samp:`a` has halo updates.
+        """
+        ndim = self._distribution.globale_extent.ndim
+        have_axis_updates = _np.zeros((ndim,), dtype="bool")
+        extent = self._distribution.get_extent_for_rank(self._inter_locale_rank)
+        if hasattr(extent, "cart_shape"):
+            have_axis_updates = \
+                (_np.asarray(extent.cart_shape) > 1) \
+                & \
+                _np.any(_np.asarray(self._distribution.halo) > 0, axis=1)
+        return have_axis_updates
+
     def calc_halo_updates(self):
         """
-        Calculates the per-axis halo-region updates for
-        all inter-locale ranks (of the :samp:`inter_locale_comm`).
+        Calculates the per-axis halo-region updates of the locale of :attr:`inter_locale_rank`
+        (only, the updates of the other locales are not calculated).
 
         :rtype: :obj:`tuple` pair
-        :return: A :samp:`(rank_2_updates_dict, bool_sequence)` pair
-           where `rank_2_updates` is a :obj:`dict` of :samp:`{inter_locale_rank, halos_update}`,
-           where :samp:`inter_locale_rank` is an :obj:`int` indicating the
-           rank of the process in :samp:`inter_locale_comm` and :samp:`halos_update`
-           is a :obj:`mpi_array.update.MpiHalosUpdate` containing the description
-           of regions which are required to be fetched from remote processes.
-           The :samp:`bool_sequence` is of length :attr:`ndim` and :samp:`bool_sequence[a] is True`
-           indicates that halo updates are required on axis :samp:`a`.
+        :return: A :samp:`(halos_update, bool_sequence)` pair. The :samp:`halos_update`
+           is a :obj:`mpi_array.update.MpiHalosUpdate`, which describes the regions to fetch
+           from remote processes. It is :samp:`None` when no axis has halo updates.
+           The :samp:`bool_sequence[a]` is true when axis :samp:`a` has halo updates
+           (see :meth:`calc_have_axis_updates`). For the other axes,
+           :samp:`halos_update.updates_per_axis[a]` is :samp:`None`.
         """
-        halo_updates_dict = dict()
-        ndim = self.locale_extents[0].ndim
-        have_axis_updates = _np.zeros((ndim, ), dtype="bool")
-        for inter_locale_rank in range(len(self.locale_extents)):
-            rank_inter_locale_updates = \
+        have_axis_updates = self.calc_have_axis_updates()
+        halos_update = None
+        if _np.any(have_axis_updates):
+            distribution = self._distribution
+            inter_locale_rank = self._inter_locale_rank
+            cart_coord_to_extent = getattr(distribution, "get_extent_for_cart_coord", None)
+            if cart_coord_to_extent is not None:
+                rank_to_extents_map = \
+                    {inter_locale_rank: distribution.get_extent_for_rank(inter_locale_rank)}
+            else:
+                rank_to_extents_map = distribution.locale_extents
+            halos_update = \
                 _MpiHalosUpdate(
                     inter_locale_rank,
-                    self.locale_extents
+                    rank_to_extents_map,
+                    cart_coord_to_extent=cart_coord_to_extent
                 )
-            halo_updates_dict[inter_locale_rank] = rank_inter_locale_updates
-            have_axis_updates = \
-                _np.logical_or(
-                    have_axis_updates,
-                    _np.array(
-                        [
-                            (rank_inter_locale_updates.updates_per_axis[a] is not None)
-                            and
-                            (
-                                (len(rank_inter_locale_updates.updates_per_axis[a][self.LO]) > 0)
-                                or
-                                (len(rank_inter_locale_updates.updates_per_axis[a][self.HI]) > 0)
-                            )
-                            for a in range(ndim)
-                        ],
-                        dtype="bool"
-                    )
-                )
-
-        if _np.any(have_axis_updates):
-            for a in range(ndim):
+            for a in range(len(have_axis_updates)):
                 if not have_axis_updates[a]:
-                    for inter_locale_rank in range(len(self.locale_extents)):
-                        halo_updates_dict[inter_locale_rank].updates_per_axis[a] = None
-        else:
-            halo_updates_dict = None
+                    halos_update.updates_per_axis[a] = None
 
-        return halo_updates_dict, have_axis_updates
+        return halos_update, have_axis_updates
 
     @property
     def dst_buffer(self):
@@ -203,10 +250,10 @@ class PerAxisRmaHaloUpdater(CommLogger):
     @property
     def halo_updates(self):
         """
-        The :samp:`(rank_2_updates_dict, bool_sequence)` pair calculated
+        The :obj:`mpi_array.update.MpiHalosUpdate` (or :samp:`None`) calculated
         by :meth:`calc_halo_updates`.
         """
-        if self._halo_updates is None:
+        if self._have_axis_updates is None:
             self._halo_updates, self._have_axis_updates = self.calc_halo_updates()
 
         return self._halo_updates
@@ -215,7 +262,7 @@ class PerAxisRmaHaloUpdater(CommLogger):
         """
         Performs the data exchange required to update the halo (ghost)
         elements of the array buffer :attr:`dst_buffer`:samp:`.buffer`.
-        Can be called :samp:`peer_comm` collectively.
+        Collective over the :samp:`inter_locale_comm` processes.
         """
         self.do_update_halos(self.halo_updates)
 
@@ -223,27 +270,23 @@ class PerAxisRmaHaloUpdater(CommLogger):
         """
         Performs the data exchange required to update the halo (ghost)
         elements of the array buffer :attr:`dst_buffer`:samp:`.buffer`.
-        Can be called :samp:`peer_comm` collectively.
+        Collective over the :samp:`inter_locale_comm` processes.
 
         :type halo_updates: :obj:`mpi_array.update.MpiHalosUpdate`
-        :param halo_updates: A :obj:`dict` of per :samp:`inter_locale_rank`
-           halo region updates. See :meth:`calc_halo_updates`.
+        :param halo_updates: The halo region updates of this locale (:samp:`None`
+           on all processes when no axis has halo updates). See :meth:`calc_halo_updates`.
         """
         if halo_updates is not None:
-            # Get the halo updates for this rank
-            rank_inter_locale_updates = halo_updates[self._inter_locale_win.group.rank]
+            rank_inter_locale_updates = halo_updates
             # Get the updates separated into per-axis (hyper-slab) updates
             rank_updates_per_axis = rank_inter_locale_updates.updates_per_axis
 
-            # rank_updates_per_axis is None, on *all* inter_locale_win.group ranks,
-            # when there are no halos on any axis.
             if rank_updates_per_axis is not None:
                 for a in range(len(rank_updates_per_axis)):
                     lo_hi_updates_pair = rank_updates_per_axis[a]
 
-                    # When axis doesn't have a halo then lo_hi_updates_pair
-                    # is None on all inter_locale_comm ranks, and we avoid calling the Fence
-                    # in this case
+                    # When the axis doesn't have a halo, lo_hi_updates_pair is None on all
+                    # inter_locale_comm ranks. They all skip the Fence then.
                     if lo_hi_updates_pair is not None:
                         axis_inter_locale_rank_updates = \
                             lo_hi_updates_pair[rank_inter_locale_updates.LO] + \
@@ -326,218 +369,252 @@ class RankTranslator(object):
         return self._src_group
 
 
-class RmaRedistributeUpdater(_UpdatesForRedistribute):
+class RedistributeUpdatesCache(object):
 
     """
-    Helper class for redistributing array to new distribution.
-    Calculates sequence of :obj:`mpi_array.distribution.ExtentUpdate`
-    objects which are used to copy elements from
-    remote :samp:`{src}` locales to local :samp:`{dst}` locales.
+    A least recently used cache of the updates calculated for copies between arrays
+    (:obj:`RmaRedistributeUpdater`). Repeated copies between arrays of the same
+    distributions (the same objects), element types and orders reuse the updates.
+
+    The cache holds weak references to the distributions, so it doesn't keep them alive.
+    The entries of a distribution are removed when it is deleted, and an entry is never
+    used for another distribution object.
+    """
+
+    def __init__(self, max_size=32):
+        """
+        Initialise.
+
+        :type max_size: :obj:`int`
+        :param max_size: The maximum number of entries, the least recently used entry
+           is removed when there are more.
+        """
+        self._max_size = max_size
+        self._entries = _collections.OrderedDict()
+
+    def __len__(self):
+        """
+        The number of entries.
+        """
+        return len(self._entries)
+
+    def clear(self):
+        """
+        Removes all entries.
+        """
+        self._entries.clear()
+
+    def remove_entry(self, cache_key, ref):
+        """
+        Removes the entry of :samp:`{cache_key}` if it has the weak reference :samp:`{ref}`
+        (called when the referenced distribution is deleted).
+        """
+        entry = self._entries.get(cache_key, None)
+        if (entry is not None) and ((entry[0] is ref) or (entry[1] is ref)):
+            del self._entries[cache_key]
+
+    def get(self, dst_distrib, src_distrib, key, calc_updates):
+        """
+        Returns the updates for copies from arrays of the :samp:`{src_distrib}`
+        distribution to arrays of the :samp:`{dst_distrib}` distribution. They are
+        calculated (:samp:`{calc_updates}()`) and cached when they are not in the cache.
+
+        :type dst_distrib: :obj:`mpi_array.distribution.Distribution`
+        :param dst_distrib: The distribution of the array which receives the elements.
+        :type src_distrib: :obj:`mpi_array.distribution.Distribution`
+        :param src_distrib: The distribution of the array from which the elements are copied.
+        :type key: :obj:`tuple`
+        :param key: The other (hashable) parameters of the updates, e.g. the element types.
+        :type calc_updates: callable
+        :param calc_updates: Calculates the updates.
+        :rtype: :obj:`object`
+        :return: The updates.
+        """
+        cache_key = (id(dst_distrib), id(src_distrib)) + tuple(key)
+        entry = self._entries.get(cache_key, None)
+        if (entry is not None) and (entry[0]() is dst_distrib) and (entry[1]() is src_distrib):
+            updates = entry[2]
+        else:
+            updates = calc_updates()
+
+            def remove_entry(ref, cache=self, cache_key=cache_key):
+                cache.remove_entry(cache_key, ref)
+
+            entry = \
+                (
+                    _weakref.ref(dst_distrib, remove_entry),
+                    _weakref.ref(src_distrib, remove_entry),
+                    updates
+                )
+            self._entries[cache_key] = entry
+            while len(self._entries) > self._max_size:
+                self._entries.popitem(last=False)
+        self._entries.move_to_end(cache_key)
+        return updates
+
+
+#: The updates of copies between arrays.
+_redistribute_updates_cache = RedistributeUpdatesCache()
+
+
+class RmaRedistributeUpdater(object):
+
+    """
+    Copies the elements of the :samp:`{src}` array to the :samp:`{dst}` array, which can
+    have another distribution. In :meth:`do_update`, the elements of source locales which
+    share processes with the destination locale are copied directly. The others are
+    fetched from the remote source locales with one-sided RMA.
+
+    The updates are calculated for the destination locale of this process only, and the
+    processes of the locale share them (:attr:`updates`).
     """
 
     def __init__(self, dst, src, casting="same_kind"):
         """
+        Initialise.
+
+        :type dst: :obj:`gndarray`
+        :param dst: Array which receives the elements.
+        :type src: :obj:`gndarray`
+        :param src: Array from which the elements are copied.
+        :type casting: :obj:`str`
+        :param casting: See :samp:`{casting}` parameter in :func:`numpy.copyto`.
         """
         self._dst = dst
         self._src = src
         self._casting = casting
-        self._mpi_pair_extent_update_type = _MpiPairExtentUpdate
-        self._max_outstanding_requests = 32 * 32
-        self._min_outstanding_requests_per_proc = 2
-        self._max_ranks_per_inter_locale_sub_group = 128
-        if self._dst.dtype != self._src.dtype:
-            self._mpi_pair_extent_update_type = _MpiPairExtentUpdateDifferentDtypes
+        self._updates = None
 
-        _UpdatesForRedistribute.__init__(
-            self,
-            dst.comms_and_distrib.distribution,
-            src.comms_and_distrib.distribution,
-            peer_rank_translator=RankTranslator(
-                self._dst.locale_comms.peer_comm.group,
-                self._src.locale_comms.peer_comm.group
-            )
-        )
-        self._inter_win = self._src.rma_window_buffer.peer_win
-        self._max_outstanding_requests_per_proc = \
-            _np.max(
-                (
-                    self._min_outstanding_requests_per_proc,
-                    self._max_outstanding_requests // self._max_ranks_per_inter_locale_sub_group
+    def calc_updates(self):
+        """
+        Calculates the updates of this process, its share of the updates of its destination
+        locale (see :meth:`mpi_array.update.MpiUpdatesForRedistribute.create_process_updates`).
+
+        :rtype: :obj:`mpi_array.update.ProcessUpdates`
+        :return: The updates.
+        :raises ValueError: If elements of the destination locale are not in the source
+           distribution (on the processes of that locale only), or if processes of the
+           destination array are not processes of the source array.
+        """
+        dst_group = self._dst.locale_comms.peer_comm.group
+        src_group = self._src.locale_comms.peer_comm.group
+        try:
+            if _np.any(
+                _np.array(
+                    _mpi.Group.Translate_ranks(dst_group, range(dst_group.size), src_group)
                 )
+                ==
+                _mpi.UNDEFINED
+            ):
+                raise ValueError(
+                    "Got a destination array with processes which are not processes of the"
+                    +
+                    " source array."
+                )
+            locale_updates = \
+                _MpiUpdatesForRedistribute(
+                    self._dst.distribution,
+                    self._src.distribution,
+                    dst_dtype=self._dst.dtype,
+                    src_dtype=self._src.dtype,
+                    dst_order=self._dst.order,
+                    src_order=self._src.order,
+                    casting=self._casting,
+                    peer_rank_translator=RankTranslator(dst_group, src_group),
+                    dst_inter_locale_rank=self._dst.this_locale.inter_locale_rank
+                )
+        finally:
+            dst_group.Free()
+            src_group.Free()
+        intra_locale_comm = self._dst.locale_comms.intra_locale_comm
+        return \
+            locale_updates.create_process_updates(
+                intra_locale_rank=intra_locale_comm.rank,
+                intra_locale_size=intra_locale_comm.size,
+                src_inter_locale_rank=self._src.this_locale.inter_locale_rank,
+                src_peer_rank=self._src.locale_comms.peer_comm.rank
             )
-        seed_str = str(2 ** 31)[1:]
-        rank_str = str(self._inter_win.group.rank + 1)
-        seed_str = rank_str + seed_str[len(rank_str):]
-        seed_str = seed_str[0:-len(rank_str)] + rank_str[::-1]
-        self._random_state = _np.random.RandomState(seed=int(seed_str))
 
-    def calc_can_use_existing_src_peer_comm(self):
+    @property
+    def updates(self):
         """
-        Returns :samp:`True` if :samp:`self._src.locale_comms.peer_comm`
-        can be used to redistribute to the distribution of the :samp:`self._dst` array.
-
-        :rtype: :obj:`bool`
-        :return: :samp:`True` if :samp:`self._src.locale_comms.peer_comm` is a super-set
-           of the processes of :samp:`self._dst.locale_comms.peer_comm`
+        The :obj:`mpi_array.update.ProcessUpdates` updates of this process, calculated
+        (:meth:`calc_updates`) when first used, unless they are in the cache
+        (:obj:`RedistributeUpdatesCache`).
         """
-        can_use_existing_src_peer_comm = self._src.locale_comms.peer_comm is not None
-        if self._dst.locale_comms.have_valid_inter_locale_comm:
-            if self._src.locale_comms.peer_comm != _mpi.COMM_NULL:
-                can_use_existing_src_peer_comm = \
+        if self._updates is None:
+            self._updates = \
+                _redistribute_updates_cache.get(
+                    self._dst.distribution,
+                    self._src.distribution,
                     (
-                        (
-                            _mpi.Group.Intersection(
-                                self._dst.locale_comms.inter_locale_comm.group,
-                                self._src.locale_comms.peer_comm.group
-                            ).size
-                            ==
-                            self._dst.locale_comms.inter_locale_comm.group.size
-                        )
-                    )
-        self._dst.rank_logger.debug(
-            "BEG: self._dst_cad.locale_comms.intra_locale_comm.allreduce...")
-        can_use_existing_src_peer_comm = \
-            self._dst.locale_comms.intra_locale_comm.allreduce(
-                can_use_existing_src_peer_comm,
-                _mpi.BAND
-            )
-        self._dst.rank_logger.debug("END: self._dst_cad.locale_comms.intra_locale_comm.allreduce.")
-        self._dst.rank_logger.debug(
-            "can_use_existing_src_peer_comm = %s",
-            can_use_existing_src_peer_comm
-        )
-        return can_use_existing_src_peer_comm
-
-    def create_pair_extent_update(
-        self,
-        dst_extent,
-        src_extent,
-        intersection_extent
-    ):
-        """
-        Factory method which creates sequence of
-        of :obj:`mpi_array.distribution.MpiPairExtentUpdate` objects.
-        """
-        updates = \
-            [
-                self._mpi_pair_extent_update_type(
-                    self._dst.distribution.locale_extents[dst_extent.inter_locale_rank],
-                    self._src.distribution.locale_extents[src_extent.inter_locale_rank],
-                    intersection_extent,
-                    intersection_extent
-                ),
-            ]
-        for update in updates:
-            update.initialise_data_types(
-                dst_dtype=self._dst.dtype,
-                src_dtype=self._src.dtype,
-                dst_order=self._dst.lndarray_proxy.md.order,
-                src_order=self._src.lndarray_proxy.md.order
-            )
-            update.casting = self._casting
-
-        return updates
-
-    def wait_all(self, req_list):
-        """
-        """
-        self._dst.rank_logger.debug(
-            "BEG: Waiting for outstanding rget requests, len(req_list)=%s...",
-            len(req_list)
-        )
-        _mpi.Request.Waitall(req_list)
-        self._dst.rank_logger.debug(
-            "END: Waiting for outstanding rget requests, len(req_list)=%s.",
-            len(req_list)
-        )
+                        self._dst.dtype,
+                        self._src.dtype,
+                        self._dst.order,
+                        self._src.order,
+                        self._casting,
+                        int(self._dst.this_locale.inter_locale_rank)
+                    ),
+                    self.calc_updates
+                )
+        return self._updates
 
     def do_locale_cpy2_update(self):
         """
-        Performs direct copy updates.
+        Performs the direct copy updates of this process.
         """
-        updates = self._dst_cpy2_updates[self._dst.this_locale.inter_locale_rank]
-        my_dst_peer_rank = self._dst.locale_comms.peer_comm.rank
-        my_src_peer_rank = self._src.locale_comms.peer_comm.rank
         src_lndarray = self._src.lndarray_proxy.lndarray
         dst_lndarray = self._dst.lndarray_proxy.lndarray
-        for update in updates:
-            src_translated_peer_ranks = \
-                self._src_translated_peer_ranks[update.src_extent.inter_locale_rank]
-            dst_translated_peer_ranks = \
-                self._dst_translated_peer_ranks[update.dst_extent.inter_locale_rank]
-            if (
-                (
-                    (my_src_peer_rank == update.src_extent.peer_rank)
-                    and
-                    (update.src_extent.peer_rank in dst_translated_peer_ranks)
-                )
-                or
-                (
-                    (my_dst_peer_rank == update.dst_extent.peer_rank)
-                    and
-                    (update.dst_extent.peer_rank in src_translated_peer_ranks)
-                )
-            ):
-                self._dst.rank_logger.debug(
-                    "Copying update: mdpr=%s, mspr=%s\nsrc_t_ranks=%s\ndst_t_ranks=%s\n%s\n%s",
-                    my_dst_peer_rank,
-                    my_src_peer_rank,
-                    src_translated_peer_ranks,
-                    dst_translated_peer_ranks,
-                    update._header_str,
-                    update
-                )
-                update.copyto(dst_lndarray, src_lndarray, casting=self._casting)
+        for update in self.updates.cpy2_updates:
+            self._dst.rank_logger.debug("Copying update:\n%s\n%s", update._header_str, update)
+            update.copyto(dst_lndarray, src_lndarray, casting=self._casting)
 
     def do_locale_rma_update(self):
         """
-        Performs RMA to get elements from remote locales to
-        update the locale extent array.
+        Fetches the elements of the updates of this process from remote locales, with RMA.
+        All the processes of a locale fetch a share of its elements, into the locale array
+        in shared memory. Collective over the :samp:`peer_comm` of the source array when
+        its window is created.
         """
-        can_use_existing_src_peer_comm = self.calc_can_use_existing_src_peer_comm()
-        self._dst.rank_logger.debug(
-            "%s.%s: "
-            +
-            "can_use_existing_src_peer_comm=%s",
-            self.__class__.__name__,
-            "do_locale_rma_update",
-            can_use_existing_src_peer_comm
-        )
-
-        if can_use_existing_src_peer_comm:
-            inter_win = _mpi.WIN_NULL
-            if self._dst.locale_comms.have_valid_inter_locale_comm:
-                inter_win = self._inter_win
-
-            update_executor = \
-                _RmaUpdateExecutor(
-                    inter_win=inter_win,
-                    dst_lndarray=self._dst.lndarray_proxy.lndarray,
-                    src_inter_win_rank_attr="peer_rank",
-                    rank_logger=self._dst.rank_logger
-                )
-
-            # Fetch remote data.
-            updates = self._dst_rget_updates[self._dst.this_locale.inter_locale_rank]
-            update_executor.do_locale_rma_update(updates)
-        else:
-            raise RuntimeError(
-                (
-                    "can_use_existing_src_peer_comm=%s: "
-                    +
-                    "incompatible dst inter_locale_comma and src peer_comm."
-                )
-                %
-                (can_use_existing_src_peer_comm,)
+        # Created on all processes (collective).
+        peer_win = self._src.rma_window_buffer.peer_win
+        update_executor = \
+            _RmaUpdateExecutor(
+                inter_win=peer_win,
+                dst_lndarray=self._dst.lndarray_proxy.lndarray,
+                src_inter_win_rank_attr="peer_rank",
+                rank_logger=self._dst.rank_logger,
+                win_rank=self._src.locale_comms.peer_comm.rank
             )
-        self._dst.locale_comms.intra_locale_comm.barrier()
-
-    def do_locale_update(self):
-        self.do_locale_rma_update()
-        self.do_locale_cpy2_update()
+        update_executor.do_locale_rma_update(self.updates.rget_updates)
 
     def do_update(self):
-        self.barrier()
+        """
+        Copies the elements, collective over the :samp:`peer_comm` of the source array.
+        A first barrier makes sure that the source elements have been written before they
+        are read. A second makes sure that all processes have finished reading the source
+        and writing the destination before any of them returns.
+
+        The direct copies and the fetches write different regions of the destination, so
+        they need no barrier between them.
+
+        :raises ValueError: (on all processes) If elements of the destination are not
+           in the source distribution, or if processes of the destination array are not
+           processes of the source array. Each process calculates the updates of its locale
+           only, the processes agree on the error in the first barrier.
+        """
+        error = None
+        try:
+            self.updates
+        except Exception as e:
+            error = e
+        error = self.barrier(error)
+        if error is not None:
+            try:
+                raise error
+            finally:
+                # The frame shouldn't reference its own exception (a reference cycle).
+                error = None
 
         self._dst.locale_comms.rank_logger.debug(
             "%s: BEG: do_locale_cpy2_update()...", self.__class__.__name__
@@ -546,8 +623,6 @@ class RmaRedistributeUpdater(_UpdatesForRedistribute):
         self._dst.locale_comms.rank_logger.debug(
             "%s: END: do_locale_cpy2_update().", self.__class__.__name__
         )
-
-        self.barrier()
 
         self._dst.locale_comms.rank_logger.debug(
             "%s: BEG: do_locale_rma_update()...", self.__class__.__name__
@@ -559,16 +634,47 @@ class RmaRedistributeUpdater(_UpdatesForRedistribute):
 
         self.barrier()
 
-    def barrier(self):
+    def barrier(self, error=None):
         """
-        MPI barrier.
+        Barrier, collective over the :samp:`peer_comm` of the source array, in which
+        the processes agree on an error (see :func:`mpi_array.comms.agree_on_error`).
+
+        :type error: :samp:`None` or :obj:`Exception`
+        :param error: The error of this process.
+        :rtype: :samp:`None` or :obj:`Exception`
+        :return: The exception to raise on this process, :samp:`None` if no process
+           had an error.
         """
         self._dst.locale_comms.rank_logger.debug(
-            "%s: BEG: self._src.locale_comms.peer_comm.barrier()...", self.__class__.__name__
+            "%s: BEG: barrier of self._src.locale_comms.peer_comm...", self.__class__.__name__
         )
-        self._src.locale_comms.peer_comm.barrier()
+        error = _agree_on_error(self._src.locale_comms.peer_comm, error)
         self._dst.locale_comms.rank_logger.debug(
-            "%s: END: self._src.locale_comms.peer_comm.barrier().", self.__class__.__name__
+            "%s: END: barrier of self._src.locale_comms.peer_comm.", self.__class__.__name__
+        )
+        return error
+
+
+def _check_extent_within(extent, globale_extent):
+    """
+    Raises :obj:`ValueError` if the elements of :samp:`{extent}` (including
+    the halo) are not all within :samp:`{globale_extent}`. Called on all processes
+    before a (collective) fetch, so that they all raise.
+    """
+    if (
+        _np.any(extent.start_h < globale_extent.start_n)
+        or
+        _np.any(extent.stop_h > globale_extent.stop_n)
+    ):
+        raise ValueError(
+            "Got region start=%s, stop=%s which is not within the array, start=%s, stop=%s."
+            %
+            (
+                extent.start_h.tolist(),
+                extent.stop_h.tolist(),
+                globale_extent.start_n.tolist(),
+                globale_extent.stop_n.tolist()
+            )
         )
 
 
@@ -585,24 +691,32 @@ class gndarray(_NDArrayOperatorsMixin):
         lndarray_proxy
     ):
         """
-        Construct, at least one of :samp:{shape} or :samp:`comms_and_distrib` should
-        be specified (i.e. at least one should not be :samp:`None`).
+        Construct from an allocated locale array. Use the creation functions
+        (e.g. :func:`mpi_array.globale_creation.empty`) to create arrays.
 
-        :type comms_and_distrib: :obj:`mpi_array.distribution.Decomposition`
-        :param comms_and_distrib: Array distribution info and used to allocate (possibly)
-           shared memory.
+        :type comms_and_distrib: :obj:`mpi_array.comms.CommsAndDistribution`
+        :param comms_and_distrib: The communicators and distribution of the array.
+        :type rma_window_buffer: :obj:`mpi_array.comms.RmaWindowBuffer`
+        :param rma_window_buffer: The memory and RMA windows of the locale array,
+           freed by :meth:`free`.
+        :type lndarray_proxy: :obj:`mpi_array.locale.LndarrayProxy`
+        :param lndarray_proxy: The locale array, its memory is
+           that of :samp:`{rma_window_buffer}`.
         """
         self = _NDArrayOperatorsMixin.__new__(cls)
         self._comms_and_distrib = comms_and_distrib
         self._rma_window_buffer = rma_window_buffer
         self._lndarray_proxy = lndarray_proxy
         self._halo_updater = None
+        if lndarray_proxy is not None:
+            # The views of the locale array keep this array, which frees the memory, alive.
+            lndarray_proxy.set_memory_owner(self)
 
         return self
 
     def free(self):
         """
-        Collective (all samp:`peer_comm` processes) free of MPI windows (and locale array memory).
+        Collective (all :samp:`peer_comm` processes) free of MPI windows (and locale array memory).
         """
         self._halo_updater = None
         if self._comms_and_distrib is not None:
@@ -616,9 +730,14 @@ class gndarray(_NDArrayOperatorsMixin):
 
     def __del__(self):
         """
-        Calls :meth:`free`.
+        Defers the collective free of the MPI windows to a point which all processes reach
+        (:meth:`mpi_array.comms.RmaWindowBuffer.defer_free`). Garbage collection can happen
+        at different points on different processes. Free explicitly (:meth:`free` or
+        a :samp:`with` statement) to release the memory at once.
         """
-        self.free()
+        rma_window_buffer = getattr(self, "_rma_window_buffer", None)
+        if rma_window_buffer is not None:
+            rma_window_buffer.defer_free()
 
     def __enter__(self):
         """
@@ -628,99 +747,222 @@ class gndarray(_NDArrayOperatorsMixin):
 
     def __exit__(self, type, value, traceback):
         """
-        For use with :samp:`with` contexts.
+        For use with :samp:`with` contexts. Calls :meth:`free` (collective), except
+        when an exception is propagating.
+
+        The other processes may never reach the collective free, so it is skipped, and the
+        exception propagates without waiting. The array is then freed by an
+        explicit :meth:`free`, or after it is garbage collected (see :meth:`__del__`).
         """
-        self.free()
+        if type is None:
+            self.free()
         return False
 
     def __getitem__(self, i):
         """
+        Not implemented yet, raises :obj:`NotImplementedError`.
+        Use :meth:`locale_get` or :meth:`peer_rank_get` to fetch a region of the array.
         """
-        self.rank_logger.debug("__getitem__: i=%s", i)
-        return None
+        raise NotImplementedError(
+            "Indexing a gndarray (index=%r) is not implemented, "
+            "use gndarray.locale_get or gndarray.peer_rank_get to fetch a region."
+            %
+            (i,)
+        )
 
     def __setitem__(self, i, v):
         """
+        Not implemented yet, raises :obj:`NotImplementedError`.
+        Use :meth:`fill`, :func:`copyto` or a ufunc with the :samp:`out` argument
+        to assign elements.
         """
-        self.rank_logger.debug("__setitem__: i=%s, v=%s", i, v)
+        raise NotImplementedError(
+            "Assigning to a gndarray index/slice (index=%r) is not implemented, "
+            "use gndarray.fill, mpi_array.globale.copyto or a ufunc with out=."
+            %
+            (i,)
+        )
 
     def __array_ufunc__(self, *args, **kwargs):
         """
+        Executes a :obj:`numpy.ufunc` which has :obj:`gndarray` arguments (inputs or outputs),
+        see :func:`mpi_array.globale_ufunc.gndarray_array_ufunc`.
         """
         from . import globale_ufunc as _globale_ufunc
         return _globale_ufunc.gndarray_array_ufunc(self, *args, **kwargs)
 
     @property
     def this_locale(self):
+        """
+        The :obj:`mpi_array.comms.ThisLocaleInfo` of this process: the inter-locale rank
+        of its locale and its peer rank.
+        """
         return self._comms_and_distrib.this_locale
 
     @property
     def locale_comms(self):
+        """
+        The :obj:`mpi_array.comms.LocaleComms` of the array: the peer, intra-locale and
+        inter-locale communicators.
+        """
         return self._comms_and_distrib.locale_comms
 
     @property
     def distribution(self):
+        """
+        The :obj:`mpi_array.distribution.Distribution` of the array: the extent of each
+        locale array.
+        """
         return self._comms_and_distrib.distribution
 
     @property
     def comms_and_distrib(self):
+        """
+        The :obj:`mpi_array.comms.CommsAndDistribution` of the array, e.g. to create
+        an array with the same distribution (the :samp:`comms_and_distrib` argument
+        of :func:`mpi_array.globale_creation.empty`).
+        """
         return self._comms_and_distrib
 
     @property
     def rma_window_buffer(self):
+        """
+        The :obj:`mpi_array.comms.RmaWindowBuffer`, the memory and the RMA windows of
+        the locale array.
+        """
         return self._rma_window_buffer
 
     @property
     def lndarray_proxy(self):
+        """
+        The :obj:`mpi_array.locale.LndarrayProxy` of the locale array of this process.
+        It has views of the locale array and of the tile of this process.
+        """
         return self._lndarray_proxy
 
     @property
     def ndim(self):
+        """
+        The number of dimensions of the array, :samp:`len({self}.shape)`.
+        """
         return len(self.shape)
 
     @property
     def num_locales(self):
         """
+        The number of locales over which the array is distributed.
         """
         return self._comms_and_distrib.locale_comms.num_locales
 
     @property
     def shape(self):
-        return self._comms_and_distrib.distribution.globale_extent.shape_n
+        """
+        The globale shape of the array, a :obj:`tuple` of :obj:`int`.
+        """
+        return tuple(int(s) for s in self._comms_and_distrib.distribution.globale_extent.shape_n)
 
     @property
     def dtype(self):
+        """
+        The :obj:`numpy.dtype` of the elements of the array.
+        """
         return self._lndarray_proxy.dtype
 
     @property
     def order(self):
+        """
+        The memory layout of the locale arrays, :samp:`'C'` (only C order is implemented).
+        """
         return self._lndarray_proxy.md.order
 
     @property
     def view_n(self):
+        """
+        View of the locale array without the halo. Views, and the arrays of their type made
+        from them, keep this array alive: its memory isn't freed while they exist. Views
+        are invalid after an explicit :meth:`free`.
+
+        Processes can release their views at different points. For example,
+        :samp:`numpy.ascontiguousarray({view})` makes a view or a copy, depending on the
+        layout of the tile of the process. The memory is freed when all processes have
+        released the array (see :obj:`mpi_array.comms.DeferredFrees`).
+        """
         return self._lndarray_proxy.view_n
 
     @property
     def view_h(self):
+        """
+        View of the locale array including the halo, see :attr:`view_n`.
+        """
         return self._lndarray_proxy.view_h
 
     @property
     def rank_view_n(self):
+        """
+        View of the tile of this process without the halo, see :attr:`view_n`.
+        Its globale indices are :attr:`rank_globale_slice_n`.
+        """
         return self._lndarray_proxy.rank_view_n
 
     @property
     def rank_view_h(self):
+        """
+        View of the tile of this process including the halo, see :attr:`view_n`.
+        Its globale indices are :attr:`rank_globale_slice_h`.
+        """
         return self._lndarray_proxy.rank_view_h
+
+    @property
+    def rank_globale_slice_n(self):
+        """
+        The globale indices of the tile of this process, without the halo: a :obj:`tuple`
+        with a :obj:`slice` for each axis. Not collective.
+
+        The view :attr:`rank_view_n` holds the elements at these indices. For example,
+        a process copies its tile from a :obj:`numpy.ndarray` of the globale shape
+        with :samp:`{a}.rank_view_n[...] = {image}[{a}.rank_globale_slice_n]`.
+        The tuple is empty for a 0-d array.
+        """
+        return self._rank_globale_slice(self._lndarray_proxy.rank_view_slice_n)
+
+    @property
+    def rank_globale_slice_h(self):
+        """
+        The globale indices of the tile of this process, including the halo,
+        see :attr:`rank_globale_slice_n`. The view :attr:`rank_view_h` holds the elements
+        at these indices, once :meth:`update` has copied the halos.
+        """
+        return self._rank_globale_slice(self._lndarray_proxy.rank_view_slice_h)
+
+    def _rank_globale_slice(self, locale_slice):
+        """
+        Returns the globale indices of :samp:`{locale_slice}`, a :obj:`tuple` of slices of
+        the locale array, as slices of :obj:`int`. A locale without elements has no tiles:
+        its tile views are views of the whole locale array, which is empty. The returned
+        slices are then those of the whole locale array, with the shape of the views.
+        """
+        proxy = self._lndarray_proxy
+        if len(locale_slice) < proxy.lndarray.ndim:
+            locale_slice = tuple(slice(0, n) for n in proxy.lndarray.shape)
+        return \
+            tuple(
+                slice(int(s.start), int(s.stop))
+                for s in proxy.locale_extent.locale_to_globale_slice_h(locale_slice)
+            )
 
     @property
     def rank_logger(self):
         """
+        A :obj:`logging.Logger` for messages from all the processes
+        (see :attr:`mpi_array.comms.LocaleComms.rank_logger`).
         """
         return self._comms_and_distrib.locale_comms.rank_logger
 
     @property
     def root_logger(self):
         """
+        A :obj:`logging.Logger` for messages from the root process of the peer communicator
+        (see :attr:`mpi_array.comms.LocaleComms.root_logger`).
         """
         return self._comms_and_distrib.locale_comms.root_logger
 
@@ -732,6 +974,9 @@ class gndarray(_NDArrayOperatorsMixin):
 
     def intra_locale_barrier(self):
         """
+        Waits until all the processes of the locale of this process have called it, a
+        barrier over the :samp:`intra_locale_comm`. Use it, for example, after writing
+        the locale array and before other processes of the locale read it.
         """
         self.rank_logger.debug(
             "BEG: self.comms_and_distrib.locale_comms.intra_locale_comm.barrier()..."
@@ -743,6 +988,9 @@ class gndarray(_NDArrayOperatorsMixin):
 
     def inter_locale_barrier(self):
         """
+        Barrier of the inter-locale processes (one process of each locale, collective over
+        the :samp:`inter_locale_comm`), the other processes return at once.
+        See :meth:`locale_get`.
         """
         if self.comms_and_distrib.locale_comms.have_valid_inter_locale_comm:
             self.rank_logger.debug(
@@ -755,14 +1003,19 @@ class gndarray(_NDArrayOperatorsMixin):
 
     @property
     def halo_updater(self):
+        """
+        The :obj:`PerAxisRmaHaloUpdater` which updates the halos of the locale array
+        (created when first used), see :meth:`update`.
+        """
         if self._halo_updater is None:
             self._halo_updater = \
                 PerAxisRmaHaloUpdater(
-                    locale_extents=self.distribution.locale_extents,
+                    distribution=self.distribution,
                     dtype=self.dtype,
                     order=self.order,
                     inter_locale_win=self.rma_window_buffer.inter_locale_win,
-                    dst_buffer=self.lndarray_proxy.lndarray
+                    dst_buffer=self.lndarray_proxy.lndarray,
+                    inter_locale_rank=self.this_locale.inter_locale_rank
                 )
             self._halo_updater.rank_logger = self.rank_logger
             self._halo_updater.root_logger = self.root_logger
@@ -771,9 +1024,20 @@ class gndarray(_NDArrayOperatorsMixin):
 
     def update(self):
         """
+        Updates the halo (ghost) elements of the locale arrays with the elements of the
+        neighbouring locales, collective over the :samp:`peer_comm`. The inter-locale
+        processes fetch the halos with one-sided RMA, an axis at a time.
+
+        It synchronises: the processes may write the elements until they call it, and
+        again once it returns. When it returns, the halo of each tile holds the elements
+        of the neighbouring tiles. With one locale, there are no halos to fetch.
+        The processes of the locale still wait for each other, because they read
+        each other's tiles.
         """
-        # If running on single locale then there are no halos to update.
-        if self.comms_and_distrib.locale_comms.num_locales > 1:
+        if self.comms_and_distrib.locale_comms.num_locales == 1:
+            # The halos of the tiles are elements of the other tiles, in shared memory.
+            self.intra_locale_barrier()
+        else:
             rank_logger = self.comms_and_distrib.locale_comms.rank_logger
             # Only communicate data between the ranks
             # of self.comms_and_distrib.locale_comms.inter_locale_comm
@@ -791,6 +1055,18 @@ class gndarray(_NDArrayOperatorsMixin):
             self.intra_locale_barrier()
 
     def calculate_copyfrom_updates(self, src, casting="same_kind"):
+        """
+        Returns the :obj:`RmaRedistributeUpdater` which copies the elements of :samp:`{src}`
+        to this array (see :meth:`copyfrom`). It calculates the updates when they are
+        first used.
+
+        :type src: :obj:`gndarray`
+        :param src: Array from which the elements are copied.
+        :type casting: :obj:`str`
+        :param casting: See :samp:`{casting}` parameter in :func:`numpy.copyto`.
+        :rtype: :obj:`RmaRedistributeUpdater`
+        :return: The updater.
+        """
         return \
             RmaRedistributeUpdater(
                 self,
@@ -800,13 +1076,20 @@ class gndarray(_NDArrayOperatorsMixin):
 
     def copyfrom(self, src, casting="same_kind"):
         """
-        Copy the elements of the :samp:`{src}` array to corresponding elements of
-        the :samp:`{self}` array.
+        Copies the elements of the :samp:`{src}` array to the same globale indices of
+        the :samp:`{self}` array. Collective over the :samp:`peer_comm` of :samp:`{src}`.
+        The arrays can have different distributions and dtypes.
+
+        It synchronises: the processes may write :samp:`{src}` until they call it. Once it
+        returns, they may read the elements of :samp:`{self}`, or write :samp:`{src}`.
 
         :type src: :obj:`gndarray`
-        :param src: Global array from which elements are copied.
+        :param src: Globale array from which elements are copied.
         :type casting: :obj:`str`
         :param casting: See :samp:`{casting}` parameter in :func:`numpy.copyto`.
+        :raises ValueError: If :samp:`{src}` isn't a :obj:`gndarray`, or (on all processes)
+           if elements of :samp:`{self}` are not elements of :samp:`{src}`
+           (see :meth:`RmaRedistributeUpdater.do_update`).
         """
 
         if not isinstance(src, gndarray):
@@ -818,6 +1101,14 @@ class gndarray(_NDArrayOperatorsMixin):
         redistribute_updater.do_update()
 
     def all(self, **unused_kwargs):
+        """
+        Returns :samp:`True` if all the elements (excluding the halos) are true, the same
+        on all processes (collective over the :samp:`peer_comm`). Reductions along axes
+        aren't implemented: the keyword arguments (e.g. :samp:`axis`) are ignored.
+
+        :rtype: :obj:`bool`
+        :return: Whether all the elements are true.
+        """
         return \
             self.locale_comms.peer_comm.allreduce(
                 bool(self.lndarray_proxy.rank_view_n.all()),
@@ -845,6 +1136,15 @@ class gndarray(_NDArrayOperatorsMixin):
         self.intra_locale_barrier()
 
     def copy(self, order='C'):
+        """
+        Returns a copy of the array, with the same distribution (collective, see
+        :func:`mpi_array.globale_creation.empty_like`).
+
+        :type order: :samp:`{'C', 'K', 'A'}`
+        :param order: Only C order is implemented, see :func:`mpi_array.locale.check_order`.
+        :rtype: :obj:`gndarray`
+        :return: The copy, including the halo elements.
+        """
         from . import globale_creation as _globale_creation
 
         ary_out = _globale_creation.empty_like(self, order=order)
@@ -893,7 +1193,7 @@ class gndarray(_NDArrayOperatorsMixin):
             lstart = locale_extent.globale_to_locale_h(dst_extent.start_h)
             lstop = lstart + shape
             slc = tuple(_builtin_slice(lstart[a], lstop[a]) for a in range(locale_extent.ndim))
-            locale_ary = self.lndarray_proxy.lndarray[slc]
+            locale_ary = self.lndarray_proxy[slc]
 
         return locale_ary, dst_extent
 
@@ -905,15 +1205,35 @@ class gndarray(_NDArrayOperatorsMixin):
 
     def locale_get(self, slice=None, start=None, stop=None, halo=0):
         """
-        Collective over :samp:`{self}.comms.intra_locale_comm` to
-        get a portion of the globale array. Returns a view from the
-        locale extent of the array if possible, otherwise allocates
-        shared memory and performs one-sided RMA to fetch data from
-        remote locales.
+        Gets a region of the globale array, collective over
+        :samp:`{self}.locale_comms.intra_locale_comm`. Returns a view of the locale array if
+        it holds the region. Otherwise, allocates shared memory
+        (a :obj:`mpi_array.locale.win_lndarray`) and fetches the elements from remote
+        locales with one-sided RMA.
+
+        Free the allocated array with its :samp:`free` method, collective over the
+        intra-locale communicator, when it is no longer needed. Raises :obj:`ValueError`
+        if the region is not within the array.
+
+        Either result keeps this array alive (its memory isn't freed after garbage
+        collection while the result exists). A fetched result which is garbage collected
+        is freed when all the processes of the locale have released it
+        (see :obj:`mpi_array.comms.DeferredFrees`).
+
+        Synchronisation is the caller's responsibility (the :obj:`numpy.ufunc`
+        implementation in :mod:`mpi_array.globale_ufunc` does this):
+
+        - before the fetch, the remote locales must have finished writing the requested
+          elements, e.g. call :meth:`inter_locale_barrier` (all locales) after writing;
+        - the remote locales must not overwrite the elements until every locale has
+          finished fetching. For example, call :meth:`inter_locale_barrier` and
+          then :meth:`intra_locale_barrier` (all locales) after fetching. So the other
+          processes of each locale wait as well.
         """
         locale_ary, dst_extent = self.get_view(slice=slice, start=start, stop=stop, halo=halo)
         if locale_ary is None:
             # Need to fetch remote data
+            _check_extent_within(dst_extent, self.distribution.globale_extent)
 
             if not self.rma_window_buffer.inter_locale_win_initialised:
                 raise ValueError(
@@ -933,6 +1253,7 @@ class gndarray(_NDArrayOperatorsMixin):
                     dtype=self.dtype,
                     comm=self.locale_comms.intra_locale_comm
                 )
+            locale_ary._fetched_from = self
 
             if self.locale_comms.have_valid_inter_locale_comm:
                 # Calculate the update objects which indicate where to fetch the data.
@@ -949,7 +1270,8 @@ class gndarray(_NDArrayOperatorsMixin):
                         inter_win=self.rma_window_buffer.inter_locale_win,
                         dst_lndarray=locale_ary,
                         src_inter_win_rank_attr="inter_locale_rank",
-                        rank_logger=self.rank_logger
+                        rank_logger=self.rank_logger,
+                        win_rank=self.locale_comms.inter_locale_comm.rank
                     )
                 # Perform the updates, copy locale array data to locale_ary first.
                 updates = update_calculator._dst_cpy2_updates[dst_extent.inter_locale_rank]
@@ -966,14 +1288,24 @@ class gndarray(_NDArrayOperatorsMixin):
 
     def peer_rank_get(self, slice=None, start=None, stop=None, halo=0):
         """
-        Non-collective, one-sided fetch of data to this peer rank process.
-        Returns a view from the locale extent of the array if possible,
-        otherwise allocates non-shared memory and performs one-sided RMA
-        to fetch data from remote locales.
+        Fetches a region of the globale array to this process, one-sided: not collective.
+        Returns a view of the locale array if it holds the region. Otherwise, allocates
+        memory for this process only (a :obj:`mpi_array.locale.win_lndarray`) and fetches
+        the elements from remote locales with one-sided RMA.
+
+        Free the allocated array with its :samp:`free` method when it is no longer needed.
+        Raises :obj:`ValueError` if the region is not within the array. Either result keeps
+        this array alive.
+
+        Synchronisation is the caller's responsibility. The processes which write the
+        requested elements must finish before the fetch, and not overwrite them until it
+        has finished. For example, call a :samp:`peer_comm` barrier
+        (:samp:`{self}.locale_comms.peer_comm.barrier()`) after writing and after fetching.
         """
         locale_ary, dst_extent = self.get_view(slice=slice, start=start, stop=stop, halo=halo)
         if locale_ary is None:
             # Need to fetch remote data
+            _check_extent_within(dst_extent, self.distribution.globale_extent)
 
             if not self.rma_window_buffer.peer_win_initialised:
                 raise ValueError(
@@ -991,6 +1323,7 @@ class gndarray(_NDArrayOperatorsMixin):
                     dtype=self.dtype,
                     comm=_mpi.COMM_SELF
                 )
+            locale_ary._fetched_from = self
 
             update_calculator = \
                 _MpiUpdatesForGet(
@@ -1005,7 +1338,8 @@ class gndarray(_NDArrayOperatorsMixin):
                     inter_win=self.rma_window_buffer.peer_win,
                     dst_lndarray=locale_ary,
                     src_inter_win_rank_attr="peer_rank",
-                    rank_logger=self.rank_logger
+                    rank_logger=self.rank_logger,
+                    win_rank=self.locale_comms.peer_comm.rank
                 )
             # Perform the updates, copy locale array data to locale_ary first.
             updates = update_calculator._dst_cpy2_updates[dst_extent.inter_locale_rank]
@@ -1037,9 +1371,9 @@ def copyto(dst, src, casting="same_kind", **kwargs):
     the :samp:`dst` array.
 
     :type dst: :obj:`gndarray`
-    :param dst: Global array which receives elements.
+    :param dst: Globale array which receives elements.
     :type src: :obj:`gndarray`
-    :param src: Global array from which elements are copied.
+    :param src: Globale array from which elements are copied.
     :type casting: :obj:`str`
     :param casting: See :samp:`{casting}` parameter in :func:`numpy.copyto`.
     """

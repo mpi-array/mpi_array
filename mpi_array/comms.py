@@ -20,6 +20,9 @@ Classes
    CommsAndDistribution - Tuple with :obj:`LocaleComms` and :obj:`Distribution`.
    ThisLocaleInfo - The inter_locale_comm inter_locale_rank and corresponding peer_comm peer_rank.
    RmaWindowBuffer - Container for locale array buffer and associated RMA windows.
+   DeferredFrees - Frees MPI windows at points which all processes reach.
+   WindowFree - Frees an MPI window, deferred when its owner is garbage collected.
+   CommsCache - Cache of communicators (and associated info), by key.
 
 Factory Functions
 =================
@@ -37,6 +40,24 @@ Factory Functions
    create_single_locale_distribution - Creating :obj:`SingleLocaleDistribution` instances.
    create_distribution - Factory function for creating :obj:`Distribution` instances.
 
+Functions
+=========
+
+.. autosummary::
+   :toctree: generated/
+
+   agree_on_error - Processes agree on an error, so that they all raise.
+   get_canonical_dims - The number of blocks along each axis of a partition.
+   flush_shared_memory_channels - Processes the messages between the processes of a node.
+   get_shared_memory_comm - The communicator of the processes of a node.
+   get_win_memory - The memory of an MPI window.
+   can_free_in_del - Whether MPI windows can be freed.
+   reshape_comms_distribution - The communicators and distribution for a new shape.
+   shape_squeeze - Removes the ones from a shape.
+   check_distrib_type - Checks a distribution type.
+   check_locale_type - Checks a locale type.
+   mpi_version - The MPI API version.
+
 
 Attributes
 ==========
@@ -50,14 +71,16 @@ Attributes
    DT_SLAB
    DT_CLONED
    DT_SINGLE_LOCALE
+   deferred_frees
 
 
 """
 from __future__ import absolute_import
 from .license import license as _license, copyright as _copyright, version as _version
 
+import atexit as _atexit
+import weakref as _weakref
 import sys as _sys
-import copy as _copy
 import mpi4py.MPI as _mpi
 import numpy as _np
 import collections as _collections
@@ -68,6 +91,7 @@ from . import logging as _logging
 from .distribution import BlockPartition, ClonedDistribution, SingleLocaleDistribution
 from .utils import log_shared_memory_alloc as _log_shared_memory_alloc
 from .utils import log_memory_alloc as _log_memory_alloc
+from .utils import LruCache as _LruCache
 
 __author__ = "Shane J. Latham"
 __license__ = _license()
@@ -97,16 +121,16 @@ class CommsCache(object):
         Construct cache.
         """
         self._lookup = []
+        self._dict = dict()
         self._rank_logger = \
             _logging.get_rank_logger(str(__name__ + "." + self.__class__.__name__))
 
     @property
     def lookup(self):
         """
-        The :obj:`list` of cached items. Each entry is
-        a pair :samp:`(comms_tuple, obj)` where the *key* :samp:`comms_tuple` is
-        a sequence of :obj:`mpi4py.MPI.Comm` objects and :samp:`obj` is
-        the *value* associated with this *key*.
+        The :obj:`list` of cached items. Each entry is a pair :samp:`(comms_tuple, obj)`.
+        The *key* :samp:`comms_tuple` is a sequence of :obj:`mpi4py.MPI.Comm` objects,
+        and :samp:`obj` is the *value* stored for this key.
         """
         return self._lookup
 
@@ -115,6 +139,26 @@ class CommsCache(object):
         Clears the cache.
         """
         self._lookup = []
+        self._dict = dict()
+
+    def create_hashable_key(self, key):
+        """
+        Returns a hashable key, equal for keys whose elements are all equal
+        (see :meth:`create_key_equality_tuple`). It compares :obj:`mpi4py.MPI.Comm`
+        and :samp:`None` elements by object identity, and the others by value.
+
+        :type key: :obj:`tuple`
+        :param key: A look-up key.
+        :rtype: :obj:`tuple`
+        :return: The hashable key.
+        """
+        return \
+            tuple(
+                ("id", id(k))
+                if (k is None) or isinstance(k, _mpi.Comm) else
+                ("value", tuple(_np.asanyarray(k).ravel().tolist()))
+                for k in key
+            )
 
     def create_key_equality_tuple(self, key0, key1):
         """
@@ -178,20 +222,15 @@ class CommsCache(object):
            or :samp:`None` if the key :samp:`{key}` is not found.
         """
         value = None
-        for i in range(len(self._lookup)):
-            current_key = self._lookup[i][0]
-            if (
-                (len(current_key) == len(key))
-                and
-                _np.all(self.create_key_equality_tuple(key, current_key))
-            ):
-                value = self._lookup[i][1]
+        entry = self._dict.get(self.create_hashable_key(key), None)
+        if entry is not None:
+            current_key, value = entry
+            if value.rank_logger.isEnabledFor(_logging.DEBUG):
                 value.rank_logger.debug(
                     "key:\n%s matched existing key:\n%s, value=\n%s\n%s",
                     key, current_key, value, self.create_key_equality_tuple(key, current_key)
                 )
-                break
-        if value is None:
+        else:
             self._rank_logger.debug("No match for:\n%s", (key,))
         return value
 
@@ -212,21 +251,21 @@ class CommsCache(object):
                 (key, existing_value)
             )
         self._lookup.append((key, value))
+        self._dict[self.create_hashable_key(key)] = (key, value)
 
 
 ThisLocaleInfo = _collections.namedtuple("ThisLocaleInfo", ["inter_locale_rank", "peer_rank"])
-if (_sys.version_info[0] >= 3) and (_sys.version_info[1] >= 5):
-    ThisLocaleInfo.__doc__ = \
-        """
-       Pair of communicator rank values :samp:`(inter_locale_rank, peer_rank)` which
-       indicates that the rank :samp:`inter_locale_rank` of the :samp:`inter_locale_comm`
-       communicator corresponds to the :samp:`peer_rank` rank of the :samp:`peer_comm`
-       communicator.
-       """
-    ThisLocaleInfo.inter_locale_rank.__doc__ = \
-        "A :obj:`int` indicating the rank of :samp:`inter_locale_comm` communicator."
-    ThisLocaleInfo.peer_rank.__doc__ = \
-        "A :obj:`int` indicating the rank of :samp:`peer_comm` communicator."
+ThisLocaleInfo.__doc__ = \
+    """
+   Pair of communicator rank values :samp:`(inter_locale_rank, peer_rank)` which
+   indicates that the rank :samp:`inter_locale_rank` of the :samp:`inter_locale_comm`
+   communicator corresponds to the :samp:`peer_rank` rank of the :samp:`peer_comm`
+   communicator.
+   """
+ThisLocaleInfo.inter_locale_rank.__doc__ = \
+    "A :obj:`int` indicating the rank of :samp:`inter_locale_comm` communicator."
+ThisLocaleInfo.peer_rank.__doc__ = \
+    "A :obj:`int` indicating the rank of :samp:`peer_comm` communicator."
 
 
 class RmaWindowBuffer(object):
@@ -262,6 +301,36 @@ class RmaWindowBuffer(object):
         self._inter_locale_comm = inter_locale_comm
         self._root_logger = root_logger
         self._rank_logger = rank_logger
+        self._registration = None
+        if peer_comm is not None:
+            self._registration = deferred_frees.register(self, peer_comm)
+            # All the processes of the peer communicator create the buffer (see register).
+            # Its node communicator is created now, collectively, for when the windows are
+            # freed (see free).
+            get_shared_memory_comm(peer_comm)
+
+    def defer_free(self):
+        """
+        Defers the collective free of the windows to a point which all the processes
+        of :attr:`peer_comm` reach, see :obj:`DeferredFrees`. Called when the owner of the
+        buffer is garbage collected, which can happen at different points on different
+        processes.
+
+        No MPI calls, except that the windows of a single process are freed at once. Does
+        nothing if the windows are already freed.
+        """
+        if getattr(self, "_registration", None) is not None:
+            if self._peer_comm.size == 1:
+                if can_free_in_del():
+                    self.free()
+            else:
+                deferred_frees.defer(self, self._registration)
+
+    def __del__(self):
+        """
+        Defers the free of the windows (:meth:`defer_free`).
+        """
+        self.defer_free()
 
     @property
     def root_logger(self):
@@ -388,7 +457,7 @@ class RmaWindowBuffer(object):
 
         .. seealso: :attr:`intra_locale_win_memory`
         """
-        return _np.array(self.intra_locale_win_memory, dtype='B', copy=False)
+        return _np.frombuffer(self.intra_locale_win_memory, dtype='B')
 
     def create_inter_locale_win(self):
         """
@@ -397,8 +466,8 @@ class RmaWindowBuffer(object):
 
         :rtype: :obj:`mpi4py.MPI.Win`
         :return: Newly created window exposing the :attr:`buffer` memory.
-           Returns :attr:`mpi4py.MPI.WIN_NULL` on processes which
-           have :attr:`inter_locale_comm` equal to :attr:`mpi4py.MPI.COMM_NULL`.
+           Returns :obj:`mpi4py.MPI.WIN_NULL` on processes which
+           have :attr:`inter_locale_comm` equal to :obj:`mpi4py.MPI.COMM_NULL`.
         """
         inter_locale_win = _mpi.WIN_NULL
         if (self._inter_locale_comm != _mpi.COMM_NULL) and (self._inter_locale_comm is not None):
@@ -425,7 +494,9 @@ class RmaWindowBuffer(object):
             peer_buffer_nbytes = len(self.intra_locale_win_memory)
         else:
             peer_buffer_nbytes = 0
-            peer_buffer = None
+            # Zero-length buffer (Win.Create(None) fails with MPI_ERR_WIN
+            # on some MPI implementations, e.g. Open MPI 5 with mpi4py 4).
+            peer_buffer = bytearray(0)
 
         self.rank_logger.debug(
             "BEG: Win.Create for self.peer_comm, buffer.nbytes=%s...",
@@ -473,12 +544,21 @@ class RmaWindowBuffer(object):
 
     def free(self):
         """
-        Free MPI windows and associated buffer memory.
+        Frees the MPI windows and their memory, collective over :attr:`peer_comm`.
+        Before freeing the inter-locale and peer windows, the processes of a node flush the
+        messages between them (:func:`flush_shared_memory_channels`). The inter-locale
+        processes flush them before freeing the inter-locale window, and all the processes
+        before freeing the peer window.
         """
+        if self._registration is not None:
+            deferred_frees.unregister(self._registration)
+            self._registration = None
         if (self._inter_locale_win != _mpi.WIN_NULL) and (self._inter_locale_win is not None):
+            flush_shared_memory_channels(self._peer_comm, self._inter_locale_comm)
             self._inter_locale_win.Free()
             self._inter_locale_win = _mpi.WIN_NULL
         if (self._peer_win != _mpi.WIN_NULL) and (self._peer_win is not None):
+            flush_shared_memory_channels(self._peer_comm)
             self._peer_win.Free()
             self._peer_win = _mpi.WIN_NULL
         if self._intra_locale_win != _mpi.WIN_NULL:
@@ -499,11 +579,10 @@ LocaleCommsInfo = \
             "root_logger"
         ]
     )
-if (_sys.version_info[0] >= 3) and (_sys.version_info[1] >= 5):
-    LocaleCommsInfo.__doc__ = \
-        """
-        Communicators associated with a locale.
-        """
+LocaleCommsInfo.__doc__ = \
+    """
+    Communicators associated with a locale.
+    """
 
 _comms_info_cache = CommsCache()
 
@@ -551,9 +630,9 @@ def create_locale_comms_info(
             !=
             0
         ):
-            # Collect the inconsistent inter-locale-rank to intra-locale-rank
-            # translations so that all peer_comm ranks can raise a ValueError
-            # (i.e. avoid only raising ValueError on some inter_locale_comm ranks)
+            # Collect the inconsistent translations of inter-locale ranks to intra-locale
+            # ranks. Then all the peer_comm processes raise the ValueError, not only some
+            # of the inter_locale_comm processes.
             bad_inter_rank_to_intra_rank = \
                 (
                     (
@@ -602,9 +681,8 @@ def create_locale_comms_info(
                 )
             )
         ):
-            # If all locales have the same intra_locale_comm.size,
-            # then just use a 2D numpy.ndarray of 'int64' elements
-            # (rather than an 1D array of variable-length 'object' elements
+            # If all locales have the same intra_locale_comm.size, use a 2-D array of
+            # int64, not a 1-D array of variable-length object elements.
             num_peer_ranks_per_locale = len(peer_ranks_per_locale[0])
             peer_ranks_per_locale = \
                 _np.array(peer_ranks_per_locale.tolist(), dtype="int64")
@@ -626,6 +704,7 @@ def create_locale_comms_info(
     if len(bad_inter_rank_to_intra_rank) > 0:
         raise ValueError(
             "Got invalid inter_locale_comm rank to intra_locale_comm rank translation:\n"
+            +
             "\n".join(
                 (
                     (
@@ -671,11 +750,13 @@ def get_locale_comms_info(
     inter_locale_comm=None
 ):
     """
-    Finds or creates a :obj:`LocaleCommsInfo` associated with
-    the specified communicators. Collective over :samp:`{peer_comm}`.
-    """
-    global _comms_info_cache
+    Finds or creates the :obj:`LocaleCommsInfo` of the given communicators. Collective
+    over :samp:`{peer_comm}`. The cache compares the communicators by object, so the
+    processes of a locale must pass the same ones.
 
+    If some processes pass a communicator and the others :samp:`None`, only some of them
+    can hit the cache. The collective creation of the communicators then doesn't match.
+    """
     key = (peer_comm, intra_locale_comm, inter_locale_comm)
     comms_info = _comms_info_cache.find(key)
     if comms_info is None:
@@ -708,6 +789,413 @@ def get_win_memory(win):
     return buffer
 
 
+#: Set at exit by :func:`_check_mpi4py_abort`, see :func:`can_free_in_del`.
+_mpi4py_aborts = False
+
+
+def _check_mpi4py_abort():
+    """
+    Called at exit (by an :mod:`atexit` function, before the interpreter shuts down and
+    before mpi4py finalizes, or aborts, MPI). Records whether mpi4py is going to abort the
+    MPI job. It aborts when the program was launched with :samp:`python -m mpi4py` and is
+    exiting because of an unhandled exception.
+    """
+    global _mpi4py_aborts
+    unhandled_exception = \
+        (getattr(_sys, "last_exc", None) is not None) \
+        or \
+        (getattr(_sys, "last_value", None) is not None)
+    main_spec = getattr(_sys.modules.get("__main__"), "__spec__", None)
+    launched_with_mpi4py = \
+        (main_spec is not None) and (main_spec.name in ("mpi4py.__main__", "mpi4py.run"))
+    _mpi4py_aborts = unhandled_exception and launched_with_mpi4py
+
+
+def can_free_in_del():
+    """
+    Returns :samp:`False` if MPI windows must not be freed: MPI is finalized, or mpi4py
+    will abort the MPI job. It aborts when launched with :samp:`python -m mpi4py` and
+    exiting because of an unhandled exception. The other processes may never make the
+    collective call, and waiting for them would stop the abort.
+
+    In other cases, the windows which are still allocated at exit are freed
+    (see :obj:`DeferredFrees`). They must not be left to :func:`mpi4py.MPI.Finalize`.
+    MPI implementations, such as Open MPI 5, can free them in a different order on
+    different processes, which deadlocks.
+
+    :rtype: :obj:`bool`
+    :return: :samp:`True` if windows can be freed.
+    """
+    return (not _mpi4py_aborts) and (not _mpi.Is_finalized())
+
+
+#: The node communicators of :func:`get_shared_memory_comm`, by :samp:`id` of the
+#: communicator (with a reference to it).
+_shared_memory_comms = dict()
+
+#: The ranks of the processes of a sub-communicator which share the memory of this
+#: process. They are ranks in the node communicator of a communicator, see
+#: :func:`flush_shared_memory_channels`. By :samp:`id` of both, with references to them.
+_shared_memory_ranks = dict()
+
+
+def get_shared_memory_comm(comm):
+    """
+    Returns the communicator of the processes of :samp:`{comm}` which share the memory of
+    this process (node), a communicator of the library. It is created
+    by :samp:`{comm}.Split_type(COMM_TYPE_SHARED)` when this is first called
+    for :samp:`{comm}` (collective over :samp:`{comm}`), and cached.
+
+    :type comm: :obj:`mpi4py.MPI.Comm`
+    :param comm: The communicator.
+    :rtype: :obj:`mpi4py.MPI.Comm`
+    :return: The node communicator.
+    """
+    key = id(comm)
+    entry = _shared_memory_comms.get(key, None)
+    if entry is None:
+        entry = (comm, comm.Split_type(_mpi.COMM_TYPE_SHARED, key=comm.rank))
+        _shared_memory_comms[key] = entry
+    return entry[1]
+
+
+def flush_shared_memory_channels(comm, sub_comm=None):
+    """
+    Waits until this process has processed the messages which the other processes of its
+    node sent it. Each process exchanges a message with every other process
+    of :samp:`{comm}` (or of :samp:`{sub_comm}`) on its node. Shared memory transports
+    deliver the messages of a pair of processes in order, so the earlier messages are
+    processed first.
+
+    A barrier doesn't involve every pair of processes, so it doesn't do this. The messages
+    go over the node communicator of :samp:`{comm}` (see :func:`get_shared_memory_comm`).
+
+    Collective over :samp:`{comm}`, or over :samp:`{sub_comm}`, a communicator of some of
+    the processes of :samp:`{comm}`. With :samp:`{sub_comm}`, only some processes
+    of :samp:`{comm}` call this, so it can't create the node communicator. Nothing is
+    exchanged if that doesn't exist.
+
+    Called before freeing the windows of one-sided communication. A shared memory transport
+    can lack access to the memory of other processes, for example without permission to
+    trace them. Open MPI 5.0 then emulates one-sided communication with messages, and
+    messages which arrived after their window was freed crashed it.
+
+    No node communicator is split from a sub-communicator. With Open MPI 5.0.8 on a
+    cluster, splitting the inter-locale communicators of arrays (which span several nodes)
+    made :func:`mpi4py.MPI.Finalize` abort.
+
+    :type comm: :obj:`mpi4py.MPI.Comm`
+    :param comm: The communicator of the processes (the peer communicator of an array).
+    :type sub_comm: :samp:`None` or :obj:`mpi4py.MPI.Comm`
+    :param sub_comm: The communicator of a window of some of the processes of :samp:`{comm}`
+       (e.g. the inter-locale communicator of an array).
+    """
+    if sub_comm is None:
+        node_comm = get_shared_memory_comm(comm)
+        ranks = range(node_comm.size)
+    else:
+        entry = _shared_memory_comms.get(id(comm), None)
+        if entry is None:
+            return
+        node_comm = entry[1]
+        key = (id(comm), id(sub_comm))
+        entry = _shared_memory_ranks.get(key, None)
+        if entry is None:
+            sub_group = sub_comm.Get_group()
+            node_group = node_comm.Get_group()
+            try:
+                translated = \
+                    _mpi.Group.Translate_ranks(sub_group, list(range(sub_group.size)), node_group)
+            finally:
+                sub_group.Free()
+                node_group.Free()
+            entry = (comm, sub_comm, sorted(r for r in translated if r != _mpi.UNDEFINED))
+            _shared_memory_ranks[key] = entry
+        ranks = entry[2]
+    size = len(ranks)
+    if size > 1:
+        index = ranks.index(node_comm.rank)
+        buffers = _np.zeros((size,), dtype="B")
+        requests = []
+        for i in range(1, size):
+            requests.append(
+                node_comm.Irecv([buffers[i:i + 1], _mpi.BYTE], ranks[(index - i) % size])
+            )
+            requests.append(node_comm.Isend([buffers[0:1], _mpi.BYTE], ranks[(index + i) % size]))
+        _mpi.Request.Waitall(requests)
+
+
+class DeferredFrees(object):
+
+    """
+    Frees MPI windows at points which all the processes of their communicator reach,
+    not when their owners are garbage collected. Freeing a window is
+    collective, but garbage collection can happen at different points on different
+    processes:
+
+    - while an exception propagates on one process only;
+    - for objects in reference cycles;
+    - for arrays kept alive by views on some processes only.
+
+    An object which owns windows has a :samp:`free` method, collective over the processes
+    of a communicator, which frees them. The objects go through these steps:
+
+    1. The processes of the communicator register the object when they create it
+       (:meth:`register`). They create the objects in the same order, so an object has
+       the same sequence number on all of them.
+    2. When the object is garbage collected on a process, it is deferred there
+       (:meth:`defer`), with no MPI calls.
+    3. The processes count the allocations of windows over the communicator, and their
+       bytes (:meth:`note_allocation`). After :attr:`max_allocations` allocations
+       or :attr:`max_bytes` bytes, they free the objects which all of them have deferred.
+       They free them in creation order (:meth:`free_agreed`, collective).
+    4. At exit, the registered objects which haven't been freed, deferred or not, are
+       freed in creation order (:meth:`free_all`). They aren't freed if mpi4py is going
+       to abort the MPI job (see :func:`can_free_in_del`).
+    """
+
+    def __init__(self, max_allocations=32, max_bytes=64 * 2 ** 20):
+        """
+        Initialise.
+
+        :type max_allocations: :obj:`int`
+        :param max_allocations: The processes agree on the frees at least every this many
+           allocations over a communicator. An agreement synchronises the processes, the
+           deferred windows stay allocated until then.
+        :type max_bytes: :obj:`int`
+        :param max_bytes: The processes agree on the frees when this many bytes (per process)
+           have been allocated over a communicator since they last agreed.
+        """
+        #: The number of allocations (over a communicator) after which the processes agree
+        #: on the frees, see :meth:`note_allocation`.
+        self.max_allocations = max_allocations
+        #: The number of bytes (per process, over a communicator) after which the processes
+        #: agree on the frees, see :meth:`note_allocation`.
+        self.max_bytes = max_bytes
+        #: The number of allocations and bytes over each communicator since the last agreement.
+        self._allocations = dict()
+        #: The communicators of the registered objects, by :samp:`id`.
+        self._comms = dict()
+        #: The next sequence number for each communicator.
+        self._next_seqs = dict()
+        #: The deferred objects of each communicator, by sequence number.
+        self._deferred = dict()
+        #: :samp:`(weakref, comm id, seq)` of the registered objects, in creation order.
+        self._registered = _collections.OrderedDict()
+        self._next_global_seq = 0
+
+    def register(self, obj, comm):
+        """
+        Registers :samp:`{obj}`, whose windows are freed collectively over the processes
+        of :samp:`{comm}`. All the processes of the communicator call this, in the same order.
+
+        :type obj: :obj:`object`
+        :param obj: The object, its :samp:`free` method frees its windows and
+           calls :meth:`unregister`.
+        :type comm: :obj:`mpi4py.MPI.Comm`
+        :param comm: The communicator whose processes agree on freeing the object.
+        :rtype: :obj:`tuple`
+        :return: The identifier of the registration (for :meth:`defer` and :meth:`unregister`).
+        """
+        key = id(comm)
+        self._comms[key] = comm
+        seq = self._next_seqs.get(key, 0)
+        self._next_seqs[key] = seq + 1
+        global_seq = self._next_global_seq
+        self._next_global_seq += 1
+        self._registered[global_seq] = (_weakref.ref(obj), key, seq)
+        return (key, seq, global_seq)
+
+    def unregister(self, registration):
+        """
+        Forgets the object of :samp:`{registration}` (called when its windows are freed).
+        """
+        key, seq, global_seq = registration
+        self._registered.pop(global_seq, None)
+        deferred = self._deferred.get(key, None)
+        if deferred is not None:
+            deferred.pop(seq, None)
+
+    def defer(self, obj, registration):
+        """
+        Defers freeing the windows of :samp:`{obj}`, which is being garbage collected
+        (no MPI calls). It is kept until it is freed.
+        """
+        key, seq, global_seq = registration
+        self._deferred.setdefault(key, dict())[seq] = obj
+
+    def num_deferred(self, comm=None):
+        """
+        Returns the number of deferred objects (of :samp:`{comm}`, if given).
+        """
+        if comm is not None:
+            return len(self._deferred.get(id(comm), ()))
+        return sum(len(deferred) for deferred in self._deferred.values())
+
+    def note_allocation(self, comm, nbytes):
+        """
+        Called when all the processes of :samp:`{comm}` allocate windows, :samp:`{nbytes}`
+        (the same on all of them) bytes per process. After :attr:`max_allocations`
+        allocations or :attr:`max_bytes` bytes, the processes free the objects deferred on
+        all of them (:meth:`free_agreed`, collective). Then the counts restart.
+
+        The counts are the same on all processes, so they agree at the same allocations:
+        an agreement synchronises the processes.
+
+        :type comm: :obj:`mpi4py.MPI.Comm`
+        :param comm: The communicator of the allocation.
+        :type nbytes: :obj:`int`
+        :param nbytes: The number of bytes, the same on all processes of :samp:`{comm}`.
+        """
+        if comm.size > 1:
+            key = id(comm)
+            self._comms[key] = comm
+            count, total = self._allocations.get(key, (0, 0))
+            count += 1
+            total += nbytes
+            if (count >= self.max_allocations) or (total >= self.max_bytes):
+                self._allocations[key] = (0, 0)
+                self.free_agreed(comm)
+            else:
+                self._allocations[key] = (count, total)
+
+    def free_agreed(self, comm):
+        """
+        Collective over :samp:`{comm}`. Frees the objects of :samp:`{comm}` which are deferred
+        on all of its processes, in creation order.
+        """
+        deferred = self._deferred.get(id(comm), dict())
+        if comm.size > 1:
+            agreed_seqs = comm.allreduce(set(deferred.keys()), op=_mpi.BAND)
+        else:
+            agreed_seqs = set(deferred.keys())
+        for seq in sorted(agreed_seqs):
+            obj = deferred.get(seq, None)
+            if obj is not None:
+                obj.free()
+
+    def free_all(self):
+        """
+        Frees all the registered objects, deferred or not, in creation order. Called at
+        exit (on all processes).
+        """
+        for global_seq in list(self._registered.keys()):
+            entry = self._registered.get(global_seq, None)
+            if entry is not None:
+                ref, key, seq = entry
+                obj = self._deferred.get(key, dict()).get(seq, None)
+                if obj is None:
+                    obj = ref()
+                if obj is not None:
+                    obj.free()
+                else:
+                    self._registered.pop(global_seq, None)
+
+
+#: The windows whose free is deferred (see :obj:`DeferredFrees`).
+deferred_frees = DeferredFrees()
+
+
+def _at_exit():
+    """
+    An :mod:`atexit` function, it runs before the interpreter shuts down and before
+    mpi4py finalizes (or aborts) MPI. Records whether mpi4py is going to abort the job
+    (:func:`_check_mpi4py_abort`). Then, unless mpi4py aborts or MPI is finalized, frees
+    the windows which are still allocated, in creation order (:meth:`DeferredFrees.free_all`).
+    """
+    _check_mpi4py_abort()
+    if can_free_in_del():
+        deferred_frees.free_all()
+
+
+_atexit.register(_at_exit)
+
+
+class WindowFree(object):
+
+    """
+    Frees an MPI window, collective over the processes of its communicator. It is
+    registered with :obj:`DeferredFrees`, so the window isn't freed when its owner is
+    garbage collected.
+    """
+
+    def __init__(self, win, comm):
+        """
+        Initialise.
+
+        :type win: :obj:`mpi4py.MPI.Win`
+        :param win: The window.
+        :type comm: :obj:`mpi4py.MPI.Comm`
+        :param comm: The communicator of the window.
+        """
+        self._win = win
+        self._comm = comm
+        self._registration = deferred_frees.register(self, comm)
+
+    def free(self):
+        """
+        Frees the window (collective), unless it has been freed.
+        """
+        if self._registration is not None:
+            deferred_frees.unregister(self._registration)
+            self._registration = None
+            if (self._win is not None) and (self._win != _mpi.WIN_NULL):
+                self._win.Free()
+            self._win = None
+
+    def defer(self):
+        """
+        Called when the owner of the window is garbage collected: defers the free
+        (see :obj:`DeferredFrees`). A window of a single process is freed at once.
+        """
+        if self._registration is not None:
+            if self._comm.size == 1:
+                if can_free_in_del():
+                    self.free()
+            else:
+                deferred_frees.defer(self, self._registration)
+
+
+def agree_on_error(comm, error):
+    """
+    Lets the processes of :samp:`{comm}` raise together when one of them has an error.
+    Collective over :samp:`{comm}`, it synchronises like a barrier. Returns the exception
+    to raise on this process:
+
+    - :samp:`{error}` if it is not :samp:`None`;
+    - otherwise, if a process has an error, an exception like that of the lowest rank
+      process which has one. It has the same message, and the nearest built-in type:
+      :obj:`ValueError` for a sub-class of it, for example;
+    - :samp:`None` if no process has an error.
+
+    One reduction when no process has an error, and a broadcast of the error otherwise.
+
+    :type comm: :obj:`mpi4py.MPI.Comm`
+    :param comm: The processes which agree.
+    :type error: :samp:`None` or :obj:`Exception`
+    :param error: The error of this process.
+    :rtype: :samp:`None` or :obj:`Exception`
+    :return: The exception to raise.
+    """
+    error_rank = comm.allreduce(comm.size if error is None else comm.rank, op=_mpi.MIN)
+    if error_rank < comm.size:
+        error_info = None
+        if comm.rank == error_rank:
+            error_type = next(t for t in type(error).__mro__ if t.__module__ == "builtins")
+            try:
+                message = str(error)
+            except Exception:
+                message = "%s (no message)" % (type(error).__name__,)
+            error_info = (error_type, message)
+        error_info = comm.bcast(error_info, error_rank)
+        if error is None:
+            try:
+                error = error_info[0](error_info[1])
+            except Exception:
+                error = RuntimeError(error_info[1])
+    return error
+
+
 class LocaleComms(object):
 
     """
@@ -715,13 +1203,13 @@ class LocaleComms(object):
     communicators:
 
     :attr:`peer_comm`
-       Typically this is :attr:`mpi4py.MPI.COMM_WORLD`. It is the group
+       Typically this is :obj:`mpi4py.MPI.COMM_WORLD`. It is the group
        of processes which operate on (perform computations on portions of) a globale array.
     :attr:`intra_locale_comm`
-       Can be :attr:`mpi4py.MPI.COMM_SELF`, but is more typically
+       Can be :obj:`mpi4py.MPI.COMM_SELF`, but is more typically
        the communicator returned
        by :samp:`self.peer_comm.Split_type(mpi4py.MPI.COMM_TYPE_SHARED, key=self.peer_comm.rank)`.
-       It is the communicator passed to the :func:`mpi4py.MPI.Win.Allocate_shared` function
+       It is the communicator passed to the :meth:`mpi4py.MPI.Win.Allocate_shared` function
        which allocates shared-memory and creates a shared-memory :obj:`mpi4py.MPI.Win` window.
     :attr:`inter_locale_comm`
        Typically this communicator is formed by selecting a single process from each locale.
@@ -737,22 +1225,22 @@ class LocaleComms(object):
         comms_info=None
     ):
         """
-        Construct, this is a collective call over the :samp:`{peer_comm}` communcator.
+        Construct, this is a collective call over the :samp:`{peer_comm}` communicator.
 
         :type peer_comm: :obj:`mpi4py.MPI.Comm`
         :param peer_comm: Communicator which is split according to
            shared memory allocation (uses :meth:`mpi4py.MPI.Comm.Split_type`).
-           If :samp:`None`, uses :attr:`mpi4py.MPI.COMM_WORLD`.
+           If :samp:`None`, uses :obj:`mpi4py.MPI.COMM_WORLD`.
         :type intra_locale_comm: :obj:`mpi4py.MPI.Comm`
         :param intra_locale_comm: Intra-locale communicator.
            Should be a subset of processes returned
            by :samp:`{peer_comm}.Split_type(mpi4py.MPI.COMM_TYPE_SHARED)`.
-           If :samp:`None`, :samp:`{peer_comm}` is *split* into groups
-           which can use a MPI window to allocate shared memory
-           (i.e. in this case locale is a (possibly NUMA) node).
+           If :samp:`None`, :samp:`{peer_comm}` is split into groups of processes which
+           can share memory through an MPI window. Each locale is then a (possibly NUMA)
+           node.
            Can also specify as :samp:`mpi4py.MPI.COMM_SELF`, in which case the
-           locale is a single process and regular (non-shared) memory
-           is not allocated in :meth:`alloc_locale_buffer`.
+           locale is a single process and :meth:`alloc_locale_buffer` allocates
+           regular (non-shared) memory.
         :type inter_locale_comm: :obj:`mpi4py.MPI.Comm`
         :param inter_locale_comm: Inter-locale communicator used to exchange
             data between different locales. If :samp:`None` then one process
@@ -781,21 +1269,28 @@ class LocaleComms(object):
 
     def free(self):
         """
+        Does nothing, the communicators are not freed (they are cached for other
+        arrays, see :func:`get_locale_comms_info`).
         """
         pass
 
     def alloc_locale_buffer(self, shape, dtype):
         """
-        Allocates a buffer using :meth:`mpi4py.MPI.Win.Allocate_shared` which
-        provides storage for the elements of the locale multi-dimensional array.
+        Allocates the memory of the locale's array, which the processes of the locale
+        share. Collective over :attr:`peer_comm`, whose processes register the buffer
+        with :obj:`DeferredFrees` in the same order.
+
+        Intra-locale rank 0 allocates all the memory, with
+        :meth:`mpi4py.MPI.Win.Allocate_shared` over :attr:`intra_locale_comm`. A locale of
+        one process uses :meth:`mpi4py.MPI.Win.Allocate`. Locales can have different
+        numbers of processes.
 
         :type shape: sequence of :obj:`int`
         :param shape: The shape of the locale array for which a buffer is allocated.
         :type dtype: :obj:`numpy.dtype`
         :param dtype: The array element type.
         :rtype: :obj:`RmaWindowBuffer`
-        :returns: A :obj:`collections.namedtuple` containing allocated buffer
-           and associated RMA MPI windows.
+        :returns: The allocated buffer and the associated RMA MPI windows.
         """
         is_shared_alloc = False
         self.rank_logger.debug("BEG: alloc_locale_buffer")
@@ -804,7 +1299,7 @@ class LocaleComms(object):
         locale_shape = shape
         rank_shape = locale_shape
         if self.intra_locale_comm.rank == 0:
-            num_rank_bytes = int(_np.product(rank_shape) * dtype.itemsize)
+            num_rank_bytes = int(_np.prod(rank_shape) * dtype.itemsize)
         else:
             rank_shape = tuple(_np.zeros_like(rank_shape))
         if self.intra_locale_comm.size > 1:
@@ -818,7 +1313,10 @@ class LocaleComms(object):
                     dtype.itemsize,
                     comm=self.intra_locale_comm
                 )
-            buffer, itemsize = intra_locale_win.Shared_query(0)
+            # Not the displacement unit of the query: for zero size memory, MPICH 4.2 gives
+            # zero to the other processes. Win.Create then fails on them only.
+            buffer, _ = intra_locale_win.Shared_query(0)
+            itemsize = dtype.itemsize
             _log_shared_memory_alloc(
                 self.rank_logger.debug, "END: ", num_rank_bytes, rank_shape, dtype, buffer=buffer
             )
@@ -827,7 +1325,7 @@ class LocaleComms(object):
                 self.rank_logger.debug, "BEG: ", num_rank_bytes, rank_shape, dtype
             )
             intra_locale_win = \
-                _mpi.Win.Allocate(num_rank_bytes, dtype.itemsize, comm=self.peer_comm)
+                _mpi.Win.Allocate(num_rank_bytes, dtype.itemsize, comm=self.intra_locale_comm)
             buffer = get_win_memory(intra_locale_win)
 
             itemsize = dtype.itemsize
@@ -868,9 +1366,9 @@ class LocaleComms(object):
     @property
     def intra_locale_comm(self):
         """
-        A :obj:`mpi4py.MPI.Comm` object which defines the group of processes
-        which can allocate (and access) MPI window shared memory
-        (allocated via :meth:`mpi4py.MPI.Win.Allocate_shared` if available).
+        A :obj:`mpi4py.MPI.Comm` of the processes of this locale. They share the memory of
+        the locale's array, allocated with :meth:`mpi4py.MPI.Win.Allocate_shared`
+        (or :meth:`mpi4py.MPI.Win.Allocate` for a locale of one process).
         """
         return self._intra_locale_comm
 
@@ -902,10 +1400,9 @@ class LocaleComms(object):
     @property
     def inter_locale_rank_to_peer_rank_map(self):
         """
-        Returns sequence, :samp:`m` say, of :obj:`int`
-        where :samp:`m[inter_r]` is the *peer rank* of :samp:`self.peer_comm`
-        which corresponds to the *inter-locale rank* :samp:`inter_r`
-        of :samp:`self.inter_locale_comm`.
+        The peer ranks of the inter-locale processes: a sequence :samp:`m` of :obj:`int`.
+        The entry :samp:`m[inter_r]` is the rank in :samp:`self.peer_comm` of the process
+        with rank :samp:`inter_r` in :samp:`self.inter_locale_comm`.
 
         :rtype: :samp:`None` or sequence of :obj:`int`
         :return: Sequence of length :samp:`self.inter_locale_comm.size` on
@@ -939,7 +1436,7 @@ class LocaleComms(object):
         A :obj:`ThisLocaleInfo` object. Indicates the :samp:`self.inter_locale_comm.rank`
         and `self.peer_comm.rank` on processes for
         which :samp:`self.have_valid_inter_locale_comm is True`.
-        Is :attr:`mpi4py.MPI.UNDEFINED` on processes
+        Is :obj:`mpi4py.MPI.UNDEFINED` on processes
         where :samp:`self.have_valid_inter_locale_comm is False`.
         """
         if self.have_valid_inter_locale_comm:
@@ -975,17 +1472,20 @@ CartLocaleCommsInfo = \
             "cart_comm"
         )
     )
-if (_sys.version_info[0] >= 3) and (_sys.version_info[1] >= 5):
-    CartLocaleCommsInfo.__doc__ = \
-        """
-        Communicators associated with a cartesian topology locales.
-        """
-
-
-def get_cannonical_dims(num_locales, ndims=None, dims=None):
+CartLocaleCommsInfo.__doc__ = \
     """
-    Returns the block partition per axis for :samp:`{num_locales}` number
-    of total number of blocks.
+    Communicators associated with a cartesian topology locales.
+    """
+
+
+#: The results of :func:`get_canonical_dims` (least recently used are removed).
+_canonical_dims_cache = _LruCache(max_size=256)
+
+
+def get_canonical_dims(num_locales, ndims=None, dims=None, shape=None):
+    """
+    Returns the number of blocks along each axis of a partition
+    into :samp:`{num_locales}` blocks.
 
     :type num_locales: :obj:`int`
     :param num_locales: Total number of blocks in the partition.
@@ -996,9 +1496,22 @@ def get_cannonical_dims(num_locales, ndims=None, dims=None):
        the number of blocks for the associated axis, zero or negative values
        are chosen (replaced) so that :samp:`num_locales` total number of blocks
        are formed.
+    :type shape: :samp:`None` or sequence of :obj:`int`
+    :param shape: The shape of the partitioned array. If given, the chosen number of blocks
+       along each axis is at most the axis length, when such a partitioning exists. Then
+       no block is empty.
     :rtype: :obj:`numpy.ndarray`
-    :return: An array of :obj:`int` such that the :samp:`numpy.product` of the
+    :return: An array of :obj:`int` such that the :samp:`numpy.prod` of the
        returned array is equal to :samp:`{num_locales}`.
+
+    Example::
+
+       >>> get_canonical_dims(16, ndims=2).tolist()
+       [4, 4]
+       >>> get_canonical_dims(16, ndims=2, shape=(2, 1000)).tolist()
+       [2, 8]
+       >>> get_canonical_dims(4, ndims=2, shape=(1, 1)).tolist()
+       [2, 2]
     """
     if (ndims is None) and (dims is None):
         raise ValueError("Must specify one of dims or ndims, got both ndims=None and dims=None.")
@@ -1012,13 +1525,45 @@ def get_cannonical_dims(num_locales, ndims=None, dims=None):
     if dims is None:
         dims = _np.zeros((ndims,), dtype="int64")
 
-    dims = \
-        _array_split.split.calculate_num_slices_per_axis(
-            dims,
-            num_locales
+    cache_key = \
+        (
+            int(num_locales),
+            tuple(int(d) for d in dims),
+            None if shape is None else tuple(int(s) for s in shape)
         )
+    cached_dims = _canonical_dims_cache.get(cache_key)
+    if cached_dims is not None:
+        return cached_dims.copy()
+
+    shape_dims = None
+    if (shape is not None) and (len(shape) > 0):
+        try:
+            shape_dims = \
+                _array_split.split.calculate_num_slices_per_axis(
+                    dims,
+                    num_locales,
+                    max_slices_per_axis=_np.maximum(_np.asarray(shape, dtype="int64"), 1)
+                )
+        except ValueError:
+            shape_dims = None
+        if (shape_dims is not None) and (_np.prod(shape_dims) != num_locales):
+            # The shape is too small for the number of blocks.
+            shape_dims = None
+    if shape_dims is not None:
+        dims = shape_dims
+    else:
+        dims = \
+            _array_split.split.calculate_num_slices_per_axis(
+                dims,
+                num_locales
+            )
+    _canonical_dims_cache[cache_key] = dims.copy()
 
     return dims
+
+
+#: The former (misspelt) name of :func:`get_canonical_dims`, deprecated.
+get_cannonical_dims = get_canonical_dims
 
 
 def create_cart_locale_comms_info(
@@ -1039,8 +1584,8 @@ def create_cart_locale_comms_info(
             intra_locale_comm=intra_locale_comm,
             inter_locale_comm=inter_locale_comm
         )
-    dims = get_cannonical_dims(num_locales=comms_info.num_locales, ndims=ndims, dims=dims)
-    periods = _np.zeros((len(dims),), dtype="bool")
+    dims = get_canonical_dims(num_locales=comms_info.num_locales, ndims=ndims, dims=dims)
+    periods = [False] * len(dims)
     inter_locale_comm = comms_info.inter_locale_comm
     if (inter_locale_comm != _mpi.COMM_NULL) and (cart_comm is None):
         comms_info.rank_logger.debug("BEG: inter_locale_comm.Create_cart to create cart_comm.")
@@ -1088,10 +1633,9 @@ def get_cart_locale_comms_info(
 ):
     """
     Finds or creates a :obj:`CartLocaleCommsInfo` associated with
-    the specified communicators. Collective over :samp:`{peer_comm}`.
+    the specified communicators. Collective over :samp:`{peer_comm}`. The processes of
+    a locale must pass the same communicators, see :func:`get_locale_comms_info`.
     """
-    global _comms_info_cache
-
     key = (ndims, dims, peer_comm, intra_locale_comm, inter_locale_comm, cart_comm)
     comms_info = _comms_info_cache.find(key)
     if comms_info is None:
@@ -1159,7 +1703,7 @@ class CartLocaleComms(LocaleComms):
         :type dims: sequence of :obj:`int`
         :param dims: The number of partitions along each array axis, zero elements
            are replaced with positive integers such
-           that :samp:`numpy.product({dims}) == {peer_comm}.size`.
+           that :samp:`numpy.prod({dims}) == {peer_comm}.size`.
            If :samp:`None`, :samp:`{dims} = (0,)*{ndims}`.
         :type peer_comm: :obj:`mpi4py.MPI.Comm`
         :param peer_comm: The MPI processes which will have access
@@ -1192,13 +1736,68 @@ class CartLocaleComms(LocaleComms):
 
         self._dims = comms_info.dims
         self._cart_comm = comms_info.cart_comm
+        self._peer_ranks_per_locale = self.calc_cart_peer_ranks_per_locale()
+
+    def calc_cart_peer_ranks_per_locale(self):
+        """
+        Collective over :attr:`~LocaleComms.intra_locale_comm`. Returns the
+        peer-ranks-per-locale table with rows in :attr:`cart_comm` rank order.
+        Block distributions index the locale extents by cart rank.
+
+        The :obj:`LocaleComms` table is in the rank order of the inter-locale communicator
+        from which :attr:`cart_comm` was created. The :attr:`cart_comm` ranks can be in a
+        different order. :samp:`Create_cart(reorder=True)` can permute the ranks, and the
+        caller can pass its own :samp:`cart_comm`.
+
+        This isn't done in the cached :func:`create_cart_locale_comms_info`. Its cache can
+        hit on some processes of a locale and miss on others, so a collective there could
+        deadlock. That happens, for example, when only the inter-locale processes
+        pass :samp:`cart_comm`.
+
+        :rtype: :obj:`numpy.ndarray`
+        :return: The table with :samp:`table[cart_rank]` the :attr:`~LocaleComms.peer_comm` ranks
+           of the locale with :attr:`cart_comm` rank :samp:`cart_rank`.
+        :raises ValueError: (on all :attr:`~LocaleComms.intra_locale_comm` processes) if
+           the :attr:`cart_comm` group is not a permutation of the inter-locale group.
+        """
+        error = None
+        peer_ranks_per_locale = self._peer_ranks_per_locale
+        inter_locale_comm = self._inter_locale_comm
+        cart_comm = self._cart_comm
+        if (cart_comm is not None) and (cart_comm != _mpi.COMM_NULL):
+            if (inter_locale_comm is None) or (inter_locale_comm == _mpi.COMM_NULL):
+                error = "Got cart_comm on a process which is not in the inter_locale_comm group."
+            else:
+                inter_locale_ranks = \
+                    _np.array(
+                        _mpi.Group.Translate_ranks(
+                            cart_comm.group,
+                            range(cart_comm.group.size),
+                            inter_locale_comm.group
+                        ),
+                        dtype="int64"
+                    )
+                if _np.any(inter_locale_ranks == _mpi.UNDEFINED):
+                    error = \
+                        "Got cart_comm with a group which differs from the inter_locale_comm group."
+                else:
+                    peer_ranks_per_locale = peer_ranks_per_locale[inter_locale_ranks]
+        # intra_locale_comm rank 0 is the inter-locale (cart_comm) process. All the processes
+        # of the locale use its table, and all raise if any process has an error.
+        gathered = self.intra_locale_comm.allgather((error, peer_ranks_per_locale))
+        errors = tuple(g[0] for g in gathered if g[0] is not None)
+        if len(errors) > 0:
+            raise ValueError(errors[0])
+
+        return gathered[0][1]
 
     @property
     def cart_coord_to_cart_rank_map(self):
         """
-        A :obj:`dict` of :obj:`tuple`
-        cartesian coordinate (:meth:`mpi4py.MPI.CartComm.Get_coords`) keys
-        which map to the associated :attr:`cart_comm` peer_rank.
+        A :obj:`numpy.ndarray` of shape :attr:`dims` whose element at a
+        cartesian coordinate (:meth:`mpi4py.MPI.Cartcomm.Get_coords`) is the
+        associated :attr:`cart_comm` rank. :samp:`None` when :attr:`cart_comm`
+        isn't valid (see :attr:`have_valid_cart_comm`).
         """
         d = None
         if self.have_valid_cart_comm:
@@ -1238,9 +1837,9 @@ class CartLocaleComms(LocaleComms):
     @property
     def cart_comm(self):
         """
-        A :obj:`mpi4py.MPI.CartComm` communicator defining a cartesian topology of
-        MPI processes (typically one process per locale) used for inter-locale
-        exchange of array data.
+        A :obj:`mpi4py.MPI.Cartcomm` of the inter-locale processes, typically one for each
+        locale, in a cartesian grid. They exchange the elements of the array between the
+        locales.
         """
         return self._cart_comm
 
@@ -1248,6 +1847,8 @@ class CartLocaleComms(LocaleComms):
     def inter_locale_comm(self):
         """
         Overrides :attr:`LocaleComms.inter_locale_comm` to return :attr:`cart_comm`.
+        Note that :attr:`~LocaleComms.peer_ranks_per_locale` is indexed by :attr:`cart_comm`
+        rank.
         """
         return self.cart_comm
 
@@ -1255,63 +1856,50 @@ class CartLocaleComms(LocaleComms):
 def shape_squeeze(shape):
     """
     Returns sequence with the the :samp:`1` elements removed.
+
+    :type shape: sequence of :obj:`int`
+    :param shape: A shape.
+    :rtype: :obj:`numpy.ndarray`
+    :return: The elements of :samp:`{shape}` which are not :samp:`1`.
+
+    Example::
+
+       >>> shape_squeeze((1, 5, 1, 7)).tolist()
+       [5, 7]
     """
-    return _np.asarray(shape)[_np.where(shape != 1)]
+    shape = _np.asarray(shape, dtype="int64")
+    return shape[shape != 1]
 
 
 def reshape_comms_distribution(comms_distrib, new_globale_shape):
     """
+    Returns the communicators and distribution for an array of
+    shape :samp:`{new_globale_shape}` which is distributed like the array
+    of :samp:`{comms_distrib}`. Only the same shape is implemented: the new array shares
+    the communicators and distribution, which are never modified.
+
+    For a different shape, even with axes of length one added or removed,
+    returns :samp:`None`. The caller can then create a new distribution.
+
+    :type comms_distrib: :obj:`CommsAndDistribution`
+    :param comms_distrib: The communicators and distribution of an array.
+    :type new_globale_shape: sequence of :obj:`int`
+    :param new_globale_shape: The globale shape of the new array.
+    :rtype: :obj:`CommsAndDistribution` or :samp:`None`
+    :return: The :samp:`{comms_distrib}` communicators and distribution,
+       or :samp:`None` if :samp:`{new_globale_shape}` differs from the shape
+       of :samp:`{comms_distrib}`.
     """
     reshaped_comms_distrib = None
-
-    locale_comms = comms_distrib.locale_comms
     distrib = comms_distrib.distribution
-    this_locale = comms_distrib.this_locale
-    globale_shape = _np.array(distrib.globale_extent.shape)
-
-    new_globale_shape = _np.array(new_globale_shape)
-
-    if (
-        (new_globale_shape.size == globale_shape.size)
-        and
-        _np.all(new_globale_shape == globale_shape)
-    ):
+    globale_shape = tuple(int(s) for s in distrib.globale_extent.shape_n)
+    if tuple(int(s) for s in new_globale_shape) == globale_shape:
         reshaped_comms_distrib = \
-            CommsAndDistribution(locale_comms, _copy.deepcopy(distrib), this_locale)
-    else:
-        new_squeeze_shape = shape_squeeze(new_globale_shape)
-        org_squeeze_shape = shape_squeeze(globale_shape)
-        if len(new_squeeze_shape) == len(org_squeeze_shape):
-            if _np.all(_np.sort(org_squeeze_shape) == _np.sort(org_squeeze_shape)):
-                _np.all(new_squeeze_shape == org_squeeze_shape)
-                if new_globale_shape.size >= globale_shape.size:
-                    idx = \
-                        [
-                            _np.nonzero(new_globale_shape == globale_shape[i])[0][0]
-                            for i in range(len(globale_shape))
-                        ]
-                    reshaped_comms_distrib = \
-                        CommsAndDistribution(
-                            locale_comms.expand_dims(
-                                ndim=new_globale_shape.size,
-                                orig_axis_new_pos=idx
-                            ),
-                            distrib.expand_dims(ndim=new_globale_shape.size, orig_axis_new_pos=idx),
-                            this_locale
-                        )
-                else:
-                    idx = [_np.nonzero(new_globale_shape[0] == globale_shape)[0][0], ]
-                    for i in range(1, new_globale_shape.size):
-                        idx.append(
-                            _np.nonzero(new_globale_shape[i] == globale_shape[idx[-1]:])[0][0]
-                        )
-                    idx = _np.setdiff1d(idx, _np.arange(0, new_globale_shape.size))
-                    reshaped_comms_distrib = \
-                        CommsAndDistribution(
-                            locale_comms.squeeze(axis=idx),
-                            distrib.squeeze(axis=idx),
-                            this_locale
-                        )
+            CommsAndDistribution(
+                comms_distrib.locale_comms,
+                distrib,
+                comms_distrib.this_locale
+            )
 
     return reshaped_comms_distrib
 
@@ -1328,7 +1916,7 @@ DT_CLONED = "cloned"
 #: Entire array on single locale, no array elements on other locales.
 DT_SINGLE_LOCALE = "single_locale"
 
-#: List of value :samp:`distrib_type` values.
+#: List of valid :samp:`distrib_type` values.
 _valid_distrib_types = [DT_BLOCK, DT_SLAB, DT_CLONED, DT_SINGLE_LOCALE]
 
 #: Node (NUMA) locale type
@@ -1337,31 +1925,30 @@ LT_NODE = "node"
 #: Single process locale type
 LT_PROCESS = "process"
 
-#: List of value :samp:`locale_type` values.
+#: List of valid :samp:`locale_type` values.
 _valid_locale_types = [LT_NODE, LT_PROCESS]
 
 CommsAndDistribution = \
     _collections.namedtuple("CommsAndDistribution", ["locale_comms", "distribution", "this_locale"])
-if (_sys.version_info[0] >= 3) and (_sys.version_info[1] >= 5):
-    CommsAndDistribution.__doc__ = \
-        """
-       A 3 element tuple :samp:`(locale_comms, distribution, this_locale)`
-       describing the apportionment of array elements over MPI processes.
-       """
-    CommsAndDistribution.locale_comms.__doc__ = \
-        """
-       A :obj:`LocaleComms` object containing communicators for exchanging
-       data between locales.
-       """
-    CommsAndDistribution.distribution.__doc__ = \
-        """
-       A :obj:`mpi_array.distribution.Distribution` object describing the
-       apportionment of array elements over locales.
-       """
-    CommsAndDistribution.this_locale.__doc__ = \
-        """
-       A :obj:`ThisLocaleInfo` with rank pair pertinent for this locale.
-       """
+CommsAndDistribution.__doc__ = \
+    """
+   A 3 element tuple :samp:`(locale_comms, distribution, this_locale)`
+   describing the apportionment of array elements over MPI processes.
+   """
+CommsAndDistribution.locale_comms.__doc__ = \
+    """
+   A :obj:`LocaleComms` object containing communicators for exchanging
+   data between locales.
+   """
+CommsAndDistribution.distribution.__doc__ = \
+    """
+   A :obj:`mpi_array.distribution.Distribution` object describing the
+   apportionment of array elements over locales.
+   """
+CommsAndDistribution.this_locale.__doc__ = \
+    """
+   A :obj:`ThisLocaleInfo` with rank pair pertinent for this locale.
+   """
 
 
 def create_locale_comms(
@@ -1374,8 +1961,8 @@ def create_locale_comms(
     Factory function for creating a :obj:`LocaleComms` object.
 
     :type locale_type: :obj:`str`
-    :param locale_type: One of :attr:`mpi_array.comms.DT_PROCESS`
-       or :attr:`mpi_array.comms.DT_NODE`.
+    :param locale_type: One of :attr:`mpi_array.comms.LT_PROCESS`
+       or :attr:`mpi_array.comms.LT_NODE`.
     :type peer_comm: :obj:`mpi4py.MPI.Comm`
     :param peer_comm: See :obj:`LocaleComms`.
     :type intra_locale_comm: :obj:`mpi4py.MPI.Comm`
@@ -1429,7 +2016,7 @@ def create_cloned_distribution(
     inter_locale_comm=None
 ):
     """
-    Factory function for creating :obj:`mpi_array.distrbution.ClonedDistribution`
+    Factory function for creating :obj:`mpi_array.distribution.ClonedDistribution`
     distribution and associated :obj:`LocaleComms`.
 
     :rtype: :obj:`CommsAndDistribution`
@@ -1465,7 +2052,7 @@ def create_single_locale_distribution(
     inter_locale_comm=None
 ):
     """
-    Factory function for creating :obj:`mpi_array.distrbution.SingleLocaleDistribution`
+    Factory function for creating :obj:`mpi_array.distribution.SingleLocaleDistribution`
     distribution and associated :obj:`LocaleComms`.
 
     :rtype: :obj:`CommsAndDistribution`
@@ -1503,15 +2090,15 @@ def create_block_distribution(
     cart_comm=None
 ):
     """
-    Factory function for creating :obj:`mpi_array.distrbution.BlockPartition`
+    Factory function for creating :obj:`mpi_array.distribution.BlockPartition`
     distribution and associated :obj:`CartLocaleComms`.
 
 
     :type shape: sequence of :obj:`int`
     :param shape: Shape of the globale array.
     :type locale_type: :obj:`str`
-    :param locale_type: One of :attr:`mpi_array.comms.DT_PROCESS`
-       or :attr:`mpi_array.comms.DT_NODE`. Defines locales.
+    :param locale_type: One of :attr:`mpi_array.comms.LT_PROCESS`
+       or :attr:`mpi_array.comms.LT_NODE`. Defines locales.
     :type dims: sequence of :obj:`int`
     :param dims: Defines the partitioning of the globale array axes.
     :type peer_comm: :obj:`mpi4py.MPI.Comm`
@@ -1534,6 +2121,9 @@ def create_block_distribution(
             intra_locale_comm=intra_locale_comm,
             inter_locale_comm=inter_locale_comm
         )
+    if cart_comm is None:
+        # The same on all processes (the shape and the number of locales are).
+        dims = get_canonical_dims(locale_comms.num_locales, dims=dims, shape=shape)
     cart_locale_comms = \
         CartLocaleComms(
             dims=dims,
@@ -1618,12 +2208,16 @@ def create_distribution(shape, distrib_type=None, locale_type=LT_NODE, **kwargs)
     :param distrib_type: One
        of :attr:`mpi_array.comms.DT_BLOCK` or :attr:`mpi_array.comms.DT_SLAB`
        or :attr:`mpi_array.comms.DT_CLONED` or :attr:`mpi_array.comms.DT_SINGLE_LOCALE`.
-       Defines how the globale array is dstributed over locales.
+       Defines how the globale array is distributed over locales.
        If :samp:`None` defaults to :attr:`mpi_array.comms.DT_BLOCK`
-       if :samp:`numpy.product(shape) > 0` otherwise :attr:`mpi_array.comms.DT_CLONED`.
+       if :samp:`numpy.prod(shape) > 0` otherwise :attr:`mpi_array.comms.DT_CLONED`.
     :type locale_type: :obj:`str`
-    :param locale_type: One of :attr:`mpi_array.comms.DT_PROCESS`
-       or :attr:`mpi_array.comms.DT_NODE`. Defines locales.
+    :param locale_type: One of :attr:`mpi_array.comms.LT_PROCESS`
+       or :attr:`mpi_array.comms.LT_NODE`. Defines locales.
+    :type halo: :obj:`int`, sequence of :obj:`int` or :samp:`(ndim, 2)` shaped array
+    :param halo: The number of ghost elements of the locale arrays, for all axes, for each
+       axis, or for the low and high index sides of each axis (see
+       :func:`array_split.split.convert_halo_to_array_form`). Defaults to :samp:`0`.
     :type dims: sequence of :obj:`int`
     :param dims: Only relevant when :samp:`{distrib_type} == DT_BLOCK`.
        Defines the partitioning of the globale array axes.
@@ -1649,7 +2243,7 @@ def create_distribution(shape, distrib_type=None, locale_type=LT_NODE, **kwargs)
        :func:`create_single_locale_distribution`
     """
     if distrib_type is None:
-        if _np.product(shape) > 0:
+        if _np.prod(shape) > 0:
             distrib_type = DT_BLOCK
         else:
             distrib_type = DT_CLONED

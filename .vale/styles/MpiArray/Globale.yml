@@ -1,0 +1,6 @@
+extends: existence
+message: "'%s': the package says 'globale' for the whole distributed array (and 'locale' for the part of a locale)."
+level: error
+ignorecase: false
+tokens:
+  - '\b[Gg]lobal (?:array|arrays|shape|shapes|index|indices|extent|extents|slice|slices)\b'

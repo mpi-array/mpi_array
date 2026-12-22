@@ -1,0 +1,12 @@
+extends: existence
+message: "Vague: say what '%s' refers to (the array, the locale, the processes, memory...)."
+level: error
+ignorecase: true
+tokens:
+  - all of what
+  - what (?:it|they|each|is|that|one) (?:covers|needs|takes|reads|holds|reaches|leaves|gives)
+  - would take
+  - until what
+  - within (?:it|them)\b
+  - what each
+  - what is (?:read|left|kept)

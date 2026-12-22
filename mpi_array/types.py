@@ -3,7 +3,7 @@
 The :mod:`mpi_array.types` Module
 =================================
 
-Convert :obj:`numpy.dtype` to :obj:`mpi4pi.MPI.Datatype`.
+Convert :obj:`numpy.dtype` to :obj:`mpi4py.MPI.Datatype`.
 
 Functions
 =========
@@ -11,7 +11,7 @@ Functions
 .. autosummary::
    :toctree: generated/
 
-   to_datatype - Convert :obj:`numpy.dtype` to :obj:`mpi4pi.MPI.Datatype`.
+   to_datatype - Convert :obj:`numpy.dtype` to :obj:`mpi4py.MPI.Datatype`.
 
 Utilities
 =========
@@ -20,6 +20,7 @@ Utilities
    :toctree: generated/
 
    create_lookup - Creates :obj:`dict` of (:obj:`numpy.dtype`, :obj:`mpi4py.MPI.Datatype`) pairs.
+   is_usable_datatype - Whether a basic MPI data type can be used for a :obj:`numpy.dtype`.
    create_datatype - Creates a :obj:`mpi4py.MPI.Datatype` from a given :obj:`numpy.dtype`.
    find_or_create_datatype - Returns a :obj:`mpi4py.MPI.Datatype` given a :obj:`numpy.dtype`.
 
@@ -40,10 +41,41 @@ __version__ = _version()
 _lookup = None
 
 
+def is_usable_datatype(datatype, dtyp):
+    """
+    Returns :samp:`True` if the basic MPI data type :samp:`{datatype}` can be used for
+    elements of :obj:`numpy.dtype` :samp:`{dtyp}`. The data type must be valid, with the
+    size of an element. So must each element of a data type derived from it.
+
+    MPI implementations differ in their support for some types, such
+    as :obj:`numpy.float16`. Open MPI 4.1 has no valid :samp:`MPI_SHORT_FLOAT`. The types
+    derived from the 16 bit float type of MPICH 4.2 have size zero.
+
+    :type datatype: :obj:`mpi4py.MPI.Datatype`
+    :param datatype: The MPI data type.
+    :type dtyp: :obj:`numpy.dtype`
+    :param dtyp: The element type.
+    :rtype: :obj:`bool`
+    :return: Whether :samp:`{datatype}` can be used for :samp:`{dtyp}` elements.
+    """
+    try:
+        if (datatype == _mpi.DATATYPE_NULL) or (datatype.Get_size() != dtyp.itemsize):
+            return False
+        derived = datatype.Create_contiguous(2)
+        try:
+            return derived.Get_size() == 2 * dtyp.itemsize
+        finally:
+            derived.Free()
+    except _mpi.Exception:
+        return False
+
+
 def create_lookup():
     """
     Creates a :obj:`collections.defaultdict` of (:obj:`numpy.dtype`, :obj:`mpi4py.MPI.Datatype`)
-    key-value pairs. Populated with basic types from :obj:`mpi4py.MPI._typedict`.
+    key-value pairs. It holds the basic types of :samp:`mpi4py.MPI._typedict` which can be
+    used (see :func:`is_usable_datatype`). The others get byte types
+    (see :func:`create_datatype`).
 
     :rtype: :obj:`collections.defaultdict`
     :return: A :obj:`collections.defaultdict` with default element being :samp:`None`.
@@ -53,9 +85,11 @@ def create_lookup():
     if hasattr(_mpi, "_typedict"):
         for c in _mpi._typedict.keys():
             try:
-                lu[_np.dtype(c)] = _mpi._typedict[c]
+                dtyp = _np.dtype(c)
             except TypeError:
-                pass
+                continue
+            if is_usable_datatype(_mpi._typedict[c], dtyp):
+                lu[dtyp] = _mpi._typedict[c]
 
     return lu
 
@@ -83,14 +117,19 @@ def create_datatype(dtyp):
         displacements = _np.array(tuple(dtyp.fields[name][1] for name in dtyp.names))
 
         if dtyp.isalignedstruct:
-            datatype = _mpi.Datatype.Create_struct(blocklengths, displacements, datatypes)
+            struct_datatype = _mpi.Datatype.Create_struct(blocklengths, displacements, datatypes)
         else:
             blocklengths[...] = tuple(dt.extent for dt in datatypes)
-            datatype = _mpi.BYTE.Create_hindexed(blocklengths, displacements)
+            struct_datatype = _mpi.BYTE.Create_hindexed(blocklengths, displacements)
+        # The MPI extent (and lower bound) of the struct depends on the field offsets and
+        # sizes. It differs from the itemsize with padding after the last field, or with an
+        # offset first field. Consecutive array elements are dtyp.itemsize bytes apart.
+        datatype = struct_datatype.Create_resized(0, dtyp.itemsize)
+        struct_datatype.Free()
     elif dtyp.subdtype is not None:
         datatype = \
             find_or_create_datatype(dtyp.subdtype[0]).Create_contiguous(
-                _np.product(dtyp.subdtype[1]))
+                _np.prod(dtyp.subdtype[1]))
     else:
         datatype = _mpi.BYTE.Create_contiguous(dtyp.itemsize)
 

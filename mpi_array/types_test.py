@@ -14,7 +14,6 @@ Classes
 
 .. autosummary::
    :toctree: generated/
-   :template: autosummary/inherits_TestCase_class.rst
 
    TypesTest - Tests for :func:`mpi_array.types.to_datatype`.
 
@@ -54,16 +53,21 @@ class TypesTest(_unittest.TestCase):
         to MPI data types.
         """
 
+        # mpi4py >= 4 maps the fixed width integer types to MPI_INT8_T, MPI_UINT8_T, etc.
         type_tuples = [
-            ["bool", _mpi.BOOL, ],
-            ["uint8", _mpi.UNSIGNED_CHAR, ],
-            ["int8", _mpi.SIGNED_CHAR, ],
-            ["uint16", _mpi.UNSIGNED_SHORT, ],
-            ["int16", _mpi.SIGNED_SHORT, ],
-            ["uint32", _mpi.UNSIGNED_INT, _mpi.UNSIGNED_LONG, ],
-            ["int32", _mpi.SIGNED_INT, _mpi.INT, _mpi.LONG],
-            ["uint64", _mpi.UNSIGNED_LONG_LONG, _mpi.UNSIGNED_LONG],
-            ["int64", _mpi.AINT, _mpi.LONG, _mpi.LONG_INT, _mpi.SIGNED_LONG_LONG, _mpi.SIGNED_LONG],
+            ["bool", _mpi.BOOL, _mpi.C_BOOL, ],
+            ["uint8", _mpi.UNSIGNED_CHAR, _mpi.UINT8_T, ],
+            ["int8", _mpi.SIGNED_CHAR, _mpi.INT8_T, ],
+            ["uint16", _mpi.UNSIGNED_SHORT, _mpi.UINT16_T, ],
+            ["int16", _mpi.SIGNED_SHORT, _mpi.INT16_T, ],
+            ["uint32", _mpi.UNSIGNED_INT, _mpi.UNSIGNED_LONG, _mpi.UINT32_T, ],
+            ["int32", _mpi.SIGNED_INT, _mpi.INT, _mpi.LONG, _mpi.INT32_T, ],
+            ["uint64", _mpi.UNSIGNED_LONG_LONG, _mpi.UNSIGNED_LONG, _mpi.UINT64_T, ],
+            [
+                "int64",
+                _mpi.AINT, _mpi.LONG, _mpi.LONG_INT, _mpi.SIGNED_LONG_LONG, _mpi.SIGNED_LONG,
+                _mpi.INT64_T,
+            ],
             ["float32", _mpi.FLOAT, ],
             ["float64", _mpi.DOUBLE, _mpi.LONG_DOUBLE, ],
         ]
@@ -100,6 +104,23 @@ class TypesTest(_unittest.TestCase):
         self.assertEqual(16, mpi_dt_from_np_dt.Get_extent()[1])
         mpi_dt_from_np_dt = _types.to_datatype(("int8", (3,)))
         self.assertEqual(3, mpi_dt_from_np_dt.Get_extent()[1])
+
+    def test_derived_types_of_basic_types(self):
+        """
+        The data types derived from those of the basic :obj:`numpy.dtype` have the size
+        and extent of their elements. MPI implementations differ in their support of some
+        basic types: the derived types of the 16 bit float of MPICH 4.2 had size zero,
+        and Open MPI 4.1 has no valid :samp:`MPI_SHORT_FLOAT`
+        (see :func:`mpi_array.types.is_usable_datatype`).
+        """
+        for np_dt in _np.typecodes["AllInteger"] + _np.typecodes["AllFloat"] + "?":
+            itemsize = _np.dtype(np_dt).itemsize
+            mpi_dt = _types.to_datatype(np_dt)
+            self.assertEqual(itemsize, mpi_dt.Get_size(), np_dt)
+            self.assertEqual((0, itemsize), mpi_dt.Get_extent(), np_dt)
+            mpi_dt = _types.to_datatype((np_dt, (3,)))
+            self.assertEqual(3 * itemsize, mpi_dt.Get_size(), np_dt)
+            self.assertEqual((0, 3 * itemsize), mpi_dt.Get_extent(), np_dt)
 
     def test_struct(self):
         """
@@ -139,6 +160,87 @@ class TypesTest(_unittest.TestCase):
             )
         self.assertEqual(0, mpi_dt_from_np_dt.Get_extent()[0])
         self.assertEqual(16, mpi_dt_from_np_dt.Get_extent()[1])
+
+    #: Structured dtypes whose fields do not span the whole :samp:`itemsize`,
+    #: or whose first field does not start at byte 0.
+    padded_dtypes = \
+        (
+            _np.dtype([("m0", "int8"), ("m1", "float64")], align=True),
+            _np.dtype([("m0", "float64"), ("m1", "int8")], align=True),
+            _np.dtype(
+                {
+                    "names": ["m0", "m1"],
+                    "formats": ["int8", "float64"],
+                    "offsets": [0, 1],
+                    "itemsize": 16
+                }
+            ),
+            _np.dtype(
+                {
+                    "names": ["m0", "m1"],
+                    "formats": ["int32", "int16"],
+                    "offsets": [4, 8],
+                    "itemsize": 12
+                }
+            ),
+            _np.dtype([("m0", "int8"), ("m1", [("n0", "int16"), ("n1", "int8")])], align=True),
+            _np.dtype(
+                [
+                    ("m0", "int8"),
+                    (
+                        "m1",
+                        {"names": ["n0"], "formats": ["int16"], "offsets": [2], "itemsize": 6}
+                    )
+                ]
+            ),
+        )
+
+    def test_struct_extent(self):
+        """
+        The MPI datatype extent must equal :attr:`numpy.dtype.itemsize` (with lower bound 0)
+        for structured dtypes, otherwise multi-element transfers use the wrong stride.
+        Padded structs used to get extent 9 for itemsize 16.
+        """
+        dtypes = \
+            (
+                _np.dtype([("m0", "int8"), ("m1", "float64")]),
+                _np.dtype([("m0", "float64"), ("m1", "int16"), ("m2", "float16"), ("m3", "int32")]),
+            ) + self.padded_dtypes
+        for dtyp in dtypes:
+            mpi_dt = _types.to_datatype(dtyp)
+            self.assertSequenceEqual((0, dtyp.itemsize), tuple(mpi_dt.Get_extent()), repr(dtyp))
+
+    def test_struct_get(self):
+        """
+        One-sided :meth:`mpi4py.MPI.Win.Get` of multiple structured elements with padding
+        (the last element(s) used to be lost or misplaced).
+        """
+        comm = _mpi.COMM_WORLD
+        num_elems = 7
+        for dtyp in self.padded_dtypes:
+            mpi_dt = _types.to_datatype(dtyp)
+
+            def fill(ary, rank):
+                for name in ary.dtype.names:
+                    if ary.dtype[name].names is None:
+                        ary[name] = 10 * rank + _np.arange(1, ary.shape[0] + 1)
+                    else:
+                        fill(ary[name], rank + 1)
+
+            src = _np.zeros((num_elems,), dtype=dtyp)
+            fill(src, comm.rank)
+            dst = _np.zeros_like(src)
+            target_rank = (comm.rank + 1) % comm.size
+            win = _mpi.Win.Create(src, dtyp.itemsize, comm=comm)
+            try:
+                win.Fence()
+                win.Get([dst, num_elems, mpi_dt], target_rank, [0, num_elems, mpi_dt])
+                win.Fence()
+            finally:
+                win.Free()
+            expected = _np.zeros_like(src)
+            fill(expected, target_rank)
+            self.assertSequenceEqual(expected.tolist(), dst.tolist(), repr(dtyp))
 
     def test_struct_bcast(self):
         """

@@ -1,0 +1,174 @@
+# Lint, tests (with the doctests and the README quick start) and the documentation.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    # With pipefail, the exit status of a test run piped to tee is that of the run.
+    shell: bash
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Install flake8 and pre-commit
+        run: python -m pip install flake8 pre-commit
+      - name: flake8
+        run: python -m flake8 mpi_array utils setup.py docs/source/conf.py .github/scripts
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
+      - name: Prose of the docs and docstrings (Vale, see docs/STYLE_GUIDE.md)
+        run: python -m pre_commit run --all-files --color=always
+
+  tests:
+    name: tests (Python ${{ matrix.python-version }}, ${{ matrix.mpi }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.14"]
+        mpi: [mpich, openmpi]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - uses: mpi4py/setup-mpi@v1
+        with:
+          mpi: ${{ matrix.mpi }}
+      - name: Configure MPI
+        run: bash .github/scripts/configure_mpi.sh ${{ matrix.mpi }}
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          # Built with the MPI of the runner.
+          python -m pip install --no-binary=mpi4py mpi4py
+          python -m pip install .
+      - name: Versions
+        run: |
+          mpiexec --version
+          mpi_array_info.py
+      - name: Tests, 1 to 4 processes
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs"
+          python utils/run_mpi_tests.py -n 1 2 3 4 \
+            --log-dir "$RUNNER_TEMP/logs/source" | tee "$RUNNER_TEMP/logs/source.txt"
+      - name: Tests of the installed package, 2 processes
+        working-directory: ${{ runner.temp }}
+        run: |
+          python "$GITHUB_WORKSPACE/utils/run_mpi_tests.py" -n 2 \
+            --no-exit-scenarios --log-dir "$RUNNER_TEMP/logs/installed" \
+            | tee "$RUNNER_TEMP/logs/installed.txt"
+      - name: Benchmarks, quick run on 2 processes
+        working-directory: ${{ runner.temp }}
+        timeout-minutes: 15
+        run: >
+          mpiexec -n 2 python -m mpi4py -m mpi_array.benchmarks --quick
+          -o benchmark_results.json -b benchmarks.json
+      - name: Annotate the failures
+        # The summaries and the ends of the logs of the failures, readable without the logs.
+        if: failure()
+        run: python .github/scripts/annotate_failures.py "$RUNNER_TEMP"/logs/*.txt
+      - name: Upload the test logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-logs-python${{ matrix.python-version }}-${{ matrix.mpi }}
+          path: ${{ runner.temp }}/logs
+
+  docs:
+    name: documentation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - uses: mpi4py/setup-mpi@v1
+        with:
+          mpi: mpich
+      - name: Configure MPI
+        # Autodoc imports the package, which initialises MPI. Without these settings, the
+        # build exited with status 15 (MPI_ERR_OTHER of MPICH).
+        run: bash .github/scripts/configure_mpi.sh mpich
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --no-binary=mpi4py mpi4py
+          python -m pip install ".[docs]"
+      - name: Build the HTML, warnings and references which aren't found are errors
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs"
+          python -m sphinx -n -W --keep-going -b html docs/source docs/_build/html 2>&1 \
+            | tee "$RUNNER_TEMP/logs/sphinx.txt"
+      - name: Annotate the failure
+        # The end of the output of the build, readable without the job logs.
+        if: failure()
+        run: python .github/scripts/annotate_failures.py "$RUNNER_TEMP/logs/sphinx.txt"
+      - name: Upload the HTML
+        uses: actions/upload-artifact@v7
+        with:
+          name: html
+          path: docs/_build/html
+
+  pages:
+    # GitHub Pages serves the gh-pages branch at https://mpi-array.github.io/mpi_array/.
+    # This job replaces the files of that branch with the HTML of the dev branch.
+    name: publish the documentation
+    needs: docs
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: gh-pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: gh-pages
+      - uses: actions/download-artifact@v8
+        with:
+          name: html
+          path: ${{ runner.temp }}/html
+      - name: Commit the HTML to gh-pages
+        run: |
+          git rm -r -q --ignore-unmatch -- .
+          cp -R "$RUNNER_TEMP/html/." .
+          # Without it, GitHub Pages would leave out the _static and _sources directories.
+          touch .nojekyll
+          git add -A
+          if git diff --cached --quiet; then
+            echo "The HTML is the same as that of gh-pages."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "docs: the documentation of $GITHUB_SHA"
+          git push origin HEAD:gh-pages

@@ -11,7 +11,6 @@ Classes and Functions
 
 .. autosummary::
    :toctree: generated/
-   :template: autosummary/inherits_TestCase_class.rst
 
    TestCase - Extends :obj:`unittest.TestCase` with :obj:`TestCase.assertArraySplitEqual`.
 
@@ -21,17 +20,183 @@ Classes and Functions
    TestProgram - Over-ride to use :obj:`logging.Logger` output.
    TextTestRunner - Over-ride to use :obj:`logging.Logger` output.
    TextTestResult - Over-ride to use :obj:`logging.Logger` output.
+   LoggerDecorator - A stream like object which writes to a :obj:`logging.Logger`.
    main - Convenience command-line test-case *search and run* function.
+   handle_arg - Replaces an argument unless it was given.
+
+Hang detection
+==============
+
+A deadlock in a multi-process run would otherwise hang forever. So each test runs
+under a :func:`faulthandler.dump_traceback_later` timer. If a test takes longer than
+the timeout, every rank dumps the stacks of all its threads to :obj:`sys.stderr`.
+
+Each rank then exits with a non-zero status, which makes :samp:`mpirun` abort the job.
+It exits a few seconds later (:attr:`HANG_EXIT_DELAY`), so that all the ranks have
+dumped their stacks.
+
+The :samp:`MPI_ARRAY_TEST_TIMEOUT` environment variable gives the timeout of each test,
+in seconds. A value of :samp:`0` disables the timer.
+
+If the :samp:`MPI_ARRAY_TEST_HANG_DIR` environment variable names a directory, each
+rank writes its stacks to the file :samp:`hang_stacks_rank{NNNN}.txt` in that directory.
+The files keep the stacks of all the ranks. Otherwise, :samp:`mpirun` may stop forwarding
+the output of the other ranks once the first rank exits.
+
+.. autosummary::
+   :toctree: generated/
+
+   get_test_timeout - Returns the per-test hang-detection timeout.
+   arm_hang_detection - (Re)starts the hang-detection timer.
+   cancel_hang_detection - Stops the hang-detection timer.
+   open_hang_dump_file - Opens the per-rank file for hang-detection stacks.
+   close_hang_dump_file - Closes the per-rank file for hang-detection stacks.
+
+Attributes
+==========
+
+.. autosummary::
+   :toctree: generated/
+
+   TEST_TIMEOUT_ENV_VAR
+   DEFAULT_TEST_TIMEOUT
+   TEST_HANG_DIR_ENV_VAR
+   NO_TESTS_EXIT_STATUS
+   HANG_EXIT_DELAY
 
 """
 from __future__ import absolute_import
 
+import faulthandler as _faulthandler
+import math as _math
+import os as _os
+import signal as _signal
+import sys as _sys
 import unittest as _builtin_unittest
 import mpi_array.logging
 import numpy as _np
 import mpi4py.MPI as _mpi
 import time as _time
 import warnings as _warnings
+
+#: Name of the environment variable which sets the per-test hang-detection timeout (seconds).
+TEST_TIMEOUT_ENV_VAR = "MPI_ARRAY_TEST_TIMEOUT"
+
+#: Per-test hang-detection timeout (seconds) used when :samp:`MPI_ARRAY_TEST_TIMEOUT` is not set.
+DEFAULT_TEST_TIMEOUT = 300.0
+
+#: Name of the environment variable naming a directory for per-rank hang-detection stack files.
+TEST_HANG_DIR_ENV_VAR = "MPI_ARRAY_TEST_HANG_DIR"
+
+#: Exit status when no tests were run (same as :func:`unittest.main` in Python 3.12+).
+NO_TESTS_EXIT_STATUS = 5
+
+#: Seconds between the hang-detection dump of the stacks and the exit of a process.
+HANG_EXIT_DELAY = 10.0
+
+#: File object to which hang-detection stacks are written (:samp:`None` means :obj:`sys.stderr`).
+_hang_dump_file = None
+
+
+def get_test_timeout():
+    """
+    Returns the per-test hang-detection timeout.
+
+    :rtype: :obj:`float`
+    :return: Timeout in seconds, read from the :samp:`MPI_ARRAY_TEST_TIMEOUT` environment
+       variable (default :attr:`DEFAULT_TEST_TIMEOUT`). Zero (or negative) means no timeout.
+    :raises ValueError: If the environment variable is not a number.
+    """
+    value = _os.environ.get(TEST_TIMEOUT_ENV_VAR, "").strip()
+    if len(value) == 0:
+        return DEFAULT_TEST_TIMEOUT
+    try:
+        return float(value)
+    except ValueError:
+        raise ValueError(
+            "Environment variable %s=%r is not a number of seconds."
+            %
+            (TEST_TIMEOUT_ENV_VAR, value)
+        )
+
+
+def _hang_dump_target():
+    """
+    Returns the file object to which hang-detection stacks are written.
+    """
+    return _hang_dump_file if _hang_dump_file is not None else _sys.stderr
+
+
+def open_hang_dump_file():
+    """
+    If the :samp:`MPI_ARRAY_TEST_HANG_DIR` environment variable names a directory, opens
+    the file :samp:`hang_stacks_rank{NNNN}.txt` in it. The :samp:`{NNNN}` is the rank
+    in :obj:`mpi4py.MPI.COMM_WORLD`. The hang detection then writes the stacks to this
+    file instead of :obj:`sys.stderr`.
+
+    :rtype: :samp:`None` or :obj:`str`
+    :return: The file name, :samp:`None` if the environment variable is not set.
+    """
+    global _hang_dump_file
+    close_hang_dump_file()
+    hang_dir = _os.environ.get(TEST_HANG_DIR_ENV_VAR, "").strip()
+    if len(hang_dir) == 0:
+        return None
+    _os.makedirs(hang_dir, exist_ok=True)
+    file_name = _os.path.join(hang_dir, "hang_stacks_rank%04d.txt" % _mpi.COMM_WORLD.rank)
+    _hang_dump_file = open(file_name, "w")
+    return file_name
+
+
+def close_hang_dump_file():
+    """
+    Closes the file opened by :func:`open_hang_dump_file` (removing it if it is empty).
+    """
+    global _hang_dump_file
+    if _hang_dump_file is not None:
+        file_name = _hang_dump_file.name
+        _hang_dump_file.close()
+        _hang_dump_file = None
+        if _os.path.exists(file_name) and (_os.path.getsize(file_name) == 0):
+            _os.remove(file_name)
+
+
+def arm_hang_detection(timeout=None):
+    """
+    (Re)starts the hang-detection timer. The timer fires if it is not re-armed or
+    cancelled within :samp:`{timeout}` seconds. It writes the stacks of all threads
+    to :obj:`sys.stderr`, or to the file opened by :func:`open_hang_dump_file`. The
+    process exits :attr:`HANG_EXIT_DELAY` seconds later, killed by :samp:`SIGALRM`.
+
+    The other processes of a hung job then dump their stacks too, before the first exit
+    makes :samp:`mpirun` kill them. Without :func:`signal.alarm`, the process exits with
+    status 1 when it dumps its stacks.
+
+    :type timeout: :obj:`float`
+    :param timeout: Timeout in seconds, if :samp:`None` uses :func:`get_test_timeout`.
+       Zero (or negative) cancels the timer.
+    """
+    if timeout is None:
+        timeout = get_test_timeout()
+    cancel_hang_detection()
+    if timeout > 0:
+        delayed_exit = hasattr(_signal, "alarm")
+        _faulthandler.dump_traceback_later(
+            timeout,
+            exit=(not delayed_exit),
+            file=_hang_dump_target()
+        )
+        if delayed_exit:
+            _signal.alarm(int(_math.ceil(timeout + HANG_EXIT_DELAY)))
+
+
+def cancel_hang_detection():
+    """
+    Stops the hang-detection timer started by :func:`arm_hang_detection`.
+    """
+    _faulthandler.cancel_dump_traceback_later()
+    if hasattr(_signal, "alarm"):
+        _signal.alarm(0)
 
 
 def _fix_docstring_for_sphinx(docstr):
@@ -45,19 +210,19 @@ def _fix_docstring_for_sphinx(docstr):
 class TestCase(_builtin_unittest.TestCase):
 
     """
-    Extends :obj:`unittest.TestCase` with the :meth:`assertArraySplitEqual`.
+    Extends :obj:`unittest.TestCase` with the :meth:`~TestCase.assertArraySplitEqual`.
     """
 
     def assertArraySplitEqual(self, splt1, splt2):
         """
-        Compares :obj:`list` of :obj:`numpy.ndarray` results returned by :func:`numpy.mpi_array`
-        and :func:`mpi_array.split.mpi_array` functions.
+        Compares :obj:`list` of :obj:`numpy.ndarray` results returned by
+        :func:`numpy.array_split` and :func:`array_split.split.array_split` functions.
 
         :type splt1: :obj:`list` of :obj:`numpy.ndarray`
         :param splt1: First object in equality comparison.
         :type splt2: :obj:`list` of :obj:`numpy.ndarray`
         :param splt2: Second object in equality comparison.
-        :raises unittest.AssertionError: If any element of :samp:`{splt1}` is not equal to
+        :raises AssertionError: If any element of :samp:`{splt1}` is not equal to
             the corresponding element of :samp:`splt2`.
         """
         self.assertEqual(len(splt1), len(splt2))
@@ -76,252 +241,111 @@ class TestCase(_builtin_unittest.TestCase):
             )
 
     #
-    # Method over-rides below are just to avoid sphinx warnings
+    # Method over-rides below are just to avoid sphinx warnings.
+    # They return the base-class result so that the context-manager forms
+    # (e.g. ``with self.assertRaisesRegex(...):``) work.
     #
-    def assertItemsEqual(self, *args, **kwargs):
-        """
-        See :obj:`unittest.TestCase.assertItemsEqual`.
-        """
-        _builtin_unittest.TestCase.assertItemsEqual(self, *args, **kwargs)
-
     def assertListEqual(self, *args, **kwargs):
         """
         See :obj:`unittest.TestCase.assertListEqual`.
         """
-        _builtin_unittest.TestCase.assertListEqual(self, *args, **kwargs)
-
-    def assertRaisesRegexp(self, *args, **kwargs):
-        """
-        See :obj:`unittest.TestCase.assertRaisesRegexp`.
-        """
-        _builtin_unittest.TestCase.assertRaisesRegexp(self, *args, **kwargs)
+        return _builtin_unittest.TestCase.assertListEqual(self, *args, **kwargs)
 
     def assertRaisesRegex(self, *args, **kwargs):
         """
         See :obj:`unittest.TestCase.assertRaisesRegex`.
         """
-        _builtin_unittest.TestCase.assertRaisesRegex(self, *args, **kwargs)
-
-    def assertSetEqual(self, *args, **kwargs):
-        """
-        See :obj:`unittest.TestCase.assertSetEqual`.
-        """
-        _builtin_unittest.TestCase.assertSetEqual(self, *args, **kwargs)
-
-    def assertTupleEqual(self, *args, **kwargs):
-        """
-        See :obj:`unittest.TestCase.assertTupleEqual`.
-        """
-        _builtin_unittest.TestCase.assertTupleEqual(self, *args, **kwargs)
-
-    def assertWarnsRegex(self, *args, **kwargs):
-        """
-        See :obj:`unittest.TestCase.assertWarnsRegex`.
-        """
-        _builtin_unittest.TestCase.assertWarnsRegex(self, *args, **kwargs)
-
-
-if not hasattr(TestCase, "assertSequenceEqual"):
-    # code from python-2.7 unitest.case.TestCase
-    _MAX_LENGTH = 80
-
-    def safe_repr(obj, short=False):
-        try:
-            result = repr(obj)
-        except Exception:
-            result = object.__repr__(obj)
-        if not short or len(result) < _MAX_LENGTH:
-            return result
-        return result[:_MAX_LENGTH] + ' [truncated]...'
-
-    def strclass(cls):
-        return "%s.%s" % (cls.__module__, cls.__name__)
-
-    def assertSequenceEqual(self, seq1, seq2, msg=None, seq_type=None):
-        """An equality assertion for ordered sequences (like lists and tuples).
-
-        For the purposes of this function, a valid ordered sequence type is one
-        which can be indexed, has a length, and has an equality operator.
-
-        :param seq1: The first sequence to compare.
-        :param seq2: The second sequence to compare.
-        :param seq_type: The expected datatype of the sequences, or None if no
-                    datatype should be enforced.
-        :param msg: Optional message to use on failure instead of a list of
-                    differences.
-        """
-
-        import pprint
-        import difflib
-        if seq_type is not None:
-            seq_type_name = seq_type.__name__
-            if not isinstance(seq1, seq_type):
-                raise self.failureException('First sequence is not a %s: %s'
-                                            % (seq_type_name, safe_repr(seq1)))
-            if not isinstance(seq2, seq_type):
-                raise self.failureException('Second sequence is not a %s: %s'
-                                            % (seq_type_name, safe_repr(seq2)))
-        else:
-            seq_type_name = "sequence"
-
-        differing = None
-        try:
-            len1 = len(seq1)
-        except (TypeError, NotImplementedError):
-            differing = 'First %s has no length.    Non-sequence?' % (
-                seq_type_name)
-
-        if differing is None:
-            try:
-                len2 = len(seq2)
-            except (TypeError, NotImplementedError):
-                differing = 'Second %s has no length.    Non-sequence?' % (
-                    seq_type_name)
-
-        if differing is None:
-            if seq1 == seq2:
-                return
-
-            seq1_repr = safe_repr(seq1)
-            seq2_repr = safe_repr(seq2)
-
-            if len(seq1_repr) > 30:
-                seq1_repr = seq1_repr[:30] + '...'
-            if len(seq2_repr) > 30:
-                seq2_repr = seq2_repr[:30] + '...'
-            elements = (seq_type_name.capitalize(), seq1_repr, seq2_repr)
-            differing = '%ss differ: %s != %s\n' % elements
-
-            for i in range(min(len1, len2)):
-                try:
-                    item1 = seq1[i]
-                except (TypeError, IndexError, NotImplementedError):
-                    differing += ('\nUnable to index element %d of first %s\n' %
-                                  (i, seq_type_name))
-                    break
-
-                try:
-                    item2 = seq2[i]
-                except (TypeError, IndexError, NotImplementedError):
-                    differing += ('\nUnable to index element %d of second %s\n' %
-                                  (i, seq_type_name))
-                    break
-
-                if item1 != item2:
-                    differing += ('\nFirst differing element %d:\n%s\n%s\n' %
-                                  (i, item1, item2))
-                    break
-            else:
-                if (len1 == len2 and seq_type is None and
-                        not isinstance(seq1, type(seq2))):
-                    # The sequences are the same, but have differing types.
-                    return
-
-            if len1 > len2:
-                differing += ('\nFirst %s contains %d additional '
-                              'elements.\n' % (seq_type_name, len1 - len2))
-                try:
-                    differing += ('First extra element %d:\n%s\n' %
-                                  (len2, seq1[len2]))
-                except (TypeError, IndexError, NotImplementedError):
-                    differing += ('Unable to index element %d '
-                                  'of first %s\n' % (len2, seq_type_name))
-            elif len1 < len2:
-                differing += ('\nSecond %s contains %d additional '
-                              'elements.\n' % (seq_type_name, len2 - len1))
-                try:
-                    differing += ('First extra element %d:\n%s\n' %
-                                  (len1, seq2[len1]))
-                except (TypeError, IndexError, NotImplementedError):
-                    differing += ('Unable to index element %d '
-                                  'of second %s\n' % (len1, seq_type_name))
-        standardMsg = differing
-        diffMsg = '\n' + '\n'.join(
-            difflib.ndiff(pprint.pformat(seq1).splitlines(),
-                          pprint.pformat(seq2).splitlines()))
-        standardMsg = self._truncateMessage(standardMsg, diffMsg)
-        msg = self._formatMessage(msg, standardMsg)
-        self.fail(msg)
-
-    def _formatMessage(self, msg, standardMsg):
-        """Honour the longMessage attribute when generating failure messages.
-        If longMessage is False this means:
-        * Use only an explicit message if it is provided
-        * Otherwise use the standard message for the assert
-
-        If longMessage is True:
-        * Use the standard message
-        * If an explicit message is provided, plus ' : ' and the explicit message
-        """
-        if not self.longMessage:
-            return msg or standardMsg
-        if msg is None:
-            return standardMsg
-        try:
-            # don't switch to '{}' formatting in Python 2.X
-            # it changes the way unicode input is handled
-            return '%s : %s' % (standardMsg, msg)
-        except UnicodeDecodeError:
-            return '%s : %s' % (safe_repr(standardMsg), safe_repr(msg))
-
-    def _truncateMessage(self, message, diff):
-        DIFF_OMITTED = ('\nDiff is %s characters long. '
-                        'Set self.maxDiff to None to see it.')
-
-        max_diff = self.maxDiff
-        if max_diff is None or len(diff) <= max_diff:
-            return message + diff
-        return message + (DIFF_OMITTED % len(diff))
-
-    _maxDiff = 80 * 8
-    setattr(TestCase, "maxDiff", _maxDiff)
-    setattr(TestCase, "_truncateMessage", _truncateMessage)
-    setattr(TestCase, "_formatMessage", _formatMessage)
-    setattr(TestCase, "assertSequenceEqual", assertSequenceEqual)
-else:
+        return _builtin_unittest.TestCase.assertRaisesRegex(self, *args, **kwargs)
 
     def assertSequenceEqual(self, *args, **kwargs):
         """
         See :obj:`unittest.TestCase.assertSequenceEqual`.
         """
-        _builtin_unittest.TestCase.assertSequenceEqual(self, *args, **kwargs)
+        return _builtin_unittest.TestCase.assertSequenceEqual(self, *args, **kwargs)
 
-    setattr(TestCase, "assertSequenceEqual", assertSequenceEqual)
+    def assertSetEqual(self, *args, **kwargs):
+        """
+        See :obj:`unittest.TestCase.assertSetEqual`.
+        """
+        return _builtin_unittest.TestCase.assertSetEqual(self, *args, **kwargs)
+
+    def assertTupleEqual(self, *args, **kwargs):
+        """
+        See :obj:`unittest.TestCase.assertTupleEqual`.
+        """
+        return _builtin_unittest.TestCase.assertTupleEqual(self, *args, **kwargs)
+
+    def assertWarnsRegex(self, *args, **kwargs):
+        """
+        See :obj:`unittest.TestCase.assertWarnsRegex`.
+        """
+        return _builtin_unittest.TestCase.assertWarnsRegex(self, *args, **kwargs)
 
 
 class LoggerDecorator:
 
     """
-    Decorator for :obj:`logging.Logger` to provide :meth:`write`, :meth:`writeln`
-    and :meth:`flush` methods.
+    Decorator for :obj:`logging.Logger` to provide :meth:`~LoggerDecorator.write`,
+    :meth:`~LoggerDecorator.writeln` and :meth:`~LoggerDecorator.flush` methods.
     """
 
     def __init__(self, logger):
+        """
+        Initialise.
+
+        :type logger: :obj:`logging.Logger`
+        :param logger: The logger to which the messages are written.
+        """
         self.logger = logger
 
     def write(self, v=""):
+        """
+        Writes :samp:`{v}` as an info message.
+        """
         self.logger.info(v)
 
     def writeln(self, v=""):
+        """
+        Writes :samp:`{v}` as an info message.
+        """
         self.logger.info(v)
 
     def write_error(self, v):
+        """
+        Writes :samp:`{v}` as an error message.
+        """
         self.logger.error(v)
 
     def flush(self):
+        """
+        Does nothing.
+        """
         pass
 
 
 class TextTestResult(_builtin_unittest.TextTestResult):
 
     """
+    Over-ride to use :obj:`logging.Logger` output. Each test is run
+    under the hang-detection timer (see :func:`arm_hang_detection`).
     """
 
+    def __init__(self, *args, **kwargs):
+        """
+        Initialise, the arguments are those of :obj:`unittest.TextTestResult`.
+        """
+        _builtin_unittest.TextTestResult.__init__(self, *args, **kwargs)
+
     def startTest(self, test):
+        arm_hang_detection()
         _builtin_unittest.result.TestResult.startTest(self, test)
         if self.showAll:
             self.stream.write(self.getDescription(test) + "...")
             self.stream.flush()
+
+    def stopTestRun(self):
+        cancel_hang_detection()
+        _builtin_unittest.TextTestResult.stopTestRun(self)
 
     def addSuccess(self, test):
         _builtin_unittest.result.TestResult.addSuccess(self, test)
@@ -331,8 +355,27 @@ class TextTestResult(_builtin_unittest.TextTestResult):
             self.stream.write('.')
             self.stream.flush()
 
+    def log_error(self, flavour, test, err):
+        """
+        Logs the error (or failure) of a test with its traceback, when it happens. An error
+        on some processes can make the others hang in a collective call. The errors
+        printed after the tests (:meth:`printErrors`) then never appear.
+
+        :type flavour: :obj:`str`
+        :param flavour: :samp:`"ERROR"` or :samp:`"FAIL"`.
+        :type test: :obj:`unittest.TestCase`
+        :param test: The test.
+        :type err: :obj:`str`
+        :param err: The formatted traceback.
+        """
+        self.stream.write_error(self.separator1)
+        self.stream.write_error("%s: %s" % (flavour, self.getDescription(test)))
+        self.stream.write_error(self.separator2)
+        self.stream.write_error("%s" % err)
+
     def addError(self, test, err):
         _builtin_unittest.result.TestResult.addError(self, test, err)
+        self.log_error("ERROR", test, self.errors[-1][1])
         if self.showAll:
             self.stream.write_error("ERROR")
         elif self.dots:
@@ -341,6 +384,7 @@ class TextTestResult(_builtin_unittest.TextTestResult):
 
     def addFailure(self, test, err):
         _builtin_unittest.result.TestResult.addFailure(self, test, err)
+        self.log_error("FAIL", test, self.failures[-1][1])
         if self.showAll:
             self.stream.write_error("FAIL")
         elif self.dots:
@@ -378,11 +422,12 @@ class TextTestResult(_builtin_unittest.TextTestResult):
         self.printErrorList('FAIL', self.failures)
 
     def printErrorList(self, flavour, errors):
+        """
+        Logs the tests which had errors (or failures), their tracebacks were logged
+        when they happened (see :meth:`log_error`).
+        """
         for test, err in errors:
-            self.stream.write_error(self.separator1)
             self.stream.write_error("%s: %s" % (flavour, self.getDescription(test)))
-            self.stream.write_error(self.separator2)
-            self.stream.write_error("%s" % err)
 
 
 def handle_arg(arg_index, arg_key, arg_value, args, kwargs):
@@ -431,7 +476,11 @@ class TextTestRunner(_builtin_unittest.TextTestRunner):
     """
 
     def __init__(self, *args, **kwargs):
-
+        """
+        Initialise, the arguments are those of :obj:`unittest.TextTestRunner`. The default
+        result class is :obj:`TextTestResult`, and the default stream is
+        a :obj:`LoggerDecorator`.
+        """
         handle_arg(5, "resultclass", TextTestResult, args, kwargs)
         verbosity = handle_arg(2, "verbosity", 0, args, kwargs)
 
@@ -469,16 +518,14 @@ class TextTestRunner(_builtin_unittest.TextTestRunner):
             if self.warnings:
                 # if self.warnings is set, use it to filter all the warnings
                 _warnings.simplefilter(self.warnings)
-                # if the filter is 'default' or 'always', special-case the
-                # warnings from the deprecated unittest methods to show them
-                # no more than once per module, because they can be fairly
-                # noisy.  The -Wd and -Wa flags can be used to bypass this
-                # only when self.warnings is None.
+                # With the 'default' or 'always' filter, show the warnings of the
+                # deprecated unittest methods once per module at most. They can be noisy.
+                # The -Wd and -Wa flags bypass this only when self.warnings is None.
                 if self.warnings in ['default', 'always']:
                     _warnings.filterwarnings(
                         'module',
                         category=DeprecationWarning,
-                        message='Please use assert\w+ instead.'
+                        message=r'Please use assert\w+ instead.'
                     )
             startTime = _time.time()
             startTestRun = getattr(result, 'startTestRun', None)
@@ -536,11 +583,15 @@ class TextTestRunner(_builtin_unittest.TextTestRunner):
 class TestProgram(_builtin_unittest.TestProgram):
 
     """
-    A command-line program that runs a set of tests, extends :obj:`unittest.TestProgram`
+    A command-line program that runs a set of tests, extends :samp:`unittest.TestProgram`
     by using logging rather than standard stream.
     """
 
     def __init__(self, *args, **kwargs):
+        """
+        Initialise, the arguments are those of :func:`unittest.main`. The default test
+        runner is :obj:`TextTestRunner`.
+        """
         handle_arg(3, "testRunner", TextTestRunner, args, kwargs)
         _builtin_unittest.TestProgram.__init__(self, *args, **kwargs)
 
@@ -553,7 +604,7 @@ def main(
     failfast=None
 ):
     """
-    Like :func:`unittest.main`, initialises :mod:`logging.Logger` objects
+    Like :func:`unittest.main`, initialises :obj:`logging.Logger` objects
     and instantiates a :obj:`TestProgram` to discover and run :obj:`TestCase` objects.
     Loads a set of tests from module and runs them;
     this is primarily for making test modules conveniently executable.
@@ -580,13 +631,18 @@ def main(
        are *discovered* and run.
     :type log_level: :obj:`int`
     :param log_level: The default logging level for all
-       :obj:`mpi_array.logging.Logger` objects.
+       :obj:`logging.Logger` objects.
     :type init_logger_names: sequence of :obj:`str`
     :param init_logger_names: List of logger names to initialise
        (using :func:`mpi_array.logging.initialise_loggers`). If :samp:`None`,
        then the list defaults to :samp:`[{module_name}, "mpi_array"]`. If list
        is empty no loggers are initialised.
 
+    Each test runs under the hang-detection timer (see :func:`arm_hang_detection`).
+    After the tests have run, the ranks of :obj:`mpi4py.MPI.COMM_WORLD` agree on the exit
+    status. Every rank exits with :samp:`0` if all the ranks passed, with :samp:`1` if any
+    had a failure or error. They exit with :attr:`NO_TESTS_EXIT_STATUS` if no tests were
+    found.
     """
     if module_name == "__main__":
         if (init_logger_names is None):
@@ -602,7 +658,38 @@ def main(
         if verbosity is not None:
             kwargs["verbosity"] = verbosity
 
-        TestProgram(**kwargs)
+        timeout = get_test_timeout()
+        if timeout > 0:
+            open_hang_dump_file()
+        dump_on_sigterm = (timeout > 0) and hasattr(_faulthandler, "register")
+        if dump_on_sigterm:
+            # When mpirun kills the remaining ranks (because the timer fired on another
+            # rank first) these ranks also dump their stacks.
+            _faulthandler.register(
+                _signal.SIGTERM,
+                file=_hang_dump_target(),
+                all_threads=True,
+                chain=True
+            )
+        arm_hang_detection(timeout)
+        try:
+            program = TestProgram(exit=False, **kwargs)
+            result = program.result
+            if (result.testsRun == 0) and (len(result.skipped) == 0):
+                exit_status = NO_TESTS_EXIT_STATUS
+            elif result.wasSuccessful():
+                exit_status = 0
+            else:
+                exit_status = 1
+            arm_hang_detection(timeout)
+            exit_status = _mpi.COMM_WORLD.allreduce(exit_status, op=_mpi.MAX)
+        finally:
+            cancel_hang_detection()
+            if dump_on_sigterm:
+                _faulthandler.unregister(_signal.SIGTERM)
+            close_hang_dump_file()
+
+        _sys.exit(exit_status)
 
 
 __all__ = [s for s in dir() if not s.startswith('_')]

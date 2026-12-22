@@ -1,0 +1,6 @@
+extends: existence
+message: '''%s'': a negated comparison is vague; say what happens ("takes the same time", "uses as much memory").'
+level: error
+ignorecase: true
+tokens:
+  - '\bno (?:better|worse|faster|slower|finer|coarser|closer|nearer|sharper|clearer|cheaper|easier|harder)\b(?! than)'
