@@ -604,7 +604,8 @@ def create_locale_comms_info(
         rank_logger.debug(
             "BEG: Splitting peer_comm with peer_comm.Split_type(COMM_TYPE_SHARED, ...)"
         )
-        intra_locale_comm = peer_comm.Split_type(_mpi.COMM_TYPE_SHARED, key=peer_comm.rank)
+        intra_locale_comm = \
+            _library_comm(peer_comm.Split_type(_mpi.COMM_TYPE_SHARED, key=peer_comm.rank))
         rank_logger.debug(
             "END: Splitting peer_comm with peer_comm.Split_type(COMM_TYPE_SHARED, ...)"
         )
@@ -614,7 +615,7 @@ def create_locale_comms_info(
         if intra_locale_comm.rank == 0:
             color = 0
         rank_logger.debug("BEG: peer_comm.Split to create inter_locale_comm.")
-        inter_locale_comm = peer_comm.Split(color, peer_comm.rank)
+        inter_locale_comm = _library_comm(peer_comm.Split(color, peer_comm.rank))
         rank_logger.debug("END: peer_comm.Split to create inter_locale_comm.")
 
     peer_ranks_per_locale = None
@@ -855,7 +856,7 @@ def get_shared_memory_comm(comm):
     key = id(comm)
     entry = _shared_memory_comms.get(key, None)
     if entry is None:
-        entry = (comm, comm.Split_type(_mpi.COMM_TYPE_SHARED, key=comm.rank))
+        entry = (comm, _library_comm(comm.Split_type(_mpi.COMM_TYPE_SHARED, key=comm.rank)))
         _shared_memory_comms[key] = entry
     return entry[1]
 
@@ -1097,16 +1098,58 @@ class DeferredFrees(object):
 deferred_frees = DeferredFrees()
 
 
+#: The communicators which the library created, in creation order. They are freed at
+#: exit (see :func:`_free_library_comms`).
+_library_comms = []
+
+
+def _library_comm(comm):
+    """
+    Records :samp:`{comm}`, a communicator which the library created, so that it is freed at
+    exit (see :func:`_free_library_comms`). Returns :samp:`{comm}`.
+
+    :type comm: :obj:`mpi4py.MPI.Comm`
+    :param comm: The new communicator, or :samp:`COMM_NULL`, which isn't recorded.
+    :rtype: :obj:`mpi4py.MPI.Comm`
+    :return: :samp:`{comm}`.
+    """
+    if comm != _mpi.COMM_NULL:
+        _library_comms.append(comm)
+    return comm
+
+
+def _free_library_comms():
+    """
+    Frees the communicators which the library created, newest first, and empties the caches
+    which hold them. Collective over all of them: the processes created them in the same
+    order. Called at exit, after the windows are freed.
+
+    They must not be left to :func:`mpi4py.MPI.Finalize`. With Open MPI 5.0.8 on a cluster,
+    it aborted with a corrupted heap when it freed them. The abort was in the destructor of
+    its hierarchical collectives (coll/han).
+    """
+    _comms_info_cache.clear()
+    _shared_memory_comms.clear()
+    _shared_memory_ranks.clear()
+    while len(_library_comms) > 0:
+        comm = _library_comms.pop()
+        # Freeing a communicator sets the object to COMM_NULL.
+        if comm != _mpi.COMM_NULL:
+            comm.Free()
+
+
 def _at_exit():
     """
     An :mod:`atexit` function, it runs before the interpreter shuts down and before
     mpi4py finalizes (or aborts) MPI. Records whether mpi4py is going to abort the job
     (:func:`_check_mpi4py_abort`). Then, unless mpi4py aborts or MPI is finalized, frees
     the windows which are still allocated, in creation order (:meth:`DeferredFrees.free_all`).
+    Last, it frees the communicators which the library created (:func:`_free_library_comms`).
     """
     _check_mpi4py_abort()
     if can_free_in_del():
         deferred_frees.free_all()
+        _free_library_comms()
 
 
 _atexit.register(_at_exit)
@@ -1591,10 +1634,12 @@ def create_cart_locale_comms_info(
     if (inter_locale_comm != _mpi.COMM_NULL) and (cart_comm is None):
         comms_info.rank_logger.debug("BEG: inter_locale_comm.Create_cart to create cart_comm.")
         cart_comm = \
-            inter_locale_comm.Create_cart(
-                dims,
-                periods,
-                reorder=True
+            _library_comm(
+                inter_locale_comm.Create_cart(
+                    dims,
+                    periods,
+                    reorder=True
+                )
             )
         comms_info.rank_logger.debug("END: inter_locale_comm.Create_cart to create cart_comm.")
     elif (inter_locale_comm == _mpi.COMM_NULL) and (cart_comm is None):

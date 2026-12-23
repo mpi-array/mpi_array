@@ -191,6 +191,47 @@ class LocaleCommsTest(_unittest.TestCase):
         self.assertTrue(cache.find((comm, None, [2, 0])) is None)
         self.assertEqual(0, len(cache.lookup))
 
+    def test_free_library_comms(self):
+        """
+        The library records the communicators which it creates.
+        :func:`mpi_array.comms._free_library_comms` frees them and empties the caches, at exit.
+        Left to :func:`mpi4py.MPI.Finalize`, they made Open MPI 5.0.8 abort on a cluster. The
+        test swaps in empty caches, so that it frees only the communicators which it creates.
+        """
+        from . import comms as _comms
+
+        world = _mpi.COMM_WORLD
+        names = \
+            ("_library_comms", "_comms_info_cache", "_shared_memory_comms", "_shared_memory_ranks")
+        saved = dict((name, getattr(_comms, name)) for name in names)
+        _comms._library_comms = []
+        _comms._comms_info_cache = CommsCache()
+        _comms._shared_memory_comms = dict()
+        _comms._shared_memory_ranks = dict()
+        try:
+            info = _comms.get_cart_locale_comms_info(ndims=1, peer_comm=world)
+            node_comm = _comms.get_shared_memory_comm(world)
+            created = \
+                [
+                    comm
+                    for comm in
+                    (info.intra_locale_comm, info.inter_locale_comm, info.cart_comm, node_comm)
+                    if comm != _mpi.COMM_NULL
+                ]
+            self.assertEqual(len(created), len(_comms._library_comms))
+            for comm, library_comm in zip(created, _comms._library_comms):
+                self.assertTrue(comm is library_comm)
+            _comms._free_library_comms()
+            self.assertEqual(0, len(_comms._library_comms))
+            self.assertEqual(0, len(_comms._comms_info_cache.lookup))
+            self.assertEqual(0, len(_comms._shared_memory_comms))
+            for comm in created:
+                self.assertTrue(comm == _mpi.COMM_NULL)
+            self.assertTrue(world != _mpi.COMM_NULL)
+        finally:
+            for name in names:
+                setattr(_comms, name, saved[name])
+
     def test_flush_before_freeing_one_sided_windows(self):
         """
         The messages between the processes of a node are processed

@@ -32,6 +32,9 @@ The changes in each release of `mpi_array`. The version numbers follow
   NumPy.
 - **Copies to empty locales:** `copyto` to an array with an empty locale, such as a `(2,)`
   array on 4 locales, raised `ValueError`.
+- **Exit on a cluster:** at exit, the library frees the communicators which it created,
+  before mpi4py finalizes MPI. With Open MPI 5.0.8 on two nodes, `MPI_Finalize` aborted
+  when it freed them. The heap was corrupted in its hierarchical collectives (`coll/han`).
 
 ### Known limitations
 
