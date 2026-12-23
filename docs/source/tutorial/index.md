@@ -46,6 +46,17 @@ A locale array holds the part of the locale and its halo. Its _locale indices_ s
 `(0, 0)` with the first element of the halo. Names ending in `_n` exclude the halo, and
 names ending in `_h` include it.
 
+```{eval-rst}
+.. plot:: tutorial/figures.py blocks
+   :caption: A ``(12, 18)`` array split in blocks between 4 locales, with the globale
+      indices of each block. Each square is an element. The dashed outline is the locale
+      array of locale 3: its block and its halo, 1 element wide. The halo stops at the
+      edges of the array.
+   :alt: A grid of 12 by 18 squares in 4 coloured blocks of 6 by 9, labelled locale 0 to
+      locale 3 with their indices. A dashed outline surrounds the block of locale 3, and
+      the row and the column before it.
+```
+
 The `locale_type` argument of the functions which create arrays sets the locales:
 
 - **`"node"`**, the default: the processes of each node form a locale. They share the
@@ -67,6 +78,17 @@ Each process reads and writes the elements through NumPy views of its locale arr
 
 The processes of a locale write their tiles at the same time, so each writes only to its
 own tile.
+
+```{eval-rst}
+.. plot:: tutorial/figures.py locale_tiles
+   :caption: The locale array of locale 3, ``a.view_h``. Its part, ``a.view_n``, is
+      yellow, and its halo holds copies of elements of locales 0, 1 and 2. The 4 processes
+      of the locale split the part into tiles. On process 0, ``a.rank_view_n`` is the
+      solid outline, and ``a.rank_view_h`` the dashed one.
+   :alt: A grid of 7 by 10 squares: a top row and a left column of pale squares, the
+      halo, and 4 yellow tiles labelled process 0 to process 3. A solid outline surrounds
+      the tile of process 0, and a dashed outline that tile and the squares around it.
+```
 
 To read one element of the globale array, `x = a[100, 150]` gives it to every process.
 It is a collective call, so read many elements through the views instead.
@@ -198,6 +220,17 @@ elements over their neighbours, and none reaches the edges of the image in 10 st
 
 To make each process a locale, add `locale_type="process"` to the call of `mpia.array()`.
 The script then prints `locales: 4`, and `update()` copies halos between the processes.
+
+```{eval-rst}
+.. plot:: tutorial/figures.py smoothing
+   :caption: Left, the image of the example, split between 4 locales, as with
+      ``locale_type="process"`` on 4 processes. Right, the box after the 10 steps. The
+      halos carry the smoothing across the border of locales 0 and 1.
+   :alt: Two heatmaps. Left, a dark square on a white image, with dashed lines between 4
+      quarters labelled locale 0 to locale 3, and a small box on the top edge of the
+      square. Right, the box after the smoothing: the edge fades over a few rows, with no
+      break at the dashed border.
+```
 
 The script follows four rules:
 

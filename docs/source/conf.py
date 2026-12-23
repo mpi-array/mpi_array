@@ -67,6 +67,8 @@ extensions = [
     "sphinx.ext.viewcode",
     # Parses the Markdown pages (the tutorial), and the README.md included in the docs.
     "myst_parser",
+    # Draws the figures of the tutorial, with docs/source/tutorial/figures.py.
+    "matplotlib.sphinxext.plot_directive",
 ]
 templates_path = ["_templates"]
 source_suffix = {".rst": "restructuredtext", ".md": "markdown"}
@@ -105,6 +107,15 @@ intersphinx_mapping = {
     "mpi4py": ("https://mpi4py.readthedocs.io/en/stable/", None),
     "array_split": ("https://array-split.readthedocs.io/en/latest/", None),
 }
+
+# -- plot directive (matplotlib) --------------------------------------------------------------
+
+# The figures are SVG, and the images in them 200 dots per inch. The pages show no links to
+# the source of the figures, or to other formats.
+plot_formats = [("svg", 200)]
+plot_html_show_source_link = False
+plot_html_show_formats = False
+plot_include_source = False
 
 # -- HTML output ------------------------------------------------------------------------------
 

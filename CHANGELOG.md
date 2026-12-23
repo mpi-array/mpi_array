@@ -16,6 +16,9 @@ The changes in each release of `mpi_array`. The version numbers follow
 - **Reading an element:** `x = a[10, 10, 10]` gives the element to every process, as a
   NumPy scalar. Indices which select more than one element, such as `a[2:10]`, still
   raise `NotImplementedError`.
+- **Tutorial figures:** the blocks of the locales, the tiles and halos of a locale, and
+  the smoothing of the example. The docs build draws them with matplotlib, which joins the
+  `docs` extra, from the package's own split of the arrays.
 
 ### Changed
 

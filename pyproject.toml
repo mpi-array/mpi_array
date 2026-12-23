@@ -43,7 +43,7 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-docs = ["sphinx", "sphinx_rtd_theme", "myst-parser"]
+docs = ["sphinx", "sphinx_rtd_theme", "myst-parser", "matplotlib"]
 
 [project.urls]
 Homepage = "https://github.com/mpi-array/mpi_array"
