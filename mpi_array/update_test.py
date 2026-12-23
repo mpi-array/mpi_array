@@ -618,8 +618,9 @@ class UpdatesForRedistributeTest(_unittest.TestCase):
     def test_empty_destination_locales(self):
         """
         :obj:`mpi_array.update.UpdatesForRedistribute` plans no updates for the empty
-        locales of the destination, those of an array with more locales than elements. It
-        used to raise :obj:`ValueError` for them, as not in the source distribution.
+        locales of the destination: those of an array with more locales than elements, or
+        of a zero-size array. It used to raise :obj:`ValueError` for them, as not in the
+        source distribution.
         """
         def block_partition(shape, dims):
             cart_coord_to_cart_rank = {c: r for r, c in enumerate(_np.ndindex(*dims))}
@@ -631,8 +632,8 @@ class UpdatesForRedistributeTest(_unittest.TestCase):
                     inter_locale_rank_to_peer_rank=_np.arange(_np.prod(dims))
                 )
 
-        # Locales 2 and 3 of the destination are empty.
-        for shape, dst_dims, src_dims in (((2,), (4,), (2,)),):
+        # More locales than elements, then a zero-size array.
+        for shape, dst_dims, src_dims in (((2,), (4,), (2,)), ((0, 4), (1, 4), (1, 2))):
             dst_distrib = block_partition(shape, dst_dims)
             src_distrib = block_partition(shape, src_dims)
             UpdatesForRedistribute(dst_distrib, src_distrib).check_updates()

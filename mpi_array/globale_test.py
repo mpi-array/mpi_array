@@ -248,6 +248,41 @@ class GndarrayTest(_unittest.TestCase):
             halo=[[1, 2], [3, 4], [4, 3], [2, 1]]
         )
 
+    def test_zero_size(self):
+        """
+        Arrays with an axis of length 0 work in every distribution, as in NumPy: creating,
+        updating, assigning, copying, ufuncs, reductions and indexing. Creating a block or
+        slab one used to raise :obj:`ValueError`, and so did copying to any of them.
+        """
+        distrib_types = (DT_BLOCK, DT_SLAB, DT_CLONED, DT_SINGLE_LOCALE)
+        for locale_type in (LT_PROCESS, LT_NODE):
+            for shape in ((0, 4), (4, 0), (0,), (0, 0, 3)):
+                for halo in (0, 1):
+                    arrays = []
+                    for distrib_type in distrib_types:
+                        kwargs = \
+                            dict(locale_type=locale_type, distrib_type=distrib_type, halo=halo)
+                        arrays.append(_globale_creation.zeros(shape, dtype="int32", **kwargs))
+                        arrays.append(
+                            _globale_creation.array(_np.ones(shape, dtype="int32"), **kwargs)
+                        )
+                    for gary in arrays:
+                        self.assertEqual(tuple(shape), gary.shape)
+                        self.assertEqual(0, gary.view_h.size)
+                        gary.update()
+                        gary[...] = 5
+                        for other in arrays:
+                            _globale.copyto(other, gary)
+                        with gary + gary as total:
+                            self.assertEqual(tuple(shape), total.shape)
+                        self.assertEqual((0, 1), (gary.sum(), gary.prod()))
+                        self.assertEqual((False, True), (gary.any(), gary.all()))
+                        with self.assertRaisesRegex(ValueError, "zero-size array"):
+                            gary.max()
+                        with self.assertRaises(IndexError):
+                            gary[(0,) * len(shape)]
+                    _globale.free_all(arrays)
+
     def test_copyto_empty_locales(self):
         """
         :func:`mpi_array.globale.copyto` copies to and from block arrays with more locales

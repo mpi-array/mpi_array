@@ -27,6 +27,9 @@ The changes in each release of `mpi_array`. The version numbers follow
 
 ### Fixed
 
+- **Zero-size arrays:** creating a block or slab array with an axis of length 0, such as
+  `zeros((0, 4))`, raised `ValueError`. Such arrays work in every distribution, as in
+  NumPy.
 - **Copies to empty locales:** `copyto` to an array with an empty locale, such as a `(2,)`
   array on 4 locales, raised `ValueError`.
 

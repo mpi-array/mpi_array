@@ -31,7 +31,7 @@ from . import unittest as _unittest
 from . import logging as _logging  # noqa: E402,F401
 
 from .indexing import IndexingExtent
-from .distribution import BlockPartition, Distribution, ClonedDistribution
+from .distribution import BlockPartition, Distribution, ClonedDistribution, calculate_split
 from .distribution import CartLocaleExtent, GlobaleExtent, LocaleExtent
 
 
@@ -1061,6 +1061,56 @@ class BlockPartitionTest(_unittest.TestCase):
         Test :obj:`mpi_array.distribution.BlockPartition` construction.
         """
         self.do_test_construct_2d_with_halo(halo=[[1, 2], [3, 4]])
+
+    def test_construct_zero_size(self):
+        """
+        :func:`mpi_array.distribution.calculate_split` splits an extent with an axis of
+        length 0 into empty blocks, and others as :mod:`array_split` does. A
+        :obj:`mpi_array.distribution.BlockPartition` of such an extent has empty locales,
+        with no halo along the empty axes. It used to raise :obj:`ValueError`.
+        """
+        cases = \
+            (
+                (
+                    (0, 4),
+                    (1, 4),
+                    [((0, 0), (0, 1)), ((0, 0), (1, 2)), ((0, 0), (2, 3)), ((0, 0), (3, 4))]
+                ),
+                (
+                    (4, 0),
+                    (2, 2),
+                    [((0, 2), (0, 0)), ((0, 2), (0, 0)), ((2, 4), (0, 0)), ((2, 4), (0, 0))]
+                ),
+                ((0,), (3,), [((0, 0),), ((0, 0),), ((0, 0),)]),
+                ((0, 0), (2, 1), [((0, 0), (0, 0)), ((0, 0), (0, 0))]),
+                (
+                    (5, 4),
+                    (2, 3),
+                    [
+                        ((0, 3), (0, 2)), ((0, 3), (2, 3)), ((0, 3), (3, 4)),
+                        ((3, 5), (0, 2)), ((3, 5), (2, 3)), ((3, 5), (3, 4))
+                    ]
+                ),
+            )
+        for shape, dims, expected in cases:
+            splt = calculate_split(shape, (0,) * len(shape), dims)
+            self.assertSequenceEqual(dims, splt.shape)
+            self.assertEqual(
+                expected,
+                [tuple((s.start, s.stop) for s in block) for block in splt.flatten()]
+            )
+            cart_coord_to_cart_rank = {coord: rank for rank, coord in enumerate(_np.ndindex(*dims))}
+            distribution = BlockPartition(shape, dims, cart_coord_to_cart_rank, halo=1)
+            self.assertEqual(_np.prod(dims), distribution.num_locales)
+            is_empty_axis = (_np.asarray(shape) == 0)
+            for rank in range(distribution.num_locales):
+                extent = distribution.get_extent_for_rank(rank)
+                if _np.any(is_empty_axis):
+                    self.assertEqual(0, extent.size_n)
+                    self.assertEqual(0, extent.size_h)
+                    self.assertTrue(_np.all(extent.halo[is_empty_axis] == 0))
+                else:
+                    self.assertTrue(extent.size_n > 0)
 
 
 _unittest.main(__name__)
