@@ -35,7 +35,7 @@ from . import logging as _logging  # noqa: E402,F401
 from .comms import create_distribution, LT_PROCESS, LT_NODE
 from .comms import deferred_frees as _deferred_frees
 from .distribution import IndexingExtent, LocaleExtent
-from .distribution import GlobaleExtent
+from .distribution import GlobaleExtent, BlockPartition
 
 __author__ = "Shane J. Latham"
 __license__ = _license()
@@ -632,6 +632,52 @@ class LndarrayProxyTest(_unittest.TestCase):
             except ValueError:
                 raised = True
             self.assertTrue(cand.locale_comms.peer_comm.allreduce(raised, op=_mpi.LAND), dims)
+
+    def test_calculate_intra_partition(self):
+        """
+        :meth:`mpi_array.locale.LndarrayProxy.calculate_intra_partition` needs no instance
+        and no MPI calls. The tiles split the part of the locale, without its halo. The
+        halo of a tile stays inside the halo of the locale.
+        """
+        distribution = \
+            BlockPartition(
+                (12, 18),
+                dims=(2, 2),
+                cart_coord_to_cart_rank={(0, 0): 0, (0, 1): 1, (1, 0): 2, (1, 1): 3},
+                halo=1
+            )
+        # The locale at the bottom right has a halo on its top and left sides only.
+        extent = distribution.get_extent_for_rank(3)
+        self.assertSequenceEqual([5, 8], extent.start_h.tolist())
+        self.assertSequenceEqual([12, 18], extent.stop_h.tolist())
+        # The tile of each process, in locale indices: without, then with its halo.
+        expected = \
+            {
+                0: (((1, 4), (1, 6)), ((0, 5), (0, 7))),
+                1: (((1, 4), (6, 10)), ((0, 5), (5, 10))),
+                2: (((4, 7), (1, 6)), ((3, 7), (0, 7))),
+                3: (((4, 7), (6, 10)), ((3, 7), (5, 10))),
+            }
+        num_tiles = _np.zeros(extent.shape_h, dtype="int64")
+        for rank in range(4):
+            dims, slices = \
+                _locale.LndarrayProxy.calculate_intra_partition(
+                    intra_locale_size=4,
+                    intra_locale_dims=[0, 0],
+                    intra_locale_rank=rank,
+                    extent=extent,
+                    halo=distribution.halo
+                )
+            self.assertSequenceEqual([2, 2], dims.tolist())
+            tile = \
+                tuple(
+                    tuple((int(s.start), int(s.stop)) for s in view_slice)
+                    for view_slice in (slices.rank_view_slice_n, slices.rank_view_slice_h)
+                )
+            self.assertEqual(expected[rank], tile, rank)
+            num_tiles[slices.rank_view_slice_n] += 1
+        self.assertTrue(_np.all(num_tiles[slices.lndarray_view_slice_n] == 1))
+        self.assertEqual(extent.size_n, num_tiles.sum())
 
     def test_view_keeps_array_alive(self):
         """
