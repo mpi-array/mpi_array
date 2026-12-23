@@ -48,7 +48,6 @@ from .update import RmaUpdateExecutor as _RmaUpdateExecutor
 from .locale import win_lndarray as _win_lndarray
 from .comms import agree_on_error as _agree_on_error
 from .distribution import LocaleExtent as _LocaleExtent
-from .distribution import ClonedDistribution as _ClonedDistribution
 from .indexing import HaloIndexingExtent as _HaloIndexingExtent
 from .indexing import normalize_basic_index as _normalize_basic_index
 from .indexing import intersect_selection as _intersect_selection
@@ -1030,17 +1029,17 @@ class gndarray(_NDArrayOperatorsMixin):
         """
         Whether the tile of this process, :attr:`rank_view_n`, holds the counted copy of its
         elements. Reductions and reading an element use the counted copies, and each element
-        has one. Every locale of a cloned array holds all the elements, so only the tiles of
-        locale 0 count. All the processes of a locale see the element of a 0-d array, so
-        only one of them counts it. Not collective.
+        has one. The tiles of the counted locales count
+        (see :attr:`mpi_array.distribution.Distribution.counted_locales`): for example,
+        only locale 0 of a cloned array. All the processes of a locale see the element of a
+        0-d array, so only one of them counts it. Not collective.
         """
         if self._lndarray_proxy.locale_extent.size_n <= 0:
             return False
-        is_locale_0 = (self.this_locale.inter_locale_rank == 0)
+        if not self.distribution.counted_locales[self.this_locale.inter_locale_rank]:
+            return False
         if self.ndim == 0:
-            return is_locale_0 and (self.locale_comms.intra_locale_comm.rank == 0)
-        if isinstance(self.distribution, _ClonedDistribution):
-            return is_locale_0
+            return self.locale_comms.intra_locale_comm.rank == 0
         return True
 
     def _rank_globale_slice(self, locale_slice):

@@ -656,6 +656,7 @@ class Distribution(object):
 
         self._locale_extents = None
         self._max_locale_size_h = None
+        self._counted_locales = None
 
     def create_struct_locale_extents(self, num_locales, ndim):
         """
@@ -1015,6 +1016,32 @@ class Distribution(object):
                 max_locale_size_h = int(_np.max(_np.prod(shapes_h, axis=-1)))
             self._max_locale_size_h = max_locale_size_h
         return self._max_locale_size_h
+
+    @property
+    def counted_locales(self):
+        """
+        A :obj:`numpy.ndarray` of :obj:`bool`, one for each locale, in the order of the
+        inter-locale ranks. A locale counts when it has elements, and no locale of a lower
+        rank has the same extent. So each element has one counted copy. Every locale of a
+        block distribution counts, but only locale 0 of a cloned distribution.
+
+        Reductions and reading an element use the counted copies. Calculated when first
+        used, the same on all processes.
+        """
+        if self._counted_locales is None:
+            s = self._struct_locale_extents
+            num_locales = len(s)
+            counted = _np.zeros((num_locales,), dtype="bool")
+            if num_locales > 0:
+                start = s[self._locale_extent_type.START_N_STR].reshape(num_locales, -1)
+                stop = s[self._locale_extent_type.STOP_N_STR].reshape(num_locales, -1)
+                # The first locale of each extent, for an extent of several locales.
+                first = _np.unique(_np.hstack((start, stop)), axis=0, return_index=True)[1]
+                counted[first] = True
+                # A 0-d extent has no axis, and one element.
+                counted &= _np.all(stop > start, axis=1)
+            self._counted_locales = counted
+        return self._counted_locales
 
     @property
     def peer_ranks_per_locale(self):
