@@ -25,6 +25,7 @@ Classes
    BroadcastShapeTest - Tests for :func:`mpi_array.globale_ufunc.broadcast_shape` function.
    GndarrayUfuncTest - Tests for :func:`mpi_array.globale_ufunc.gndarray_array_ufunc` function.
    GndarrayReduceTest - Tests for the reductions of :obj:`mpi_array.globale.gndarray`.
+   GndarrayAxisReduceTest - Tests for the reductions along some of the axes.
    ToGndarrayConverter - Base class for :obj:`numpy.ndarray` to :obj:`mpi_array.globale.gndarray`.
 """
 from __future__ import absolute_import
@@ -43,6 +44,7 @@ from . import distribution as _distribution
 from . import update as _update
 from .globale_ufunc import broadcast_shape, ufunc_result_type, get_extents
 from .globale_ufunc import check_equivalent_inter_locale_comms, GndarrayArrayUfuncExecutor
+from .globale_ufunc import _AxisReduction
 from .globale import gndarray as _gndarray
 from .locale import win_lndarray as _win_lndarray
 from .globale_creation import ones as _ones, zeros as _zeros, asarray as _asarray
@@ -1454,11 +1456,10 @@ class GndarrayUfuncTest(_unittest.TestCase):
                 )
 
 
-class GndarrayReduceTest(_unittest.TestCase):
+class _ReductionChecks(object):
 
     """
-    :obj:`unittest.TestCase` for the reductions of :obj:`mpi_array.globale.gndarray`, along
-    all the axes (:meth:`mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.execute_reduce`).
+    The distributions and the checks of the tests of reductions.
     """
 
     #: Keyword arguments of the creation functions, for the distributions of the tests.
@@ -1528,6 +1529,14 @@ class GndarrayReduceTest(_unittest.TestCase):
         except error_type:
             raised = True
         return self.comm.allreduce(raised, op=_mpi.LAND)
+
+
+class GndarrayReduceTest(_ReductionChecks, _unittest.TestCase):
+
+    """
+    :obj:`unittest.TestCase` for the reductions of :obj:`mpi_array.globale.gndarray`, along
+    all the axes (:meth:`mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.execute_reduce`).
+    """
 
     def test_reductions_match_numpy(self):
         """
@@ -1813,10 +1822,6 @@ class GndarrayReduceTest(_unittest.TestCase):
                 _ones((8,), **kwargs) as gary_1d, \
                 _zeros((), **kwargs) as gary_0d:
             for func in (
-                lambda: gary.sum(axis=0),
-                lambda: gary.max(axis=(1,)),
-                lambda: _np.add.reduce(gary),
-                lambda: gary.all(axis=1),
                 lambda: gary.sum(where=_np.ones((6, 8), dtype=bool)),
                 lambda: _np.add.reduce(gary, axis=None, out=gary_0d),
                 lambda: _np.subtract.reduce(gary_1d),
@@ -1841,6 +1846,442 @@ class GndarrayReduceTest(_unittest.TestCase):
                 with _np.errstate(over="raise"):
                     self.assertTrue(self.raises_on_all(FloatingPointError, gary.prod))
                     self.assertTrue(self.is_same_as_numpy(gary.sum(), npy_ary.sum(), 1e-12))
+
+
+class GndarrayAxisReduceTest(_ReductionChecks, _unittest.TestCase):
+
+    """
+    :obj:`unittest.TestCase` for the reductions of :obj:`mpi_array.globale.gndarray` along
+    some of the axes, whose results are :obj:`mpi_array.globale.gndarray` arrays
+    (see :meth:`mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.reduce_along_axes`).
+    """
+
+    def gather(self, result):
+        """
+        Returns the pair :samp:`(image, is_ok)` on all processes: the elements
+        of :samp:`{result}`, a :obj:`mpi_array.globale.gndarray`, as a :obj:`numpy.ndarray`.
+        The :samp:`is_ok` is whether the counted tiles hold each element once, and every
+        copy of an element has the same bits.
+        """
+        tile = _np.ascontiguousarray(result.rank_view_n)
+        tiles = \
+            self.comm.allgather((result.rank_globale_slice_n, tile, result._rank_view_is_counted))
+        image = _np.zeros(result.shape, dtype=result.dtype)
+        counts = _np.zeros(result.shape, dtype="int64")
+        for index, tile, is_counted in tiles:
+            if is_counted and (tile.size > 0):
+                image[index] = tile
+                counts[index] += 1
+        is_ok = bool(_np.all(counts == 1))
+        for index, tile, is_counted in tiles:
+            if tile.size > 0:
+                is_ok = is_ok and (tile.tobytes() == _np.ascontiguousarray(image[index]).tobytes())
+        return image, is_ok
+
+    def is_same_as_numpy(self, result, expected, rtol=0.0):
+        """
+        Whether :samp:`{result}` is a :obj:`mpi_array.globale.gndarray` with the dtype,
+        shape and elements of the NumPy result :samp:`{expected}`, on all processes.
+        A float matches within :samp:`{rtol}`, and every copy of an element has the same bits.
+        """
+        if not self.is_true_on_all(isinstance(result, _gndarray)):
+            return False
+        image, is_ok = self.gather(result)
+        exp = _np.asarray(expected)
+        is_ok = is_ok and (image.dtype == exp.dtype) and (image.shape == exp.shape)
+        if is_ok:
+            if image.dtype.kind in "fc":
+                is_ok = bool(_np.allclose(image, exp, rtol=rtol, atol=0.0, equal_nan=True))
+            else:
+                is_ok = bool(_np.array_equal(image, exp))
+        return self.comm.allreduce(is_ok, op=_mpi.LAND)
+
+    def test_groups(self):
+        """
+        The groups of locales of :obj:`mpi_array.globale_ufunc._AxisReduction`, which
+        exchange partial results unless they hold the same part of the input and have as
+        many processes. Makes no MPI calls.
+        """
+        dims = (2, 2)
+        cart_coord_to_cart_rank = {coord: rank for rank, coord in enumerate(_np.ndindex(*dims))}
+        block = _distribution.BlockPartition((12, 18), dims, cart_coord_to_cart_rank, halo=1)
+        sizes = (1, 1, 1, 1)
+        for rank, members in ((0, [0, 2]), (1, [1, 3]), (2, [0, 2])):
+            reduction = _AxisReduction(block, (0,), False, rank, sizes)
+            self.assertTrue(reduction.any_exchange and reduction.exchanges)
+            self.assertTrue(reduction.reduces and (not reduction.fills))
+            self.assertSequenceEqual(members, reduction.members.tolist())
+            self.assertSequenceEqual(members, reduction.contributors.tolist())
+        reduction = _AxisReduction(block, (), False, 1, sizes)
+        self.assertFalse(reduction.any_exchange or reduction.exchanges)
+        self.assertSequenceEqual([1], reduction.members.tolist())
+
+        # The locales of a cloned array exchange only when their sizes differ. Then the
+        # first one reduces.
+        cloned = _distribution.ClonedDistribution((4, 5), 3, halo=1)
+        reduction = _AxisReduction(cloned, (1,), True, 2, (2, 2, 2))
+        self.assertFalse(reduction.any_exchange)
+        self.assertTrue(reduction.reduces)
+        for rank in (0, 1):
+            reduction = _AxisReduction(cloned, (1,), True, rank, (2, 1, 2))
+            self.assertTrue(reduction.exchanges)
+            self.assertEqual(rank == 0, reduction.reduces)
+            self.assertSequenceEqual([0, 1, 2], reduction.members.tolist())
+            self.assertSequenceEqual([0], reduction.contributors.tolist())
+
+        # Locales without elements receive their part. With a reduced axis of length 0,
+        # the locales fill their part with the identity.
+        dims = (4, 1)
+        cart_coord_to_cart_rank = {coord: rank for rank, coord in enumerate(_np.ndindex(*dims))}
+        small = _distribution.BlockPartition((2, 6), dims, cart_coord_to_cart_rank)
+        reduction = _AxisReduction(small, (0,), False, 3, (1, 1, 1, 1))
+        self.assertTrue(reduction.has_part and reduction.exchanges and (not reduction.reduces))
+        self.assertSequenceEqual([0, 1, 2, 3], reduction.members.tolist())
+        self.assertSequenceEqual([0, 1], reduction.contributors.tolist())
+        reduction = _AxisReduction(small, (1,), False, 3, (1, 1, 1, 1))
+        self.assertFalse(reduction.has_part or reduction.any_exchange)
+        empty = _distribution.ClonedDistribution((0, 4), 2)
+        reduction = _AxisReduction(empty, (0,), False, 1, (1, 1))
+        self.assertTrue(reduction.fills and (not reduction.reduces) and (not reduction.exchanges))
+
+        # The parts of the result would overlap.
+        bricks = \
+            _distribution.Distribution(
+                globale_extent=(4, 4),
+                locale_extents=[
+                    (slice(0, 2), slice(0, 2)),
+                    (slice(0, 2), slice(2, 4)),
+                    (slice(2, 4), slice(0, 1)),
+                    (slice(2, 4), slice(1, 4)),
+                ]
+            )
+        self.assertRaises(NotImplementedError, _AxisReduction, bricks, (0,), False, 0, sizes)
+        reduction = _AxisReduction(bricks, (1,), False, 0, sizes)
+        self.assertSequenceEqual([0, 1], reduction.members.tolist())
+
+    def test_axes_match_numpy(self):
+        """
+        Reductions along each axis, pairs of axes, negative axes and no axis, with and
+        without :samp:`keepdims`, give the results of NumPy. The input's halos don't count,
+        and the elements of a cloned array count once. Each locale holds the projection
+        of its part.
+        """
+        shape = (7, 9, 5)
+        npy_int = self.rng.integers(-5, 6, size=shape).astype("int32")
+        npy_float = self.rng.uniform(0.5, 1.5, size=shape)
+        axes_list = (0, 1, 2, -1, (0, 1), (0, 2), (2, 1), (-3, -1), ())
+        reductions = \
+            (
+                ("sum", lambda x, axis, keepdims: x.sum(axis=axis, keepdims=keepdims)),
+                ("numpy.sum", lambda x, axis, keepdims: _np.sum(x, axis=axis, keepdims=keepdims)),
+                ("prod", lambda x, axis, keepdims: x.prod(axis=axis, keepdims=keepdims)),
+                ("max", lambda x, axis, keepdims: x.max(axis=axis, keepdims=keepdims)),
+                ("numpy.min", lambda x, axis, keepdims: _np.min(x, axis=axis, keepdims=keepdims)),
+                ("mean", lambda x, axis, keepdims: x.mean(axis=axis, keepdims=keepdims)),
+                ("numpy.mean", lambda x, axis, keepdims: _np.mean(x, axis, keepdims=keepdims)),
+                ("any", lambda x, axis, keepdims: x.any(axis=axis, keepdims=keepdims)),
+                ("numpy.all", lambda x, axis, keepdims: _np.all(x, axis=axis, keepdims=keepdims)),
+                (
+                    "maximum.reduce",
+                    lambda x, axis, keepdims: _np.maximum.reduce(x, axis=axis, keepdims=keepdims)
+                ),
+            )
+        for kwargs in self.distrib_kwargs:
+            for npy_ary, rtol in ((npy_int, 0.0), (npy_float, 1e-12)):
+                with self.create(npy_ary, 99, **kwargs) as gary:
+                    for axis in axes_list:
+                        axes = tuple(sorted(a % 3 for a in _np.atleast_1d(axis).tolist()))
+                        for keepdims in (False, True):
+                            for name, reduction in reductions:
+                                msg = \
+                                    "kwargs=%s, dtype=%s, %s, axis=%s, keepdims=%s" \
+                                    % (kwargs, npy_ary.dtype, name, axis, keepdims)
+                                with reduction(gary, axis, keepdims) as result:
+                                    expected = reduction(npy_ary, axis, keepdims)
+                                    self.assertTrue(
+                                        self.is_same_as_numpy(result, expected, rtol), msg
+                                    )
+                                    self.assertTrue(
+                                        result.distribution
+                                        is
+                                        gary.distribution.reduced(axes, keepdims),
+                                        msg
+                                    )
+
+    def test_dtypes_match_numpy(self):
+        """
+        Reductions along some of the axes, for each dtype of the whole-array reductions,
+        give the results of NumPy.
+        """
+        shape = (6, 8, 5)
+        floats = dict(float16=2e-2, float32=1e-4, float64=1e-10, complex128=1e-10)
+        reductions = \
+            (
+                lambda x, axis: x.sum(axis=axis),
+                lambda x, axis: x.prod(axis=axis),
+                lambda x, axis: x.min(axis=axis),
+                lambda x, axis: _np.max(x, axis=axis, keepdims=True),
+                lambda x, axis: x.mean(axis=axis),
+                lambda x, axis: x.any(axis=axis),
+                lambda x, axis: _np.all(x, axis=axis),
+                lambda x, axis: _np.add.reduce(x, axis=axis, keepdims=True),
+                lambda x, axis: _np.minimum.reduce(x, axis=axis),
+            )
+        int_reductions = (lambda x, axis: _np.bitwise_xor.reduce(x, axis=axis),)
+        float_reductions = (lambda x, axis: _np.fmax.reduce(x, axis=axis),)
+        dtypes = \
+            ("bool", "int8", "uint16", "int32", "int64", "float16", "float32", "float64",
+             "complex128")
+        for dtype in dtypes:
+            if dtype == "bool":
+                npy_ary = self.rng.integers(0, 2, size=shape).astype(dtype)
+                halo_value = True
+            elif dtype.startswith("u"):
+                npy_ary = self.rng.integers(0, 4, size=shape).astype(dtype)
+                halo_value = 99
+            elif dtype.startswith("i"):
+                npy_ary = self.rng.integers(-3, 4, size=shape).astype(dtype)
+                halo_value = 99
+            else:
+                npy_ary = self.rng.uniform(0.9, 1.1, size=shape).astype(dtype)
+                if dtype.startswith("complex"):
+                    npy_ary = npy_ary + 1j * self.rng.uniform(-0.1, 0.1, size=shape)
+                halo_value = 99
+            dtype_reductions = reductions
+            if dtype[0] in "biu":
+                dtype_reductions = dtype_reductions + int_reductions
+            if dtype.startswith("float"):
+                dtype_reductions = dtype_reductions + float_reductions
+            for kwargs in self.distrib_kwargs:
+                with self.create(npy_ary, halo_value, **kwargs) as gary:
+                    for axis in (0, (1, 2)):
+                        for i, reduction in enumerate(dtype_reductions):
+                            with reduction(gary, axis) as result:
+                                self.assertTrue(
+                                    self.is_same_as_numpy(
+                                        result, reduction(npy_ary, axis), floats.get(dtype, 0.0)
+                                    ),
+                                    "dtype=%s, kwargs=%s, axis=%s, reduction %d"
+                                    % (dtype, kwargs, axis, i)
+                                )
+
+    def test_axis_reduction_arguments(self):
+        """
+        The :samp:`dtype`, :samp:`initial` and :samp:`out` arguments, and the default axis
+        of :meth:`numpy.ufunc.reduce`, as in NumPy. The result goes to a
+        :obj:`mpi_array.globale.gndarray` :samp:`out` of any distribution, with an unsafe
+        cast.
+        """
+        npy_ary = self.rng.integers(-20, 20, size=(6, 10, 4)).astype("int16")
+        npy_ary[1, 2, 3] = 300
+        distrib_kwargs = \
+            (
+                dict(distrib_type=DT_BLOCK, locale_type=LT_PROCESS, halo=1),
+                dict(distrib_type=DT_SLAB, locale_type=LT_PROCESS, axis=2),
+                dict(distrib_type=DT_BLOCK, locale_type=LT_NODE),
+                dict(distrib_type=DT_CLONED, locale_type=LT_PROCESS),
+            )
+        reductions = \
+            (
+                ("default axis", lambda x: _np.add.reduce(x)),
+                ("dtype int8", lambda x: x.sum(axis=1, dtype="int8")),
+                ("dtype float32", lambda x: _np.add.reduce(x, axis=(0, 2), dtype="float32")),
+                ("initial", lambda x: x.sum(axis=0, initial=1000)),
+                ("initial keepdims", lambda x: x.prod(axis=(0, 1), keepdims=True, initial=-2)),
+                ("max initial", lambda x: x.max(axis=2, initial=15)),
+                ("min initial", lambda x: _np.min(x, axis=(1, 2), initial=-25)),
+                ("mean dtype", lambda x: x.mean(axis=1, dtype="float32")),
+                ("all", lambda x: x.all(axis=(0, 1))),
+                ("axis () int8", lambda x: _np.add.reduce(x.astype("int8"), axis=())),
+            )
+        for kwargs in distrib_kwargs:
+            with self.create(npy_ary, 99, **kwargs) as gary:
+                for name, reduction in reductions:
+                    with reduction(gary) as result:
+                        expected = reduction(npy_ary) if name != "axis () int8" else \
+                            _np.add.reduce(npy_ary.astype("int8"), axis=())
+                        self.assertTrue(
+                            self.is_same_as_numpy(result, expected, 1e-6),
+                            "kwargs=%s, %s" % (kwargs, name)
+                        )
+
+                with gary.sum(axis=1) as result:
+                    # An out with the result's distribution and dtype holds the result.
+                    with _zeros_like(result) as out:
+                        self.assertTrue(self.is_true_on_all(gary.sum(axis=1, out=out) is out))
+                        self.assertTrue(self.is_same_as_numpy(out, npy_ary.sum(axis=1)))
+                    # Another dtype, another distribution.
+                    for out_kwargs in (
+                        dict(dtype="float32", comms_and_distrib=result.comms_and_distrib),
+                        dict(dtype="int8", distrib_type=DT_BLOCK, locale_type=LT_PROCESS),
+                        dict(dtype="int64", distrib_type=DT_CLONED, locale_type=LT_NODE),
+                    ):
+                        dtype = out_kwargs["dtype"]
+                        expected = npy_ary.sum(axis=1, out=_np.empty((6, 4), dtype=dtype))
+                        with _zeros((6, 4), **out_kwargs) as out:
+                            self.assertTrue(
+                                self.is_true_on_all(_np.sum(gary, axis=1, out=out) is out)
+                            )
+                            self.assertTrue(
+                                self.is_same_as_numpy(out, expected), "out=%s" % (out_kwargs,)
+                            )
+                with _zeros((10,), dtype="float32", locale_type=LT_PROCESS) as out:
+                    self.assertTrue(self.is_true_on_all(gary.mean(axis=(0, 2), out=out) is out))
+                    expected = npy_ary.mean(axis=(0, 2), out=_np.empty((10,), dtype="float32"))
+                    self.assertTrue(self.is_same_as_numpy(out, expected, 1e-6))
+
+    def test_axis_reduction_special_cases(self):
+        """
+        NaN elements, axes of length 0, locales without elements, and the reductions,
+        ufuncs and element reads of a result.
+        """
+        npy_ary = self.rng.uniform(size=(9, 7, 3))
+        npy_ary[4, 3, 1] = _np.nan
+        for kwargs in (
+            dict(distrib_type=DT_BLOCK, locale_type=LT_NODE),
+            dict(distrib_type=DT_BLOCK, locale_type=LT_PROCESS, halo=1),
+            dict(distrib_type=DT_CLONED, locale_type=LT_PROCESS, halo=1),
+        ):
+            with self.create(npy_ary, 9.0, **kwargs) as gary:
+                for reduction in (
+                    lambda x: x.max(axis=0),
+                    lambda x: x.min(axis=(0, 2)),
+                    lambda x: x.sum(axis=1),
+                    lambda x: _np.fmax.reduce(x, axis=0),
+                    lambda x: _np.fmin.reduce(x, axis=(1, 2), keepdims=True),
+                ):
+                    with reduction(gary) as result:
+                        self.assertTrue(
+                            self.is_same_as_numpy(result, reduction(npy_ary), 1e-10)
+                        )
+                # The reductions, ufuncs and element reads of a result.
+                with gary.sum(axis=0) as total:
+                    expected = npy_ary.sum(axis=0)
+                    # The sums of the locales add up in another order than in NumPy.
+                    with total.max(axis=1) as maxima:
+                        self.assertTrue(
+                            self.is_same_as_numpy(maxima, expected.max(axis=1), 1e-12)
+                        )
+                    self.assertTrue(
+                        self.is_true_on_all(
+                            _np.allclose(total.sum(), expected.sum(), rtol=1e-12, equal_nan=True)
+                        )
+                    )
+                    self.assertTrue(
+                        self.is_true_on_all(_np.isclose(total[2, 0], expected[2, 0], rtol=1e-12))
+                    )
+                    with (2.0 * total + 1.0) as scaled:
+                        self.assertTrue(
+                            self.is_same_as_numpy(scaled, 2.0 * expected + 1.0, 1e-12)
+                        )
+
+        # A cloned or single-locale array can have an axis of length 0.
+        for distrib_type in (DT_CLONED, DT_SINGLE_LOCALE):
+            npy_empty = _np.zeros((0, 4), dtype="int16")
+            with _zeros((0, 4), dtype="int16", distrib_type=distrib_type) as empty:
+                for reduction in (
+                    lambda x: x.sum(axis=0),
+                    lambda x: x.prod(axis=0, keepdims=True),
+                    lambda x: x.any(axis=0),
+                    lambda x: x.all(axis=0),
+                    lambda x: x.max(axis=0, initial=3),
+                    lambda x: _np.min(x, axis=0, initial=-3),
+                    lambda x: x.sum(axis=1),
+                    lambda x: x.max(axis=1),
+                ):
+                    with reduction(empty) as result:
+                        self.assertTrue(self.is_same_as_numpy(result, reduction(npy_empty)))
+                self.assertTrue(self.raises_on_all(ValueError, lambda: empty.max(axis=0)))
+                self.assertTrue(
+                    self.raises_on_all(ValueError, lambda: _np.minimum.reduce(empty, axis=0))
+                )
+                with _warnings.catch_warnings(record=True) as caught:
+                    _warnings.simplefilter("always")
+                    with empty.mean(axis=0) as mean:
+                        self.assertTrue(self.is_same_as_numpy(mean, _np.full((4,), _np.nan)))
+                self.assertTrue(
+                    self.is_true_on_all(any(issubclass(w.category, RuntimeWarning) for w in caught))
+                )
+
+        # With 3 or more process locales, some have no elements.
+        npy_small = _np.arange(12, dtype="float64").reshape(2, 6)
+        small_kwargs = dict(distrib_type=DT_BLOCK, locale_type=LT_PROCESS, dims=(0, 1))
+        with self.create(npy_small, 99.0, **small_kwargs) as small:
+            for reduction in (
+                lambda x: x.sum(axis=0),
+                lambda x: x.min(axis=0, keepdims=True),
+                lambda x: x.max(axis=1),
+                lambda x: x.prod(axis=0, initial=0.5),
+            ):
+                with reduction(small) as result:
+                    self.assertTrue(self.is_same_as_numpy(result, reduction(npy_small)))
+
+    def test_broadcast_back(self):
+        """
+        A result broadcasts back against the array with no fetch, as
+        in :samp:`a - a.mean(axis=0)` and :samp:`a / a.sum(axis=1, keepdims=True)`.
+        """
+        npy_ary = self.rng.uniform(1.0, 2.0, size=(8, 6, 4))
+        for kwargs in self.distrib_kwargs:
+            with self.create(npy_ary, 9.0, **kwargs) as gary:
+                with gary.mean(axis=0) as mean, gary.sum(axis=1, keepdims=True) as total:
+                    for func, operand, expected in (
+                        (_np.subtract, mean, npy_ary - npy_ary.mean(axis=0)),
+                        (_np.true_divide, total, npy_ary / npy_ary.sum(axis=1, keepdims=True)),
+                    ):
+                        with _zeros_like(gary) as out:
+                            executor = \
+                                GndarrayArrayUfuncExecutor(gary, func, "__call__", gary, operand)
+                            self.assertFalse(
+                                executor.need_remote_data((out,)), "kwargs=%s" % (kwargs,)
+                            )
+                        with func(gary, operand) as result:
+                            self.assertTrue(self.is_same_as_numpy(result, expected, 1e-12))
+
+    def test_axis_reduction_errors(self):
+        """
+        The reductions along axes raise on all processes: :obj:`NotImplementedError` for
+        what isn't implemented, and the errors of NumPy. An error on some processes only,
+        in a tile or between locales, is raised everywhere.
+        """
+        kwargs = dict(locale_type=LT_PROCESS, distrib_type=DT_BLOCK)
+        with _ones((6, 8), **kwargs) as gary, _ones((6,), **kwargs) as out_6:
+            for func in (
+                lambda: gary.sum(axis=0, where=_np.ones((6, 8), dtype=bool)),
+                lambda: _np.subtract.reduce(gary, axis=0),
+                lambda: gary.sum(axis=1, out=_np.empty((6,))),
+                lambda: gary.sum(axis=1, dtype=object),
+            ):
+                self.assertTrue(self.raises_on_all(NotImplementedError, func))
+            for error_type, func in (
+                (ValueError, lambda: _np.add.reduce(gary, axis=(0, 0))),
+                (ValueError, lambda: gary.sum(axis=0, out=out_6)),
+                (ValueError, lambda: gary.sum(axis=0, keepdims=True, out=out_6)),
+                (TypeError, lambda: _np.equal.reduce(gary, axis=0)),
+                (OverflowError, lambda: gary.astype("int8").max(axis=0, initial=1000)),
+                (_np.exceptions.AxisError, lambda: gary.sum(axis=2)),
+            ):
+                self.assertTrue(self.raises_on_all(error_type, func))
+            self.assertTrue((gary == 1).all())
+        with _ones((2, 3, 4), **kwargs) as gary_3d:
+            self.assertTrue(
+                self.raises_on_all(ValueError, lambda: _np.subtract.reduce(gary_3d, axis=(0, 1)))
+            )
+
+        # The product overflows in one tile, or when the locales combine their partial
+        # products. Then the sum still works.
+        npy_ary = _np.ones((8, 6))
+        npy_ary[0, 0:2] = 1e300
+        npy_ary[7, 0] = 1e300
+        npy_ary[0:2, 5] = 1e300
+        for kwargs in (dict(locale_type=LT_PROCESS), dict(locale_type=LT_NODE)):
+            with _array(npy_ary, distrib_type=DT_BLOCK, **kwargs) as gary:
+                with _np.errstate(over="raise"):
+                    self.assertTrue(
+                        self.raises_on_all(FloatingPointError, lambda: gary.prod(axis=0))
+                    )
+                    with gary.sum(axis=0) as total:
+                        self.assertTrue(self.is_same_as_numpy(total, npy_ary.sum(axis=0), 1e-12))
 
 
 _unittest.main(__name__)

@@ -8,8 +8,23 @@ The changes in each release of `mpi_array`. The version numbers follow
 
 ### Added
 
+- **Reductions along axes:** `a.sum(axis=0)`, `numpy.max(a, axis=(0, 2))` and
+  `numpy.add.reduce(a, axis=1)` reduce along some of the axes. They take `keepdims`,
+  `dtype`, `initial` and `out`, as in NumPy. The result is a `gndarray`. Each locale holds
+  the reduction of its part, and the locales which differ only along the reduced axes hold
+  copies. So `a - a.mean(axis=0)` reads only local memory.
 - **`astype`:** `a.astype(dtype)` returns a copy of the array with another dtype, as in
   NumPy. The copy has the same distribution.
+- **Distributions:** `counted_locales` gives the locales which count each element, and
+  `reduced()` the distribution of a reduction along axes.
+
+### Changed
+
+- **`numpy.add.reduce(a)`** of an array of 2 or more dimensions reduces axis 0, as in
+  NumPy, and returns a `gndarray`. It used to raise `NotImplementedError`.
+- **Broadcast inputs:** some ufunc inputs have length 1 along an axis, such as a cloned
+  `(1, n)` array. They no longer make the ufunc wait for all the locales, since each locale
+  holds the elements which it reads.
 
 
 ## 0.2.0 - 2026-12-24

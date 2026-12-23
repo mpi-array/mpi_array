@@ -254,7 +254,7 @@ an exception on one process aborts all of them.
 | ------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
 | creating an array: `empty`, `zeros`, `ones`, `full`, `array`, `copy` and the `_like` forms | `peer_comm`                                             |
 | ufuncs and operators, such as `mpia.sqrt(a)`, `a + b` and `numpy.add(a, b, out=c)`         | `peer_comm`                                             |
-| `a.update()`, `a.initialise_windows()`, and reductions such as `a.sum()` and `a.all()`     | `peer_comm`                                             |
+| `a.update()`, `a.initialise_windows()`, and reductions such as `a.sum(axis=0)`             | `peer_comm`                                             |
 | reading an element, `x = a[i, j]`                                                          | `peer_comm`                                             |
 | `copyto(dst, src)` and `dst.copyfrom(src)`                                                 | the `peer_comm` of `src`                                |
 | `a.free()`, and the end of a `with` block                                                  | `peer_comm`                                             |

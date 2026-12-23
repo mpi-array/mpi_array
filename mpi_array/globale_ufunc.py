@@ -42,6 +42,7 @@ Attributes
 from __future__ import absolute_import
 
 import sys as _sys
+import weakref as _weakref
 import numpy as _np
 from numpy.lib.array_utils import normalize_axis_tuple as _normalize_axis_tuple
 import mpi4py.MPI as _mpi
@@ -655,6 +656,233 @@ def check_equivalent_inter_locale_comms(
             raise ValueError(errors[0])
 
 
+#: The tags of the messages of reductions along axes, on the communicator
+#: of :func:`mpi_array.comms.get_exchange_comm`.
+_REDUCE_TAG, _BCAST_TAG = 1, 2
+
+
+class _AxisReduction(object):
+
+    """
+    How the locales of a distribution reduce along some of the axes. The result has the
+    distribution :meth:`mpi_array.distribution.Distribution.reduced`. The locales with the
+    same part of the result form a group. The group exchanges nothing when its locales hold
+    the same part of the input, and have as many processes. Each locale then reduces its own
+    elements, and computes the same bits.
+
+    Otherwise, the counted locales with elements reduce their partial results to the first
+    of them (see :attr:`mpi_array.distribution.Distribution.counted_locales`). It sends the
+    result to the group. So all the copies have the same bits. The processes of a locale
+    split its part of the result between them, which sets the order of a sum.
+
+    The attributes describe the group of one locale. Makes no MPI calls.
+    """
+
+    def __init__(self, distribution, axes, keepdims, inter_locale_rank, locale_sizes):
+        """
+        Initialise.
+
+        :type distribution: :obj:`mpi_array.distribution.Distribution`
+        :param distribution: The distribution of the input.
+        :type axes: :obj:`tuple` of :obj:`int`
+        :param axes: The reduced axes, sorted.
+        :type keepdims: :obj:`bool`
+        :param keepdims: Whether the result keeps the reduced axes, with length 1.
+        :type inter_locale_rank: :obj:`int`
+        :param inter_locale_rank: The locale whose group the attributes describe.
+        :type locale_sizes: sequence of :obj:`int`
+        :param locale_sizes: The number of processes of each locale.
+        :raises NotImplementedError: When parts of the result overlap without being the
+           same, which a grid of locales never gives.
+        """
+        res_distrib = distribution.reduced(axes, keepdims)
+        ndim = distribution.globale_extent.ndim
+        res_ndim = res_distrib.globale_extent.ndim
+        s = distribution.struct_locale_extents
+        res_s = res_distrib.struct_locale_extents
+        num_locales = len(s)
+        start = s[LocaleExtent.START_N_STR].reshape(num_locales, ndim)
+        stop = s[LocaleExtent.STOP_N_STR].reshape(num_locales, ndim)
+        res_extents = \
+            _np.hstack(
+                (
+                    res_s[LocaleExtent.START_N_STR].reshape(num_locales, res_ndim),
+                    res_s[LocaleExtent.STOP_N_STR].reshape(num_locales, res_ndim)
+                )
+            )
+        has_part = _np.all(res_extents[:, res_ndim:] > res_extents[:, :res_ndim], axis=1)
+        has_elements = _np.all(stop > start, axis=1)
+        counted = distribution.counted_locales & has_part
+
+        # The parts of the result are the same or don't overlap: their volumes add up to
+        # that of the result.
+        parts = res_extents[has_part]
+        if len(parts) > 0:
+            parts = _np.unique(parts, axis=0)
+        volume = int(_np.sum(_np.prod(parts[:, res_ndim:] - parts[:, :res_ndim], axis=1)))
+        if volume != int(_np.prod(res_distrib.globale_extent.shape_n)):
+            raise NotImplementedError(
+                "A reduction along axes %s is not implemented for this distribution: the"
+                " parts of the result which its locales would hold overlap." % (axes,)
+            )
+
+        # The group of each locale, by its part of the result. For each group: the number
+        # of different input parts and locale sizes, and of counted members.
+        group = _np.unique(res_extents, axis=0, return_inverse=True)[1].reshape(num_locales)
+        input_part = \
+            _np.unique(_np.hstack((start, stop)), axis=0, return_inverse=True)[1]
+        input_part = input_part.reshape(num_locales)
+        num_groups = int(_np.max(group)) + 1
+
+        def num_values(values):
+            """
+            The number of different values in each group, of the locales with a part.
+            """
+            pairs = _np.unique(_np.stack((group[has_part], values[has_part]), axis=1), axis=0)
+            return _np.bincount(pairs[:, 0], minlength=num_groups)
+
+        num_input_parts = num_values(input_part)
+        num_sizes = num_values(_np.asarray(locale_sizes, dtype="int64").reshape(num_locales))
+        num_counted = _np.bincount(group[counted], minlength=num_groups)
+        exchanges = ((num_input_parts > 1) | (num_sizes > 1)) & (num_counted > 0)
+
+        me = int(inter_locale_rank)
+        my_group = group[me]
+        in_my_group = has_part & (group == my_group)
+
+        #: The distribution of the result.
+        self.distribution = res_distrib
+        #: The axes which the result keeps.
+        self.kept = tuple(a for a in range(ndim) if a not in axes)
+        #: Whether any group exchanges partial results, the same on all processes.
+        self.any_exchange = bool(_np.any(exchanges))
+        #: Whether the locale holds a part of the result.
+        self.has_part = bool(has_part[me])
+        #: Whether the group exchanges partial results.
+        self.exchanges = self.has_part and bool(exchanges[my_group])
+        #: Whether the locale reduces its own elements.
+        self.reduces = \
+            self.has_part and bool(has_elements[me]) and ((not self.exchanges) or bool(counted[me]))
+        #: Whether no locale of the group has elements: the result is the identity
+        #: (or :samp:`initial`).
+        self.fills = self.has_part and bool(num_counted[my_group] == 0)
+        #: The inter-locale ranks of the locales of the group, and of those which reduce.
+        self.members = _np.flatnonzero(in_my_group)
+        self.contributors = _np.flatnonzero(in_my_group & counted)
+
+
+#: The :obj:`_AxisReduction` objects, cached by distribution, then by axes, keepdims and
+#: inter-locale rank. A distribution never changes.
+_axis_reductions = _weakref.WeakKeyDictionary()
+
+
+def _get_axis_reduction(ary, axes, keepdims):
+    """
+    Returns the :obj:`_AxisReduction` of the locale of this process, for a reduction
+    of :samp:`{ary}` along :samp:`{axes}`. It is created when first asked for.
+    """
+    distribution = ary.distribution
+    reductions = _axis_reductions.get(distribution, None)
+    if reductions is None:
+        reductions = dict()
+        _axis_reductions[distribution] = reductions
+    inter_locale_rank = int(ary.this_locale.inter_locale_rank)
+    key = (axes, bool(keepdims), inter_locale_rank)
+    reduction = reductions.get(key, None)
+    if reduction is None:
+        peer_ranks_per_locale = ary.locale_comms.peer_ranks_per_locale
+        locale_sizes = [len(peer_ranks_per_locale[i]) for i in range(len(peer_ranks_per_locale))]
+        reduction = \
+            _AxisReduction(distribution, axes, keepdims, inter_locale_rank, locale_sizes)
+        reductions[key] = reduction
+    return reduction
+
+
+def _as_bytes(ary):
+    """
+    Returns the C-contiguous :samp:`{ary}` as a 1-d array of bytes, a view, for messages of
+    any dtype.
+    """
+    return _np.asarray(ary).reshape(-1).view(_np.uint8)
+
+
+def _tree_reduce(comm, ranks, acc, ufunc, error):
+    """
+    Reduces the arrays :samp:`{acc}` of the processes of :samp:`{ranks}` to the first of them,
+    over a binomial tree. Each process combines its array with those it receives, the lower
+    ranks first: :samp:`{ufunc}({acc}, received, out={acc})`. So the result doesn't depend on
+    the timing. Collective over :samp:`{ranks}`.
+
+    An error of the ufunc is recorded: the process still sends its array, so the others
+    don't wait for ever.
+
+    :type comm: :obj:`mpi4py.MPI.Comm`
+    :param comm: The communicator of the messages.
+    :type ranks: :obj:`numpy.ndarray`
+    :param ranks: The ranks of the processes in :samp:`{comm}`, sorted.
+    :type acc: :obj:`numpy.ndarray`
+    :param acc: The C-contiguous array of this process, the result on the first process.
+    :type ufunc: :obj:`numpy.ufunc`
+    :param ufunc: The ufunc which combines two arrays.
+    :type error: :samp:`None` or :obj:`Exception`
+    :param error: The error of this process so far.
+    :rtype: :samp:`None` or :obj:`Exception`
+    :return: The error of this process.
+    """
+    num = len(ranks)
+    index = int(_np.searchsorted(ranks, comm.rank))
+    received = None
+    step = 1
+    while step < num:
+        if index % (2 * step) == step:
+            comm.Send([_as_bytes(acc), _mpi.BYTE], dest=int(ranks[index - step]), tag=_REDUCE_TAG)
+            break
+        if index + step < num:
+            if received is None:
+                received = _np.empty(acc.shape, dtype=acc.dtype)
+            comm.Recv(
+                [_as_bytes(received), _mpi.BYTE],
+                source=int(ranks[index + step]),
+                tag=_REDUCE_TAG
+            )
+            if error is None:
+                try:
+                    ufunc(acc, received, out=acc)
+                except Exception as e:
+                    error = e
+        step *= 2
+    return error
+
+
+def _tree_bcast(comm, ranks, root_index, acc):
+    """
+    Sends the array :samp:`{acc}` of the process :samp:`{ranks}[{root_index}]` to the other
+    processes of :samp:`{ranks}`, over a binomial tree. They receive it into
+    their :samp:`{acc}`. Collective over :samp:`{ranks}`.
+
+    :type comm: :obj:`mpi4py.MPI.Comm`
+    :param comm: The communicator of the messages.
+    :type ranks: :obj:`numpy.ndarray`
+    :param ranks: The ranks of the processes in :samp:`{comm}`, sorted.
+    :type root_index: :obj:`int`
+    :param root_index: The index in :samp:`{ranks}` of the process which sends.
+    :type acc: :obj:`numpy.ndarray`
+    :param acc: A C-contiguous array of the same shape and dtype on all the processes.
+    """
+    num = len(ranks)
+    relative = (int(_np.searchsorted(ranks, comm.rank)) - root_index) % num
+    step = 1
+    while step < num:
+        if relative < step:
+            if relative + step < num:
+                dest = int(ranks[(relative + step + root_index) % num])
+                comm.Send([_as_bytes(acc), _mpi.BYTE], dest=dest, tag=_BCAST_TAG)
+        elif relative < 2 * step:
+            source = int(ranks[(relative - step + root_index) % num])
+            comm.Recv([_as_bytes(acc), _mpi.BYTE], source=source, tag=_BCAST_TAG)
+        step *= 2
+
+
 class GndarrayArrayUfuncExecutor(object):
 
     """
@@ -1225,29 +1453,36 @@ class GndarrayArrayUfuncExecutor(object):
 
     def execute_reduce(self):
         """
-        Executes the :samp:`reduce` method of the ufunc along all the axes, as
-        in :samp:`numpy.add.reduce({a}, axis=None)`. Collective over the :samp:`peer_comm` of
-        the array: every process returns the same result.
+        Executes the :samp:`reduce` method of the ufunc, as :meth:`numpy.ufunc.reduce` does.
+        Collective over the :samp:`peer_comm` of the array, and every process waits for all
+        the others.
 
+        Along all the axes (:samp:`axis=None`), every process returns the same NumPy scalar.
         Each process reduces its tile, without the halo. Then every process reduces the
-        partial results of all the processes, in the order of their ranks. Every locale of
-        a cloned array holds all the elements, so only the tiles of locale 0 count.
+        partial results of all the processes, in the order of their ranks. The processes
+        exchange them in one allgather (see :func:`mpi_array.comms.allgather_values`).
 
-        The processes exchange the partial results in one collective call, an allgather
-        (see :func:`mpi_array.comms.allgather_values`).
+        Along some of the axes, the result is a :obj:`mpi_array.globale.gndarray`.
+        Each locale holds the projection of its part onto the kept axes
+        (see :meth:`mpi_array.distribution.Distribution.reduced`). The processes of a locale
+        reduce its elements, each process for its tile of the result. Then the locales which
+        hold the same part of the result combine their partial results. The first of them
+        reduces them, over a binomial tree of messages, and sends the result to the others.
+        So all the copies have the same bits. Locales which hold the same part of the input,
+        and have as many processes, exchange nothing.
 
         The arguments are those of :meth:`numpy.ufunc.reduce`, whose :samp:`axis` is 0
-        by default. Here :samp:`axis` must be :samp:`None` or name all the axes,
-        and :samp:`where` must be :samp:`True`. The :samp:`out` argument can be
-        a :obj:`numpy.ndarray`.
+        by default. As there, :samp:`initial` applies once to each element of the result.
+        The halos don't count, and the elements of a cloned array count once.
 
-        :rtype: NumPy scalar or :obj:`numpy.ndarray`
-        :return: The reduction, a NumPy scalar. With :samp:`keepdims=True`, it is an array
-           of shape :samp:`(1,) * ndim`. It is :samp:`out` when given.
-        :raises NotImplementedError: For an :samp:`axis` which leaves some of the axes,
-           a :samp:`where` other than :samp:`True`, or a :obj:`mpi_array.globale.gndarray`
-           as :samp:`out`. Also for a 1-d array and a ufunc which isn't reorderable,
-           such as :obj:`numpy.subtract`.
+        :rtype: NumPy scalar, :obj:`numpy.ndarray` or :obj:`mpi_array.globale.gndarray`
+        :return: The reduction. Along all the axes, a NumPy scalar, or an array of
+           shape :samp:`(1,) * ndim` with :samp:`keepdims=True`. Along some of them,
+           a :obj:`mpi_array.globale.gndarray`. It is :samp:`out` when given.
+        :raises NotImplementedError: For a :samp:`where` other than :samp:`True`, or a ufunc
+           which isn't reorderable, such as :obj:`numpy.subtract`, along one axis.
+           Along all the axes, for a :obj:`mpi_array.globale.gndarray` as :samp:`out`. Along
+           some of them, for a :obj:`numpy.ndarray` as :samp:`out`, or objects as elements.
         """
         from .globale import gndarray as _gndarray
 
@@ -1256,10 +1491,10 @@ class GndarrayArrayUfuncExecutor(object):
         out = kwargs.pop("out", None)
         if isinstance(out, tuple):
             out = out[0]
-        if (not isinstance(ary, _gndarray)) or isinstance(out, _gndarray):
+        if not isinstance(ary, _gndarray):
             raise NotImplementedError(
-                "A reduction into a gndarray out argument is not implemented: pass a"
-                " numpy.ndarray as out, or no out."
+                "A reduction of a %s into a gndarray out argument is not implemented."
+                % (type(ary).__name__,)
             )
         if kwargs.pop("where", True) is not True:
             raise NotImplementedError("The where argument of reductions is not implemented.")
@@ -1278,10 +1513,20 @@ class GndarrayArrayUfuncExecutor(object):
         # The checks raise the errors of NumPy, on all the processes.
         ndim = ary.ndim
         axes = tuple(range(ndim)) if axis is None else _normalize_axis_tuple(axis, ndim)
+        # A one-element reduction gives the dtype of the result, or NumPy's error for a
+        # dtype without a loop.
+        probe = self.ufunc.reduce(_np.zeros((1,), dtype=ary.dtype), axis=0, dtype=dtype)
+        result_dtype = probe.dtype if isinstance(probe, _np.generic) else _np.dtype(object)
         if len(axes) < ndim:
+            return \
+                self.reduce_along_axes(
+                    ary, tuple(sorted(axes)), keepdims, dtype, initial, out, result_dtype
+                )
+
+        if isinstance(out, _gndarray):
             raise NotImplementedError(
-                "A reduction along some of the axes (axis=%r of a %d-d array) is not"
-                " implemented: reduce along all of them, with axis=None." % (axis, ndim)
+                "A reduction along all the axes into a gndarray out argument is not"
+                " implemented: pass a numpy.ndarray as out, or no out."
             )
         out_ndim = ndim if keepdims else 0
         if (out is not None) and (out.ndim != out_ndim):
@@ -1294,10 +1539,6 @@ class GndarrayArrayUfuncExecutor(object):
                 "output parameter for reduction operation %s has the shape %s, not %s"
                 % (self.ufunc.__name__, out.shape, (1,) * out_ndim)
             )
-        # A one-element reduction gives the dtype of the result, or NumPy's error for a
-        # dtype without a loop.
-        probe = self.ufunc.reduce(_np.zeros((1,), dtype=ary.dtype), axis=0, dtype=dtype)
-        result_dtype = probe.dtype if isinstance(probe, _np.generic) else _np.dtype(object)
         if ndim > 0:
             # Partial results need a reorderable ufunc. NumPy raises ValueError for one which
             # isn't, on more than one axis. Of a 1-d array, it computes a left fold.
@@ -1344,6 +1585,182 @@ class GndarrayArrayUfuncExecutor(object):
             result = _np.full((1,) * ndim, result, dtype=result_dtype)
         if out is not None:
             _np.copyto(out, result, casting="unsafe")
+            result = out
+        return result
+
+    def reduce_along_axes(self, ary, axes, keepdims, dtype, initial, out, result_dtype):
+        """
+        Reduces :samp:`{ary}` along some of its axes, for :meth:`execute_reduce`.
+        Collective over the :samp:`peer_comm` of :samp:`{ary}`.
+
+        The steps:
+
+        1. The checks, which raise on all the processes before any communication.
+        2. The result is created, or it is :samp:`{out}` when that has the distribution and
+           dtype of the result.
+        3. After an intra-locale barrier, each process of a locale with elements reduces the
+           elements of its tile of the result. They are in the shared memory of the locale.
+        4. The groups of locales which exchange wait for an intra-locale barrier. Then the
+           inter-locale processes reduce the partial results of their locales to the first
+           locale. It applies :samp:`initial`, then sends the result to the group. In the
+           other groups, each locale applies :samp:`initial` in step 3.
+        5. The processes agree on an error (see :func:`mpi_array.comms.agree_on_error`),
+           which synchronises them. Last, the result is copied into :samp:`{out}` when
+           it wasn't computed there.
+
+        :type ary: :obj:`mpi_array.globale.gndarray`
+        :param ary: The array.
+        :type axes: :obj:`tuple` of :obj:`int`
+        :param axes: The reduced axes, sorted, fewer than :samp:`{ary}.ndim`.
+        :type keepdims: :obj:`bool`
+        :param keepdims: Whether the result keeps the reduced axes, with length 1.
+        :type dtype: :samp:`None` or :obj:`numpy.dtype`
+        :param dtype: The :samp:`dtype` argument of :meth:`numpy.ufunc.reduce`.
+        :type initial: :obj:`dict`
+        :param initial: The :samp:`initial` argument, when given, as a keyword argument.
+        :type out: :samp:`None` or :obj:`mpi_array.globale.gndarray`
+        :param out: The :samp:`out` argument.
+        :type result_dtype: :obj:`numpy.dtype`
+        :param result_dtype: The dtype of the result.
+        :rtype: :obj:`mpi_array.globale.gndarray`
+        :return: The result, :samp:`{out}` when given.
+        """
+        from .globale import gndarray as _gndarray, copyto as _copyto
+
+        ufunc = self.ufunc
+        name = ufunc.__name__
+        ndim = ary.ndim
+        shape = ary.shape
+        if ary.dtype.hasobject or result_dtype.hasobject:
+            raise NotImplementedError(
+                "A reduction along some of the axes is not implemented for objects: the"
+                " processes of a locale share its memory."
+            )
+        if len(axes) > 0:
+            # NumPy raises ValueError for a ufunc which isn't reorderable, along several axes.
+            # Along one, it computes a left fold, which partial results can't give.
+            try:
+                ufunc.reduce(_np.zeros((1, 1), dtype=ary.dtype), axis=None, dtype=dtype)
+            except ValueError:
+                if len(axes) > 1:
+                    raise
+                raise NotImplementedError(
+                    "The reduction along an axis by %s, which isn't reorderable, is not"
+                    " implemented." % (name,)
+                ) from None
+        if keepdims:
+            res_shape = tuple(1 if a in axes else n for a, n in enumerate(shape))
+        else:
+            res_shape = tuple(n for a, n in enumerate(shape) if a not in axes)
+        if out is not None:
+            if not isinstance(out, _gndarray):
+                raise NotImplementedError(
+                    "A reduction along some of the axes into a %s out argument is not"
+                    " implemented: pass a gndarray as out, or no out." % (type(out).__name__,)
+                )
+            if out.ndim != len(res_shape):
+                raise ValueError(
+                    "output parameter for reduction operation %s has the wrong number of"
+                    " dimensions: Found %d but expected %d" % (name, out.ndim, len(res_shape))
+                )
+            if out.shape != res_shape:
+                raise ValueError(
+                    "output parameter for reduction operation %s has the shape %s, not %s"
+                    % (name, out.shape, res_shape)
+                )
+        # The value of an empty reduction: the identity, or initial, cast to the dtype of
+        # the result as NumPy casts it. NumPy raises ValueError for a reduced axis of
+        # length 0 when there is neither.
+        empty_value = None
+        if (len(initial) > 0) or (int(_np.prod([shape[a] for a in axes])) == 0):
+            empty_value = \
+                ufunc.reduce(_np.zeros((0,), dtype=ary.dtype), axis=0, dtype=dtype, **initial)
+        reduction = _get_axis_reduction(ary, axes, keepdims)
+        locale_comms = ary.locale_comms
+
+        if (
+            (out is not None)
+            and
+            (out.distribution is reduction.distribution)
+            and
+            (out.locale_comms is locale_comms)
+            and
+            (out.dtype == result_dtype)
+        ):
+            result = out
+        else:
+            result = \
+                _globale_creation.empty(
+                    dtype=result_dtype,
+                    comms_and_distrib=_comms.CommsAndDistribution(
+                        locale_comms,
+                        reduction.distribution,
+                        ary.this_locale
+                    )
+                )
+
+        # All the processes of the locale have written their tiles of the input.
+        ary.intra_locale_barrier()
+        error = None
+        res_tile = result.rank_view_n
+        if res_tile.size > 0:
+            try:
+                if reduction.reduces:
+                    res_slice = result.lndarray_proxy.rank_view_slice_n
+                    in_slice = [slice(None)] * ndim
+                    for i, a in enumerate(reduction.kept):
+                        in_slice[a] = res_slice[a if keepdims else i]
+                    # The first locale of a group which exchanges applies initial.
+                    kwargs = dict() if reduction.exchanges else initial
+                    ufunc.reduce(
+                        ary.view_n[tuple(in_slice)],
+                        axis=axes,
+                        dtype=dtype,
+                        keepdims=keepdims,
+                        out=res_tile,
+                        **kwargs
+                    )
+                elif reduction.fills:
+                    res_tile[...] = empty_value
+            except Exception as e:
+                error = e
+
+        if reduction.any_exchange and locale_comms.have_valid_inter_locale_comm:
+            # Collective over the inter-locale processes, when first called.
+            comm = _comms.get_exchange_comm(locale_comms.inter_locale_comm)
+        if reduction.exchanges:
+            # The inter-locale process reads the tiles of the other processes of the locale.
+            result.intra_locale_barrier()
+            if locale_comms.have_valid_inter_locale_comm:
+                acc = result.lndarray_proxy.lndarray
+                contributors = reduction.contributors
+                if (len(contributors) > 1) and (comm.rank in contributors):
+                    error = _tree_reduce(comm, contributors, acc, ufunc, error)
+                root = int(contributors[0])
+                if (comm.rank == root) and (len(initial) > 0) and (error is None):
+                    try:
+                        ufunc(acc, empty_value, out=acc)
+                    except Exception as e:
+                        error = e
+                members = reduction.members
+                _tree_bcast(comm, members, int(_np.searchsorted(members, root)), acc)
+
+        # In place of a barrier, the processes agree on an error. After it, every process of
+        # a locale can read the result.
+        error = agree_on_error(locale_comms.peer_comm, error)
+        if error is not None:
+            if result is not out:
+                result.free()
+            try:
+                raise error
+            finally:
+                # The frame shouldn't reference its own exception (a reference cycle).
+                error = None
+        if (out is not None) and (result is not out):
+            try:
+                _copyto(out, result, casting="unsafe")
+            finally:
+                result.free()
             result = out
         return result
 

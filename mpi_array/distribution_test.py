@@ -821,6 +821,59 @@ class DistributionTest(_unittest.TestCase):
         d = BlockPartition((2, 6), dims, cart_coord_to_cart_rank, halo=1)
         self.assertSequenceEqual([True, True, False, False], d.counted_locales.tolist())
 
+    def test_reduced(self):
+        """
+        Tests for :meth:`mpi_array.distribution.Distribution.reduced`: each locale holds the
+        projection of its extent onto the kept axes, with no halo.
+        """
+        def extents(distrib):
+            """
+            The (start, stop) pairs of the locales, as lists.
+            """
+            s = distrib.struct_locale_extents
+            return [(list(start), list(stop)) for start, stop in zip(s["start"], s["stop"])]
+
+        dims = (2, 2)
+        cart_coord_to_cart_rank = {coord: rank for rank, coord in enumerate(_np.ndindex(*dims))}
+        d = \
+            BlockPartition(
+                (12, 18), dims, cart_coord_to_cart_rank, halo=2,
+                inter_locale_rank_to_peer_rank=[0, 2, 4, 6]
+            )
+        r = d.reduced((0,))
+        self.assertSequenceEqual([18], r.globale_extent.shape_n.tolist())
+        self.assertSequenceEqual(
+            [([0], [9]), ([9], [18]), ([0], [9]), ([9], [18])], extents(r)
+        )
+        self.assertEqual(0, int(_np.max(r.struct_locale_extents["halo"])))
+        self.assertSequenceEqual([0, 2, 4, 6], r.struct_locale_extents["peer_rank"].tolist())
+        self.assertSequenceEqual([True, True, False, False], r.counted_locales.tolist())
+        self.assertIs(r, d.reduced([0]))
+
+        r = d.reduced((1,), keepdims=True)
+        self.assertSequenceEqual([12, 1], r.globale_extent.shape_n.tolist())
+        self.assertSequenceEqual(
+            [([0, 0], [6, 1]), ([0, 0], [6, 1]), ([6, 0], [12, 1]), ([6, 0], [12, 1])],
+            extents(r)
+        )
+        self.assertIsNot(r, d.reduced((1,)))
+        r = d.reduced(())
+        self.assertSequenceEqual(extents(d), extents(r))
+
+        # The empty locales of the (2, 6) array hold [0:6] along axis 1.
+        dims = (4, 1)
+        cart_coord_to_cart_rank = {coord: rank for rank, coord in enumerate(_np.ndindex(*dims))}
+        d = BlockPartition((2, 6), dims, cart_coord_to_cart_rank)
+        self.assertSequenceEqual([([0], [6])] * 4, extents(d.reduced((0,))))
+        self.assertSequenceEqual(
+            [([0], [1]), ([1], [2]), ([2], [2]), ([2], [2])], extents(d.reduced((1,)))
+        )
+
+        d = SingleLocaleDistribution(globale_extent=(4, 5, 3), num_locales=3)
+        r = d.reduced((0, 2))
+        self.assertSequenceEqual([([0], [5]), ([0], [0]), ([0], [0])], extents(r))
+        self.assertSequenceEqual([True, False, False], r.counted_locales.tolist())
+
 
 class BlockPartitionTest(_unittest.TestCase):
 

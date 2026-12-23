@@ -51,6 +51,7 @@ Functions
    get_canonical_dims - The number of blocks along each axis of a partition.
    flush_shared_memory_channels - Processes the messages between the processes of a node.
    get_shared_memory_comm - The communicator of the processes of a node.
+   get_exchange_comm - A duplicate communicator for the messages of the library.
    get_win_memory - The memory of an MPI window.
    can_free_in_del - Whether MPI windows can be freed.
    reshape_comms_distribution - The communicators and distribution for a new shape.
@@ -862,6 +863,32 @@ def get_shared_memory_comm(comm):
     return entry[1]
 
 
+#: The duplicate communicators of :func:`get_exchange_comm`, by :samp:`id` of the
+#: communicator (with a reference to it).
+_exchange_comms = dict()
+
+
+def get_exchange_comm(comm):
+    """
+    Returns a duplicate of :samp:`{comm}`, a communicator of the library, for its
+    point-to-point messages, such as those of reductions along axes. They can't match
+    other messages on :samp:`{comm}`, for example those of the program. It is created
+    by :samp:`{comm}.Dup()` when this is first called for :samp:`{comm}` (collective
+    over :samp:`{comm}`), and cached. It has the ranks of :samp:`{comm}`.
+
+    :type comm: :obj:`mpi4py.MPI.Comm`
+    :param comm: The communicator, for example the inter-locale communicator of an array.
+    :rtype: :obj:`mpi4py.MPI.Comm`
+    :return: The duplicate.
+    """
+    key = id(comm)
+    entry = _exchange_comms.get(key, None)
+    if entry is None:
+        entry = (comm, _library_comm(comm.Dup()))
+        _exchange_comms[key] = entry
+    return entry[1]
+
+
 def flush_shared_memory_channels(comm, sub_comm=None):
     """
     Waits until this process has processed the messages which the other processes of its
@@ -1132,6 +1159,7 @@ def _free_library_comms():
     _comms_info_cache.clear()
     _shared_memory_comms.clear()
     _shared_memory_ranks.clear()
+    _exchange_comms.clear()
     while len(_library_comms) > 0:
         comm = _library_comms.pop()
         # Freeing a communicator sets the object to COMM_NULL.

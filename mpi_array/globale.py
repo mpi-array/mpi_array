@@ -39,6 +39,7 @@ import weakref as _weakref
 import mpi4py.MPI as _mpi
 import numpy as _np
 from numpy.lib.mixins import NDArrayOperatorsMixin as _NDArrayOperatorsMixin
+from numpy.lib.array_utils import normalize_axis_tuple as _normalize_axis_tuple
 
 from .license import license as _license, copyright as _copyright, version as _version
 from .update import MpiUpdatesForRedistribute as _MpiUpdatesForRedistribute
@@ -1222,13 +1223,20 @@ class gndarray(_NDArrayOperatorsMixin):
     ):
         """
         Returns the sum of the elements, as :meth:`numpy.ndarray.sum`
-        and :samp:`numpy.sum({a})` do. Collective over the :samp:`peer_comm`: all the
-        processes return the same NumPy scalar.
+        and :samp:`numpy.sum({a})` do. Collective over the :samp:`peer_comm`.
 
-        The :samp:`{axis}` must be :samp:`None` or name all the axes, and :samp:`{where}`
-        must be :samp:`True`. The other arguments are those of :meth:`numpy.ndarray.sum`.
-        See :meth:`mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.execute_reduce` for
-        the errors.
+        Along all the axes (:samp:`{axis}` is :samp:`None`), all the processes return the
+        same NumPy scalar. Along some of them, as in :samp:`{a}.sum(axis=0)`, the result is
+        a :obj:`gndarray`. Each locale holds the sum of its part. The locales which differ
+        only along the reduced axes hold copies
+        (see :meth:`mpi_array.distribution.Distribution.reduced`). So the result
+        broadcasts back against the array with no fetch, as in :samp:`{a} - {a}.sum(axis=0)`.
+
+        The :samp:`{where}` must be :samp:`True`. The other arguments are those
+        of :meth:`numpy.ndarray.sum`. Along some of the axes, :samp:`{out}` can be
+        a :obj:`gndarray` of any distribution. See
+        :meth:`mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.execute_reduce` for the
+        errors.
         """
         return \
             self._reduce(
@@ -1241,8 +1249,9 @@ class gndarray(_NDArrayOperatorsMixin):
     ):
         """
         Returns the product of the elements, as :meth:`numpy.ndarray.prod`
-        and :samp:`numpy.prod({a})` do. Collective over the :samp:`peer_comm`: all the
-        processes return the same NumPy scalar. See :meth:`sum` for the arguments.
+        and :samp:`numpy.prod({a})` do. Collective over the :samp:`peer_comm`: a NumPy scalar
+        along all the axes, a :obj:`gndarray` along some of them. See :meth:`sum` for the
+        arguments.
         """
         return \
             self._reduce(
@@ -1253,11 +1262,12 @@ class gndarray(_NDArrayOperatorsMixin):
     def min(self, axis=None, out=None, keepdims=False, initial=_np._NoValue, where=True):
         """
         Returns the smallest element, as :meth:`numpy.ndarray.min`
-        and :samp:`numpy.min({a})` do. Collective over the :samp:`peer_comm`: all the
-        processes return the same NumPy scalar. See :meth:`sum` for the arguments.
+        and :samp:`numpy.min({a})` do. Collective over the :samp:`peer_comm`: a NumPy scalar
+        along all the axes, a :obj:`gndarray` along some of them. See :meth:`sum` for the
+        arguments.
 
-        As in NumPy, a NaN element gives NaN. An empty array raises :obj:`ValueError`,
-        unless :samp:`{initial}` is given.
+        As in NumPy, a NaN element gives NaN. A reduced axis of length 0 raises
+        :obj:`ValueError`, unless :samp:`{initial}` is given.
         """
         return \
             self._reduce(
@@ -1267,11 +1277,12 @@ class gndarray(_NDArrayOperatorsMixin):
     def max(self, axis=None, out=None, keepdims=False, initial=_np._NoValue, where=True):
         """
         Returns the largest element, as :meth:`numpy.ndarray.max`
-        and :samp:`numpy.max({a})` do. Collective over the :samp:`peer_comm`: all the
-        processes return the same NumPy scalar. See :meth:`sum` for the arguments.
+        and :samp:`numpy.max({a})` do. Collective over the :samp:`peer_comm`: a NumPy scalar
+        along all the axes, a :obj:`gndarray` along some of them. See :meth:`sum` for the
+        arguments.
 
-        As in NumPy, a NaN element gives NaN. An empty array raises :obj:`ValueError`,
-        unless :samp:`{initial}` is given.
+        As in NumPy, a NaN element gives NaN. A reduced axis of length 0 raises
+        :obj:`ValueError`, unless :samp:`{initial}` is given.
         """
         return \
             self._reduce(
@@ -1281,12 +1292,13 @@ class gndarray(_NDArrayOperatorsMixin):
     def mean(self, axis=None, dtype=None, out=None, keepdims=False, *, where=True):
         """
         Returns the mean of the elements, as :meth:`numpy.ndarray.mean`
-        and :samp:`numpy.mean({a})` do. Collective over the :samp:`peer_comm`: all the
-        processes return the same NumPy scalar. See :meth:`sum` for the arguments.
+        and :samp:`numpy.mean({a})` do. Collective over the :samp:`peer_comm`: a NumPy scalar
+        along all the axes, a :obj:`gndarray` along some of them. See :meth:`sum` for the
+        arguments.
 
         As in NumPy, the mean of integers or booleans is a :obj:`numpy.float64`.
         A :obj:`numpy.float16` mean is computed with a :obj:`numpy.float32` sum. The mean of
-        an empty array is NaN, with a :obj:`RuntimeWarning`.
+        no elements is NaN, with a :obj:`RuntimeWarning`.
         """
         # As numpy._core._methods._mean.
         is_float16_result = False
@@ -1297,10 +1309,21 @@ class gndarray(_NDArrayOperatorsMixin):
                 dtype = _np.dtype("f4")
                 is_float16_result = True
         total = self.sum(axis=axis, dtype=dtype, out=out, keepdims=keepdims, where=where)
-        count = int(_np.prod(self.shape))
+        shape = self.shape
+        axes = tuple(range(len(shape))) if axis is None else _normalize_axis_tuple(axis, len(shape))
+        count = int(_np.prod([shape[a] for a in axes]))
         if count == 0:
             _warnings.warn("Mean of empty slice.", RuntimeWarning, stacklevel=2)
-        if isinstance(total, _np.ndarray):
+        if isinstance(total, gndarray):
+            # Each copy of a part computes the same bits.
+            _np.true_divide(total, count, out=total, casting="unsafe")
+            if is_float16_result and (out is None):
+                total_float32 = total
+                try:
+                    total = total_float32.astype(self.dtype)
+                finally:
+                    total_float32.free()
+        elif isinstance(total, _np.ndarray):
             total = _np.true_divide(total, count, out=total, casting="unsafe", subok=False)
             if is_float16_result and (out is None):
                 total = self.dtype.type(total)
@@ -1316,8 +1339,9 @@ class gndarray(_NDArrayOperatorsMixin):
     def any(self, axis=None, out=None, keepdims=False, *, where=True):
         """
         Returns whether any element is true, as :meth:`numpy.ndarray.any`
-        and :samp:`numpy.any({a})` do. Collective over the :samp:`peer_comm`: all the
-        processes return the same :obj:`numpy.bool_`. See :meth:`sum` for the arguments.
+        and :samp:`numpy.any({a})` do. Collective over the :samp:`peer_comm`:
+        a :obj:`numpy.bool_` along all the axes, a :obj:`gndarray` along some of them.
+        See :meth:`sum` for the arguments.
         """
         return \
             self._reduce(
@@ -1327,8 +1351,9 @@ class gndarray(_NDArrayOperatorsMixin):
     def all(self, axis=None, out=None, keepdims=False, *, where=True):
         """
         Returns whether all the elements are true, as :meth:`numpy.ndarray.all`
-        and :samp:`numpy.all({a})` do. Collective over the :samp:`peer_comm`: all the
-        processes return the same :obj:`numpy.bool_`. See :meth:`sum` for the arguments.
+        and :samp:`numpy.all({a})` do. Collective over the :samp:`peer_comm`:
+        a :obj:`numpy.bool_` along all the axes, a :obj:`gndarray` along some of them.
+        See :meth:`sum` for the arguments.
         """
         return \
             self._reduce(
