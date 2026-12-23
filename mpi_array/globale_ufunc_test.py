@@ -2216,6 +2216,87 @@ class GndarrayAxisReduceTest(_ReductionChecks, _unittest.TestCase):
                 with reduction(small) as result:
                     self.assertTrue(self.is_same_as_numpy(result, reduction(npy_small)))
 
+    def test_var_and_std(self):
+        """
+        The variance and standard deviation, along all the axes and some of them, with
+        and without :samp:`ddof`, give the results of NumPy. The methods and the NumPy
+        functions, for integers, floats and complex numbers.
+        """
+        shape = (6, 8, 5)
+        npy_arys = \
+            (
+                self.rng.integers(-5, 6, size=shape).astype("int16"),
+                self.rng.uniform(-2.0, 3.0, size=shape),
+                self.rng.uniform(-1.0, 1.0, size=shape) + 1j * self.rng.uniform(size=shape),
+            )
+        # Other dtypes, with one distribution.
+        other_npy_arys = \
+            (
+                self.rng.uniform(0.5, 1.5, size=shape).astype("float32"),
+                self.rng.integers(0, 2, size=shape).astype(bool),
+            )
+        reductions = \
+            (
+                lambda x, axis, ddof: x.var(axis=axis, ddof=ddof),
+                lambda x, axis, ddof: _np.var(x, axis=axis, ddof=ddof, keepdims=True),
+                lambda x, axis, ddof: x.std(axis=axis, ddof=ddof),
+                lambda x, axis, ddof: _np.std(x, axis, correction=ddof),
+            )
+        cases = \
+            tuple((kwargs, npy_ary) for kwargs in self.distrib_kwargs for npy_ary in npy_arys) \
+            + tuple((self.distrib_kwargs[0], npy_ary) for npy_ary in other_npy_arys)
+        for kwargs, npy_ary in cases:
+            rtol = 1e-4 if npy_ary.dtype == _np.float32 else 1e-10
+            with self.create(npy_ary, 99, **kwargs) as gary:
+                for axis in (None, (1, 2), -1):
+                    for ddof in (0, 1):
+                        for i, reduction in enumerate(reductions):
+                            result = reduction(gary, axis, ddof)
+                            expected = reduction(npy_ary, axis, ddof)
+                            msg = \
+                                "kwargs=%s, dtype=%s, axis=%s, ddof=%s, reduction %d" \
+                                % (kwargs, npy_ary.dtype, axis, ddof, i)
+                            if isinstance(result, _gndarray):
+                                with result:
+                                    self.assertTrue(
+                                        self.is_same_as_numpy(result, expected, rtol), msg
+                                    )
+                            else:
+                                self.assertTrue(
+                                    _ReductionChecks.is_same_as_numpy(
+                                        self, result, expected, rtol
+                                    ),
+                                    msg
+                                )
+
+        # The out argument, ddof at least the count, and the errors.
+        npy_ary = self.rng.uniform(size=(4, 6))
+        with self.create(npy_ary, 9.0, distrib_type=DT_BLOCK, locale_type=LT_PROCESS) as gary:
+            with _zeros((6,), dtype="float32", locale_type=LT_NODE) as out:
+                self.assertTrue(self.is_true_on_all(gary.std(axis=0, out=out) is out))
+                expected = npy_ary.std(axis=0, out=_np.empty((6,), dtype="float32"))
+                self.assertTrue(self.is_same_as_numpy(out, expected, 1e-6))
+            with _warnings.catch_warnings(record=True) as caught:
+                _warnings.simplefilter("always")
+                with gary.var(axis=0, ddof=4) as result:
+                    self.assertTrue(
+                        self.is_same_as_numpy(result, _np.full((6,), _np.inf), 0.0)
+                    )
+            self.assertTrue(
+                self.is_true_on_all(any(issubclass(w.category, RuntimeWarning) for w in caught))
+            )
+            for error_type, func in (
+                (NotImplementedError, lambda: gary.var(where=_np.ones((4, 6), dtype=bool))),
+                (NotImplementedError, lambda: gary.std(axis=0, mean=_np.zeros((1, 6)))),
+                (ValueError, lambda: gary.var(ddof=1, correction=1)),
+                (_np.exceptions.AxisError, lambda: gary.std(axis=2)),
+            ):
+                self.assertTrue(self.raises_on_all(error_type, func))
+        with _full((), 2.5, locale_type=LT_PROCESS) as zero_dim:
+            self.assertTrue(
+                _ReductionChecks.is_same_as_numpy(self, zero_dim.var(), _np.var(_np.array(2.5)))
+            )
+
     def test_broadcast_back(self):
         """
         A result broadcasts back against the array with no fetch, as

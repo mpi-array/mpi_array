@@ -13,6 +13,9 @@ The changes in each release of `mpi_array`. The version numbers follow
   `dtype`, `initial` and `out`, as in NumPy. The result is a `gndarray`. Each locale holds
   the reduction of its part, and the locales which differ only along the reduced axes hold
   copies. So `a - a.mean(axis=0)` reads only local memory.
+- **`var` and `std`:** the variance and the standard deviation, along all the axes or some
+  of them, with `ddof`, as in NumPy. They are methods, and `numpy.var` and `numpy.std`
+  call them.
 - **`astype`:** `a.astype(dtype)` returns a copy of the array with another dtype, as in
   NumPy. The copy has the same distribution.
 - **Distributions:** `counted_locales` gives the locales which count each element, and

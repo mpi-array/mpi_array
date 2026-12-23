@@ -1336,6 +1336,95 @@ class gndarray(_NDArrayOperatorsMixin):
             total = total / count
         return total
 
+    def var(
+        self, axis=None, dtype=None, out=None, ddof=0, keepdims=False, *, where=True,
+        mean=_np._NoValue, correction=_np._NoValue
+    ):
+        """
+        Returns the variance of the elements, as :meth:`numpy.ndarray.var`
+        and :samp:`numpy.var({a})` do. Collective over the :samp:`peer_comm`: a NumPy scalar
+        along all the axes, a :obj:`gndarray` along some of them. See :meth:`sum` for the
+        arguments.
+
+        As in NumPy, it is the sum of the squared deviations from the mean, divided
+        by :samp:`count - {ddof}`. The count is the number of the reduced elements. The variance
+        of integers or booleans is a :obj:`numpy.float64`. A complex variance is real,
+        computed with :obj:`numpy.absolute`: its last bits can differ from NumPy's.
+        With :samp:`{ddof}` at least the count, it is NaN or infinite, with
+        a :obj:`RuntimeWarning`.
+
+        :raises NotImplementedError: For a :samp:`{where}` other than :samp:`True`, or
+           a :samp:`{mean}`.
+        :raises ValueError: For both :samp:`{ddof}` and :samp:`{correction}`, as in NumPy.
+        """
+        # As numpy._core._methods._var.
+        if where is not True:
+            raise NotImplementedError("The where argument of var and std is not implemented.")
+        if mean is not _np._NoValue:
+            raise NotImplementedError("The mean argument of var and std is not implemented.")
+        if correction is not _np._NoValue:
+            if ddof != 0:
+                raise ValueError("ddof and correction can't be provided simultaneously.")
+            ddof = correction
+        shape = self.shape
+        axes = tuple(range(len(shape))) if axis is None else _normalize_axis_tuple(axis, len(shape))
+        count = int(_np.prod([shape[a] for a in axes]))
+        if ddof >= count:
+            _warnings.warn("Degrees of freedom <= 0 for slice", RuntimeWarning, stacklevel=2)
+        if (dtype is None) and issubclass(self.dtype.type, (_np.integer, _np.bool_)):
+            dtype = _np.dtype("f8")
+
+        # The mean, with the reduced axes kept, broadcasts against the array.
+        mean = self.sum(axis=axis, dtype=dtype, keepdims=True)
+        try:
+            mean = _np.true_divide(mean, count, out=mean, casting="unsafe")
+            deviations = self - mean
+        finally:
+            if isinstance(mean, gndarray):
+                mean.free()
+        try:
+            if issubclass(self.dtype.type, _np.complexfloating):
+                squares = _np.absolute(deviations)
+                deviations.free()
+                deviations = squares
+            _np.multiply(deviations, deviations, out=deviations)
+            variance = \
+                deviations.sum(axis=axis, dtype=dtype, out=out, keepdims=keepdims)
+        finally:
+            deviations.free()
+
+        divisor = max(count - ddof, 0)
+        if isinstance(variance, (gndarray, _np.ndarray)):
+            variance = _np.true_divide(variance, divisor, out=variance, casting="unsafe")
+        elif hasattr(variance, "dtype"):
+            variance = variance.dtype.type(variance / divisor)
+        else:
+            variance = variance / divisor
+        return variance
+
+    def std(
+        self, axis=None, dtype=None, out=None, ddof=0, keepdims=False, *, where=True,
+        mean=_np._NoValue, correction=_np._NoValue
+    ):
+        """
+        Returns the standard deviation of the elements, as :meth:`numpy.ndarray.std`
+        and :samp:`numpy.std({a})` do: the square root of the variance. Collective over
+        the :samp:`peer_comm`: a NumPy scalar along all the axes, a :obj:`gndarray` along
+        some of them. See :meth:`var` for the arguments and errors.
+        """
+        variance = \
+            self.var(
+                axis=axis, dtype=dtype, out=out, ddof=ddof, keepdims=keepdims, where=where,
+                mean=mean, correction=correction
+            )
+        if isinstance(variance, (gndarray, _np.ndarray)):
+            deviation = _np.sqrt(variance, out=variance)
+        elif hasattr(variance, "dtype"):
+            deviation = variance.dtype.type(_np.sqrt(variance))
+        else:
+            deviation = _np.sqrt(variance)
+        return deviation
+
     def any(self, axis=None, out=None, keepdims=False, *, where=True):
         """
         Returns whether any element is true, as :meth:`numpy.ndarray.any`
