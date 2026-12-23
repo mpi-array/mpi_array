@@ -44,7 +44,7 @@ from . import distribution as _distribution
 from . import update as _update
 from .globale_ufunc import broadcast_shape, ufunc_result_type, get_extents
 from .globale_ufunc import check_equivalent_inter_locale_comms, GndarrayArrayUfuncExecutor
-from .globale_ufunc import _AxisReduction
+from .globale_ufunc import _AxisReduction, _probe_reduce, _reduce_probes
 from .globale import gndarray as _gndarray
 from .locale import win_lndarray as _win_lndarray
 from .globale_creation import ones as _ones, zeros as _zeros, asarray as _asarray
@@ -1846,6 +1846,39 @@ class GndarrayReduceTest(_ReductionChecks, _unittest.TestCase):
                 with _np.errstate(over="raise"):
                     self.assertTrue(self.raises_on_all(FloatingPointError, gary.prod))
                     self.assertTrue(self.is_same_as_numpy(gary.sum(), npy_ary.sum(), 1e-12))
+
+    def test_probe_reduce(self):
+        """
+        The probes of :func:`mpi_array.globale_ufunc._probe_reduce` give the result dtypes and
+        errors of NumPy. The probes which succeed are cached, and the errors are raised
+        each time.
+        """
+        _reduce_probes.clear()
+        cases = (("int8", None), ("int8", "float32"), ("bool", None), ("m8[s]", None))
+        for in_dtype, dtype in cases:
+            in_dtype = _np.dtype(in_dtype)
+            expected = _np.add.reduce(_np.zeros((3,), dtype=in_dtype), dtype=dtype).dtype
+            for i in range(2):
+                self.assertEqual(expected, _probe_reduce("dtype", _np.add, in_dtype, dtype))
+                self.assertTrue(_probe_reduce("reorderable", _np.add, in_dtype, dtype))
+        self.assertEqual(8, len(_reduce_probes))
+        for i in range(2):
+            with self.assertRaises(ValueError):
+                _probe_reduce("reorderable", _np.subtract, _np.dtype("float64"), None)
+            with self.assertRaises(TypeError):
+                _probe_reduce("dtype", _np.add, _np.dtype("M8[s]"), None)
+            # An unhashable dtype argument isn't cached, NumPy raises its error.
+            with self.assertRaisesRegex(TypeError, "general DType"):
+                _probe_reduce("dtype", _np.add, _np.dtype("float64"), [("a", "float64")])
+        self.assertEqual(8, len(_reduce_probes))
+
+        # The cache doesn't grow without bound, as with new ufuncs from numpy.frompyfunc.
+        object_dtype = _np.dtype(object)
+        for i in range(1100):
+            ufunc = _np.frompyfunc(max, 2, 1)
+            self.assertEqual(object_dtype, _probe_reduce("dtype", ufunc, object_dtype, None))
+        self.assertLessEqual(len(_reduce_probes), 1024)
+        _reduce_probes.clear()
 
 
 class GndarrayAxisReduceTest(_ReductionChecks, _unittest.TestCase):

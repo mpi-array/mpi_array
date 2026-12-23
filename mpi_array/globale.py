@@ -712,6 +712,9 @@ class gndarray(_NDArrayOperatorsMixin):
         self._rma_window_buffer = rma_window_buffer
         self._lndarray_proxy = lndarray_proxy
         self._halo_updater = None
+        # The distribution never changes: its shape and counted tiles are calculated once.
+        self._shape = None
+        self._is_counted = None
         if lndarray_proxy is not None:
             # The views of the locale array keep this array, which frees the memory, alive.
             lndarray_proxy.set_memory_owner(self)
@@ -950,7 +953,12 @@ class gndarray(_NDArrayOperatorsMixin):
         """
         The globale shape of the array, a :obj:`tuple` of :obj:`int`.
         """
-        return tuple(int(s) for s in self._comms_and_distrib.distribution.globale_extent.shape_n)
+        shape = self._shape
+        if shape is None:
+            shape = \
+                tuple(int(n) for n in self._comms_and_distrib.distribution.globale_extent.shape_n)
+            self._shape = shape
+        return shape
 
     @property
     def dtype(self):
@@ -1033,15 +1041,20 @@ class gndarray(_NDArrayOperatorsMixin):
         has one. The tiles of the counted locales count
         (see :attr:`mpi_array.distribution.Distribution.counted_locales`): for example,
         only locale 0 of a cloned array. All the processes of a locale see the element of a
-        0-d array, so only one of them counts it. Not collective.
+        0-d array, so only one of them counts it. Not collective. Calculated when first used.
         """
-        if self._lndarray_proxy.locale_extent.size_n <= 0:
-            return False
-        if not self.distribution.counted_locales[self.this_locale.inter_locale_rank]:
-            return False
-        if self.ndim == 0:
-            return self.locale_comms.intra_locale_comm.rank == 0
-        return True
+        is_counted = self._is_counted
+        if is_counted is None:
+            if self._lndarray_proxy.locale_extent.size_n <= 0:
+                is_counted = False
+            elif not self.distribution.counted_locales[self.this_locale.inter_locale_rank]:
+                is_counted = False
+            elif self.ndim == 0:
+                is_counted = (self.locale_comms.intra_locale_comm.rank == 0)
+            else:
+                is_counted = True
+            self._is_counted = is_counted
+        return is_counted
 
     def _rank_globale_slice(self, locale_slice):
         """

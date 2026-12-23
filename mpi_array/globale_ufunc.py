@@ -798,6 +798,42 @@ def _get_axis_reduction(ary, axes, keepdims):
     return reduction
 
 
+#: The results of the probe reductions of :func:`_probe_reduce`, by probe, ufunc, dtype of
+#: the input and dtype argument.
+_reduce_probes = dict()
+
+
+def _probe_reduce(probe, ufunc, in_dtype, dtype):
+    """
+    Returns the result of a reduction of a small array of zeros, cached when it succeeds.
+
+    The :samp:`"dtype"` probe reduces one element. It returns the dtype of the result, or raises
+    NumPy's error for a dtype without a loop. The :samp:`"reorderable"` probe reduces
+    a 2-d array along both axes. NumPy raises :obj:`ValueError` there for a ufunc which
+    isn't reorderable, such as :obj:`numpy.subtract`.
+    """
+    key = (probe, ufunc, in_dtype, dtype)
+    try:
+        return _reduce_probes[key]
+    except KeyError:
+        pass
+    except TypeError:
+        # An unhashable dtype argument isn't cached.
+        key = None
+    if probe == "dtype":
+        value = ufunc.reduce(_np.zeros((1,), dtype=in_dtype), axis=0, dtype=dtype)
+        result = value.dtype if isinstance(value, _np.generic) else _np.dtype(object)
+    else:
+        ufunc.reduce(_np.zeros((1, 1), dtype=in_dtype), axis=None, dtype=dtype)
+        result = True
+    if key is not None:
+        if len(_reduce_probes) >= 1024:
+            # Ufuncs from numpy.frompyfunc are new objects, which shouldn't accumulate.
+            _reduce_probes.clear()
+        _reduce_probes[key] = result
+    return result
+
+
 def _as_bytes(ary):
     """
     Returns the C-contiguous :samp:`{ary}` as a 1-d array of bytes, a view, for messages of
@@ -1515,8 +1551,7 @@ class GndarrayArrayUfuncExecutor(object):
         axes = tuple(range(ndim)) if axis is None else _normalize_axis_tuple(axis, ndim)
         # A one-element reduction gives the dtype of the result, or NumPy's error for a
         # dtype without a loop.
-        probe = self.ufunc.reduce(_np.zeros((1,), dtype=ary.dtype), axis=0, dtype=dtype)
-        result_dtype = probe.dtype if isinstance(probe, _np.generic) else _np.dtype(object)
+        result_dtype = _probe_reduce("dtype", self.ufunc, ary.dtype, dtype)
         if len(axes) < ndim:
             return \
                 self.reduce_along_axes(
@@ -1543,7 +1578,7 @@ class GndarrayArrayUfuncExecutor(object):
             # Partial results need a reorderable ufunc. NumPy raises ValueError for one which
             # isn't, on more than one axis. Of a 1-d array, it computes a left fold.
             try:
-                self.ufunc.reduce(_np.zeros((1, 1), dtype=ary.dtype), axis=None, dtype=dtype)
+                _probe_reduce("reorderable", self.ufunc, ary.dtype, dtype)
             except ValueError:
                 if ndim > 1:
                     raise
@@ -1640,7 +1675,7 @@ class GndarrayArrayUfuncExecutor(object):
             # NumPy raises ValueError for a ufunc which isn't reorderable, along several axes.
             # Along one, it computes a left fold, which partial results can't give.
             try:
-                ufunc.reduce(_np.zeros((1, 1), dtype=ary.dtype), axis=None, dtype=dtype)
+                _probe_reduce("reorderable", ufunc, ary.dtype, dtype)
             except ValueError:
                 if len(axes) > 1:
                     raise

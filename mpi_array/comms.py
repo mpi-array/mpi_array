@@ -1283,6 +1283,10 @@ def _share_error(comm, error, error_rank):
 _NO_VALUE, _VALUE, _ERROR = 0, 1, 2
 
 
+#: The record dtype of each value dtype, for :func:`allgather_values`.
+_record_dtypes = dict()
+
+
 def allgather_values(comm, value, error, dtype):
     """
     Gathers the values of the processes of :samp:`{comm}` which have one, unless a process
@@ -1314,7 +1318,10 @@ def allgather_values(comm, value, error, dtype):
         state = _VALUE
     if dtype.kind in "biufcmM":
         # A record of the state and the value: one MPI_Allgather, and no pickling.
-        record_dtype = _np.dtype([("state", _np.uint8), ("value", dtype)])
+        record_dtype = _record_dtypes.get(dtype, None)
+        if record_dtype is None:
+            record_dtype = _np.dtype([("state", _np.uint8), ("value", dtype)])
+            _record_dtypes[dtype] = record_dtype
         record = _np.zeros((1,), dtype=record_dtype)
         record["state"] = state
         if state == _VALUE:
