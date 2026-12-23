@@ -604,8 +604,8 @@ class LndarrayProxy(object):
             self.free()
         return False
 
+    @staticmethod
     def calculate_intra_partition(
-            self,
             intra_locale_size,
             intra_locale_dims,
             intra_locale_rank,
@@ -613,8 +613,24 @@ class LndarrayProxy(object):
             halo
     ):
         """
-        Splits :samp:`{extent}` into :samp:`self.intra_locale_size` number
-        of tiles.
+        Splits the part of a locale, without its halo, into a tile for each process of the
+        locale. Returns the tile of one process. Makes no MPI calls.
+
+        :type intra_locale_size: :obj:`int`
+        :param intra_locale_size: The number of processes of the locale.
+        :type intra_locale_dims: sequence of :obj:`int`
+        :param intra_locale_dims: The number of tiles along each axis. A 0 lets the method
+           choose, as in :func:`mpi_array.comms.get_canonical_dims`.
+        :type intra_locale_rank: :obj:`int`
+        :param intra_locale_rank: The rank of the process in the locale.
+        :type extent: :obj:`mpi_array.distribution.LocaleExtent`
+        :param extent: The extent of the locale, with its halo.
+        :type halo: :samp:`(ndim, 2)` shaped :obj:`numpy.ndarray`
+        :param halo: The width of the halo of the tiles, on the low and high sides of each
+           axis. The method trims it to the halo of the locale.
+        :rtype: :obj:`tuple`
+        :return: The pair :samp:`({dims}, {slices})`: the number of tiles along each axis,
+           and the :obj:`PartitionViewSlices` of the tile, in locale indices.
         """
         key = \
             (

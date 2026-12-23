@@ -46,6 +46,17 @@ A locale array holds the part of the locale and its halo. Its _locale indices_ s
 `(0, 0)` with the first element of the halo. Names ending in `_n` exclude the halo, and
 names ending in `_h` include it.
 
+```{eval-rst}
+.. plot:: tutorial/figures.py blocks
+   :caption: A ``(12, 18)`` array split in blocks between 4 locales, with the globale
+      indices of each block. Each square is an element. The dashed outline is the locale
+      array of locale 3: its block and its halo, 1 element wide. The halo stops at the
+      edges of the array.
+   :alt: A grid of 12 by 18 squares in 4 coloured blocks of 6 by 9, labelled locale 0 to
+      locale 3 with their indices. A dashed outline surrounds the block of locale 3, and
+      the row and the column before it.
+```
+
 The `locale_type` argument of the functions which create arrays sets the locales:
 
 - **`"node"`**, the default: the processes of each node form a locale. They share the
@@ -67,6 +78,20 @@ Each process reads and writes the elements through NumPy views of its locale arr
 
 The processes of a locale write their tiles at the same time, so each writes only to its
 own tile.
+
+```{eval-rst}
+.. plot:: tutorial/figures.py locale_tiles
+   :caption: The locale array of locale 3, ``a.view_h``. Its part, ``a.view_n``, is
+      yellow, and its halo holds copies of elements of locales 0, 1 and 2. The 4 processes
+      of the locale split the part into tiles. On process 0, ``a.rank_view_n`` is the
+      solid outline, and ``a.rank_view_h`` the dashed one.
+   :alt: A grid of 7 by 10 squares: a top row and a left column of pale squares, the
+      halo, and 4 yellow tiles labelled process 0 to process 3. A solid outline surrounds
+      the tile of process 0, and a dashed outline that tile and the squares around it.
+```
+
+To read one element of the globale array, `x = a[100, 150]` gives it to every process.
+It is a collective call, so read many elements through the views instead.
 
 The globale indices of the tile are `a.rank_globale_slice_n`, a `slice` for each axis.
 With its halo, they are `a.rank_globale_slice_h`. So `a.rank_view_n` holds the elements
@@ -167,9 +192,13 @@ for step in range(10):
 # Compares a with expected, distributed like a.
 ref = mpia.array(expected, comms_and_distrib=a.comms_and_distrib)
 matches = (abs(a - ref) < 1e-12).all()
+total = a.sum()  # The sum of all the elements, the same on every process.
 comm = MPI.COMM_WORLD
 if comm.rank == 0:
-    print(f"processes: {comm.size}, locales: {a.num_locales}, matches NumPy: {matches}")
+    print(
+        f"processes: {comm.size}, locales: {a.num_locales}, total: {total:.1f},"
+        f" matches NumPy: {matches}"
+    )
 
 mpia.free_all([a, b, ref])
 ```
@@ -183,11 +212,25 @@ mpirun -n 4 python -m mpi4py smooth.py
 On one computer, the 4 processes form one locale. The script prints:
 
 ```text
-processes: 4, locales: 1, matches NumPy: True
+processes: 4, locales: 1, total: 10000.0, matches NumPy: True
 ```
+
+The total stays that of the square of ones, `100 * 100`. Each step spreads the
+elements over their neighbours, and none reaches the edges of the image in 10 steps.
 
 To make each process a locale, add `locale_type="process"` to the call of `mpia.array()`.
 The script then prints `locales: 4`, and `update()` copies halos between the processes.
+
+```{eval-rst}
+.. plot:: tutorial/figures.py smoothing
+   :caption: Left, the image of the example, split between 4 locales, as with
+      ``locale_type="process"`` on 4 processes. Right, the box after the 10 steps. The
+      halos carry the smoothing across the border of locales 0 and 1.
+   :alt: Two heatmaps. Left, a dark square on a white image, with dashed lines between 4
+      quarters labelled locale 0 to locale 3, and a small box on the top edge of the
+      square. Right, the box after the smoothing: the edge fades over a few rows, with no
+      break at the dashed border.
+```
 
 The script follows four rules:
 
@@ -211,7 +254,8 @@ an exception on one process aborts all of them.
 | ------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
 | creating an array: `empty`, `zeros`, `ones`, `full`, `array`, `copy` and the `_like` forms | `peer_comm`                                             |
 | ufuncs and operators, such as `mpia.sqrt(a)`, `a + b` and `numpy.add(a, b, out=c)`         | `peer_comm`                                             |
-| `a.update()`, `a.all()` and `a.initialise_windows()`                                       | `peer_comm`                                             |
+| `a.update()`, `a.initialise_windows()`, and reductions such as `a.sum()` and `a.all()`     | `peer_comm`                                             |
+| reading an element, `x = a[i, j]`                                                          | `peer_comm`                                             |
 | `copyto(dst, src)` and `dst.copyfrom(src)`                                                 | the `peer_comm` of `src`                                |
 | `a.free()`, and the end of a `with` block                                                  | `peer_comm`                                             |
 | `a[index] = value`, `a.fill(value)`, `a.fill_h(value)` and `a.intra_locale_barrier()`      | `intra_locale_comm`                                     |
@@ -221,7 +265,8 @@ an exception on one process aborts all of them.
 
 Some of these calls wait for other processes:
 
-- `update()`, `copyto()` and `all()` wait for all the processes.
+- `update()`, `copyto()`, reading an element and the reductions, such as `a.sum()`,
+  wait for all the processes.
 - A ufunc waits for the processes of each locale before it returns. When a locale reads
   elements of another locale, the ufunc waits for all the locales too.
 - The functions which create an array and write its elements, such as `zeros()`, wait for

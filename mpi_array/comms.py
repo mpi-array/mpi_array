@@ -47,6 +47,7 @@ Functions
    :toctree: generated/
 
    agree_on_error - Processes agree on an error, so that they all raise.
+   allgather_values - Gathers a value from each process, or agrees on an error.
    get_canonical_dims - The number of blocks along each axis of a partition.
    flush_shared_memory_channels - Processes the messages between the processes of a node.
    get_shared_memory_comm - The communicator of the processes of a node.
@@ -604,7 +605,8 @@ def create_locale_comms_info(
         rank_logger.debug(
             "BEG: Splitting peer_comm with peer_comm.Split_type(COMM_TYPE_SHARED, ...)"
         )
-        intra_locale_comm = peer_comm.Split_type(_mpi.COMM_TYPE_SHARED, key=peer_comm.rank)
+        intra_locale_comm = \
+            _library_comm(peer_comm.Split_type(_mpi.COMM_TYPE_SHARED, key=peer_comm.rank))
         rank_logger.debug(
             "END: Splitting peer_comm with peer_comm.Split_type(COMM_TYPE_SHARED, ...)"
         )
@@ -614,7 +616,7 @@ def create_locale_comms_info(
         if intra_locale_comm.rank == 0:
             color = 0
         rank_logger.debug("BEG: peer_comm.Split to create inter_locale_comm.")
-        inter_locale_comm = peer_comm.Split(color, peer_comm.rank)
+        inter_locale_comm = _library_comm(peer_comm.Split(color, peer_comm.rank))
         rank_logger.debug("END: peer_comm.Split to create inter_locale_comm.")
 
     peer_ranks_per_locale = None
@@ -855,7 +857,7 @@ def get_shared_memory_comm(comm):
     key = id(comm)
     entry = _shared_memory_comms.get(key, None)
     if entry is None:
-        entry = (comm, comm.Split_type(_mpi.COMM_TYPE_SHARED, key=comm.rank))
+        entry = (comm, _library_comm(comm.Split_type(_mpi.COMM_TYPE_SHARED, key=comm.rank)))
         _shared_memory_comms[key] = entry
     return entry[1]
 
@@ -1097,16 +1099,58 @@ class DeferredFrees(object):
 deferred_frees = DeferredFrees()
 
 
+#: The communicators which the library created, in creation order. They are freed at
+#: exit (see :func:`_free_library_comms`).
+_library_comms = []
+
+
+def _library_comm(comm):
+    """
+    Records :samp:`{comm}`, a communicator which the library created, so that it is freed at
+    exit (see :func:`_free_library_comms`). Returns :samp:`{comm}`.
+
+    :type comm: :obj:`mpi4py.MPI.Comm`
+    :param comm: The new communicator, or :samp:`COMM_NULL`, which isn't recorded.
+    :rtype: :obj:`mpi4py.MPI.Comm`
+    :return: :samp:`{comm}`.
+    """
+    if comm != _mpi.COMM_NULL:
+        _library_comms.append(comm)
+    return comm
+
+
+def _free_library_comms():
+    """
+    Frees the communicators which the library created, newest first, and empties the caches
+    which hold them. Collective over all of them: the processes created them in the same
+    order. Called at exit, after the windows are freed.
+
+    They must not be left to :func:`mpi4py.MPI.Finalize`. With Open MPI 5.0.8 on a cluster,
+    it aborted with a corrupted heap when it freed them. The abort was in the destructor of
+    its hierarchical collectives (coll/han).
+    """
+    _comms_info_cache.clear()
+    _shared_memory_comms.clear()
+    _shared_memory_ranks.clear()
+    while len(_library_comms) > 0:
+        comm = _library_comms.pop()
+        # Freeing a communicator sets the object to COMM_NULL.
+        if comm != _mpi.COMM_NULL:
+            comm.Free()
+
+
 def _at_exit():
     """
     An :mod:`atexit` function, it runs before the interpreter shuts down and before
     mpi4py finalizes (or aborts) MPI. Records whether mpi4py is going to abort the job
     (:func:`_check_mpi4py_abort`). Then, unless mpi4py aborts or MPI is finalized, frees
     the windows which are still allocated, in creation order (:meth:`DeferredFrees.free_all`).
+    Last, it frees the communicators which the library created (:func:`_free_library_comms`).
     """
     _check_mpi4py_abort()
     if can_free_in_del():
         deferred_frees.free_all()
+        _free_library_comms()
 
 
 _atexit.register(_at_exit)
@@ -1180,21 +1224,89 @@ def agree_on_error(comm, error):
     """
     error_rank = comm.allreduce(comm.size if error is None else comm.rank, op=_mpi.MIN)
     if error_rank < comm.size:
-        error_info = None
-        if comm.rank == error_rank:
-            error_type = next(t for t in type(error).__mro__ if t.__module__ == "builtins")
-            try:
-                message = str(error)
-            except Exception:
-                message = "%s (no message)" % (type(error).__name__,)
-            error_info = (error_type, message)
-        error_info = comm.bcast(error_info, error_rank)
-        if error is None:
-            try:
-                error = error_info[0](error_info[1])
-            except Exception:
-                error = RuntimeError(error_info[1])
+        error = _share_error(comm, error, error_rank)
     return error
+
+
+def _share_error(comm, error, error_rank):
+    """
+    Broadcasts the error of the process of rank :samp:`{error_rank}`. Collective
+    over :samp:`{comm}`. Returns the exception to raise, as :func:`agree_on_error` does.
+    """
+    error_info = None
+    if comm.rank == error_rank:
+        error_type = next(t for t in type(error).__mro__ if t.__module__ == "builtins")
+        try:
+            message = str(error)
+        except Exception:
+            message = "%s (no message)" % (type(error).__name__,)
+        error_info = (error_type, message)
+    error_info = comm.bcast(error_info, error_rank)
+    if error is None:
+        try:
+            error = error_info[0](error_info[1])
+        except Exception:
+            error = RuntimeError(error_info[1])
+    return error
+
+
+#: The states of a process in :func:`allgather_values`: without a value, with one, or
+#: with an error.
+_NO_VALUE, _VALUE, _ERROR = 0, 1, 2
+
+
+def allgather_values(comm, value, error, dtype):
+    """
+    Gathers the values of the processes of :samp:`{comm}` which have one, unless a process
+    has an error. Then the processes agree on it, as with :func:`agree_on_error`.
+    Collective over :samp:`{comm}`, it synchronises like a barrier.
+
+    It is one allgather when no process has an error, and a broadcast of the error follows
+    otherwise. A numeric :samp:`{dtype}` travels in fixed-size records, without pickling.
+
+    :type comm: :obj:`mpi4py.MPI.Comm`
+    :param comm: The processes which gather.
+    :type value: :samp:`None` or :obj:`tuple`
+    :param value: A 1-tuple of the value of this process, or :samp:`None` when it has none.
+    :type error: :samp:`None` or :obj:`Exception`
+    :param error: The error of this process. A process with an error has no value.
+    :type dtype: :obj:`numpy.dtype`
+    :param dtype: The dtype of the values, the same on all the processes.
+    :rtype: :obj:`tuple`
+    :return: The pair :samp:`(values, error)`. Without errors, :samp:`error` is :samp:`None`,
+       and :samp:`values` is a 1-d :obj:`numpy.ndarray` of the values in rank order. Otherwise
+       :samp:`values` is :samp:`None`, and :samp:`error` is as from :func:`agree_on_error`.
+    """
+    dtype = _np.dtype(dtype)
+    if error is not None:
+        state = _ERROR
+    elif value is None:
+        state = _NO_VALUE
+    else:
+        state = _VALUE
+    if dtype.kind in "biufcmM":
+        # A record of the state and the value: one MPI_Allgather, and no pickling.
+        record_dtype = _np.dtype([("state", _np.uint8), ("value", dtype)])
+        record = _np.zeros((1,), dtype=record_dtype)
+        record["state"] = state
+        if state == _VALUE:
+            record["value"] = value[0]
+        records = _np.empty((comm.size,), dtype=record_dtype)
+        comm.Allgather([record.view(_np.uint8), _mpi.BYTE], [records.view(_np.uint8), _mpi.BYTE])
+        states = records["state"]
+        values = records["value"][states == _VALUE]
+    else:
+        # The allgather pickles the other dtypes, such as objects.
+        gathered = comm.allgather((state, value[0] if state == _VALUE else None))
+        states = _np.array([s for s, _ in gathered], dtype=_np.uint8)
+        objs = [v for s, v in gathered if s == _VALUE]
+        values = _np.empty((len(objs),), dtype=dtype)
+        for i, v in enumerate(objs):
+            values[i] = v
+    error_ranks = _np.flatnonzero(states == _ERROR)
+    if len(error_ranks) > 0:
+        return None, _share_error(comm, error, int(error_ranks[0]))
+    return values, None
 
 
 class LocaleComms(object):
@@ -1591,10 +1703,12 @@ def create_cart_locale_comms_info(
     if (inter_locale_comm != _mpi.COMM_NULL) and (cart_comm is None):
         comms_info.rank_logger.debug("BEG: inter_locale_comm.Create_cart to create cart_comm.")
         cart_comm = \
-            inter_locale_comm.Create_cart(
-                dims,
-                periods,
-                reorder=True
+            _library_comm(
+                inter_locale_comm.Create_cart(
+                    dims,
+                    periods,
+                    reorder=True
+                )
             )
         comms_info.rank_logger.debug("END: inter_locale_comm.Create_cart to create cart_comm.")
     elif (inter_locale_comm == _mpi.COMM_NULL) and (cart_comm is None):

@@ -754,6 +754,9 @@ def calc_intersection_split(
         dst_ie = IndexingExtent(start=dst_extent.start_n, stop=dst_extent.stop_n)
         halo = dst_extent.halo
     src_ie = IndexingExtent(start=src_extent.start_n, stop=src_extent.stop_n)
+    if _np.any(dst_ie.shape <= 0):
+        # An empty region needs no update, and nothing of it is left over.
+        return leftovers, updates
 
     ie_leftovers, intersection = dst_ie.calc_intersection_split(src_ie)
 

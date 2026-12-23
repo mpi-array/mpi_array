@@ -4,6 +4,50 @@ The changes in each release of `mpi_array`. The version numbers follow
 [PEP 440](https://peps.python.org/pep-0440/).
 
 
+## 0.2.0 - 2026-12-24
+
+### Added
+
+- **Reductions:** `sum`, `prod`, `min`, `max`, `mean`, `any` and `all` reduce all the
+  elements. They are methods, such as `a.sum()`, and NumPy functions, such as
+  `numpy.max(a)`. `ufunc.reduce` with `axis=None` reduces all the elements too. Every
+  process gets the same NumPy scalar. The halos don't count, and neither do the extra
+  copies of a cloned array.
+- **Reading an element:** `x = a[10, 10, 10]` gives the element to every process, as a
+  NumPy scalar. Indices which select more than one element, such as `a[2:10]`, still
+  raise `NotImplementedError`.
+- **Tutorial figures:** the blocks of the locales, the tiles and halos of a locale, and
+  the smoothing of the example. The docs build draws them with matplotlib, which joins the
+  `docs` extra, from the package's own split of the arrays.
+
+### Changed
+
+- **`all()`** returns a `numpy.bool_`, as in NumPy. It raises `NotImplementedError`
+  for an `axis` which leaves some of the axes, where it used to ignore `axis`.
+
+### Fixed
+
+- **Zero-size arrays:** creating a block or slab array with an axis of length 0, such as
+  `zeros((0, 4))`, raised `ValueError`. Such arrays work in every distribution, as in
+  NumPy.
+- **Copies to empty locales:** `copyto` to an array with an empty locale, such as a `(2,)`
+  array on 4 locales, raised `ValueError`.
+- **Exit on a cluster:** at exit, the library frees the communicators which it created,
+  before mpi4py finalizes MPI. With Open MPI 5.0.8 on two nodes, `MPI_Finalize` aborted
+  when it freed them. The heap was corrupted in its hierarchical collectives (`coll/han`).
+
+### Known limitations
+
+- **Reading with an index** which selects more than one element, such as `a[2:10]`,
+  raises `NotImplementedError`. Read the tile of a process with `rank_view_n`.
+- **Reductions along an axis**, such as `a.sum(axis=0)`, raise `NotImplementedError`. So
+  does the `where` argument of the reductions.
+- **Assignment** with lists, arrays or `None` as indices raises `NotImplementedError`, and
+  so does a `gndarray` value. To copy a whole array, use `copyto`.
+- **C order only:** `order='F'` raises `NotImplementedError`.
+- `reshape()`, `eye()` and `identity()` raise `NotImplementedError`.
+
+
 ## 0.1.0 - 2026-12-23
 
 The first release on PyPI, as [mpi_ndarray](https://pypi.org/project/mpi-ndarray/). The

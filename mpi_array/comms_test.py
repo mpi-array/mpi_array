@@ -38,7 +38,7 @@ from .comms import create_single_locale_distribution, create_locale_comms, creat
 from .comms import check_distrib_type, DT_BLOCK, DT_SLAB, DT_CLONED, DT_SINGLE_LOCALE
 from .comms import check_locale_type, LT_NODE, LT_PROCESS
 from .comms import reshape_comms_distribution, shape_squeeze
-from .comms import agree_on_error, get_canonical_dims, get_cannonical_dims
+from .comms import agree_on_error, allgather_values, get_canonical_dims, get_cannonical_dims
 from .utils import get_shared_mem_usage_percent_string, LruCache
 from .distribution import SingleLocaleDistribution as _SingleLocaleDistribution
 
@@ -191,6 +191,47 @@ class LocaleCommsTest(_unittest.TestCase):
         self.assertTrue(cache.find((comm, None, [2, 0])) is None)
         self.assertEqual(0, len(cache.lookup))
 
+    def test_free_library_comms(self):
+        """
+        The library records the communicators which it creates.
+        :func:`mpi_array.comms._free_library_comms` frees them and empties the caches, at exit.
+        Left to :func:`mpi4py.MPI.Finalize`, they made Open MPI 5.0.8 abort on a cluster. The
+        test swaps in empty caches, so that it frees only the communicators which it creates.
+        """
+        from . import comms as _comms
+
+        world = _mpi.COMM_WORLD
+        names = \
+            ("_library_comms", "_comms_info_cache", "_shared_memory_comms", "_shared_memory_ranks")
+        saved = dict((name, getattr(_comms, name)) for name in names)
+        _comms._library_comms = []
+        _comms._comms_info_cache = CommsCache()
+        _comms._shared_memory_comms = dict()
+        _comms._shared_memory_ranks = dict()
+        try:
+            info = _comms.get_cart_locale_comms_info(ndims=1, peer_comm=world)
+            node_comm = _comms.get_shared_memory_comm(world)
+            created = \
+                [
+                    comm
+                    for comm in
+                    (info.intra_locale_comm, info.inter_locale_comm, info.cart_comm, node_comm)
+                    if comm != _mpi.COMM_NULL
+                ]
+            self.assertEqual(len(created), len(_comms._library_comms))
+            for comm, library_comm in zip(created, _comms._library_comms):
+                self.assertTrue(comm is library_comm)
+            _comms._free_library_comms()
+            self.assertEqual(0, len(_comms._library_comms))
+            self.assertEqual(0, len(_comms._comms_info_cache.lookup))
+            self.assertEqual(0, len(_comms._shared_memory_comms))
+            for comm in created:
+                self.assertTrue(comm == _mpi.COMM_NULL)
+            self.assertTrue(world != _mpi.COMM_NULL)
+        finally:
+            for name in names:
+                setattr(_comms, name, saved[name])
+
     def test_flush_before_freeing_one_sided_windows(self):
         """
         The messages between the processes of a node are processed
@@ -301,6 +342,107 @@ class LocaleCommsTest(_unittest.TestCase):
                 and \
                 (str(agreed_error) == "Raised on process 1.")
         self.assertTrue(world.allreduce(is_ok, op=_mpi.LAND))
+
+    def test_allgather_values(self):
+        """
+        Tests for :func:`mpi_array.comms.allgather_values`: the values in the order of the
+        ranks, from one collective call without errors. With an error, every process gets one,
+        as from :func:`mpi_array.comms.agree_on_error`.
+        """
+        world = _mpi.COMM_WORLD
+
+        class CallsComm(object):
+            """
+            Records the names of the methods of :samp:`{comm}` which the code calls.
+            """
+
+            def __init__(self, comm):
+                self.comm = comm
+                self.calls = []
+
+            def __getattr__(self, name):
+                attr = getattr(self.comm, name)
+                if callable(attr):
+                    self.calls.append(name)
+                return attr
+
+        class LastError(ValueError):
+            pass
+
+        def is_true_on_all(value):
+            return world.allreduce(bool(value), op=_mpi.LAND)
+
+        # Numbers travel in records, and only some processes have a value.
+        comm = CallsComm(world)
+        value = (world.rank + 0.5,) if (world.rank % 2) == 0 else None
+        values, error = allgather_values(comm, value, None, _np.dtype("float64"))
+        self.assertTrue(
+            is_true_on_all(
+                (error is None)
+                and (values.dtype == _np.dtype("float64"))
+                and (values.tolist() == [r + 0.5 for r in range(0, world.size, 2)])
+                and (comm.calls == ["Allgather"])
+            )
+        )
+        comm = CallsComm(world)
+        values, error = allgather_values(comm, (_np.timedelta64(world.rank, "s"),), None, "m8[s]")
+        self.assertTrue(
+            is_true_on_all(
+                (error is None)
+                and (values.dtype == _np.dtype("m8[s]"))
+                and _np.array_equal(values, _np.arange(world.size).astype("m8[s]"))
+                and (comm.calls == ["Allgather"])
+            )
+        )
+
+        # Objects are pickled, and a value can be None.
+        comm = CallsComm(world)
+        value = (None,) if world.rank == 0 else ([world.rank],)
+        values, error = allgather_values(comm, value, None, object)
+        self.assertTrue(
+            is_true_on_all(
+                (error is None)
+                and (values.dtype == _np.dtype(object))
+                and (values.tolist() == [None] + [[r] for r in range(1, world.size)])
+                and (comm.calls == ["allgather"])
+            )
+        )
+
+        # An error on the last process: a broadcast follows the allgather.
+        for dtype, gather in (("float64", "Allgather"), (object, "allgather")):
+            comm = CallsComm(world)
+            value = (1.0,)
+            error = None
+            if world.rank == (world.size - 1):
+                value = None
+                error = LastError("Raised on the last process.")
+            values, agreed_error = allgather_values(comm, value, error, dtype)
+            if error is not None:
+                is_ok = agreed_error is error
+            else:
+                is_ok = \
+                    (type(agreed_error) is ValueError) \
+                    and \
+                    (str(agreed_error) == "Raised on the last process.")
+            self.assertTrue(
+                is_true_on_all(is_ok and (values is None) and (comm.calls == [gather, "bcast"])),
+                "dtype=%s" % (dtype,)
+            )
+
+        # The processes without an error get that of the lowest rank.
+        error = None
+        if (world.rank > 0) or (world.size == 1):
+            error = IndexError("Raised on process %s." % (world.rank,))
+        values, agreed_error = \
+            allgather_values(world, None if error else (world.rank,), error, "int64")
+        if error is not None:
+            is_ok = agreed_error is error
+        else:
+            is_ok = \
+                isinstance(agreed_error, IndexError) \
+                and \
+                (str(agreed_error) == "Raised on process 1.")
+        self.assertTrue(is_true_on_all(is_ok and (values is None)))
 
 
 class CartLocaleCommsTest(_unittest.TestCase):

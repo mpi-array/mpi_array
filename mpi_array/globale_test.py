@@ -248,14 +248,161 @@ class GndarrayTest(_unittest.TestCase):
             halo=[[1, 2], [3, 4], [4, 3], [2, 1]]
         )
 
+    def test_zero_size(self):
+        """
+        Arrays with an axis of length 0 work in every distribution, as in NumPy: creating,
+        updating, assigning, copying, ufuncs, reductions and indexing. Creating a block or
+        slab one used to raise :obj:`ValueError`, and so did copying to any of them.
+        """
+        distrib_types = (DT_BLOCK, DT_SLAB, DT_CLONED, DT_SINGLE_LOCALE)
+        for locale_type in (LT_PROCESS, LT_NODE):
+            for shape in ((0, 4), (4, 0), (0,), (0, 0, 3)):
+                for halo in (0, 1):
+                    arrays = []
+                    for distrib_type in distrib_types:
+                        kwargs = \
+                            dict(locale_type=locale_type, distrib_type=distrib_type, halo=halo)
+                        arrays.append(_globale_creation.zeros(shape, dtype="int32", **kwargs))
+                        arrays.append(
+                            _globale_creation.array(_np.ones(shape, dtype="int32"), **kwargs)
+                        )
+                    for gary in arrays:
+                        self.assertEqual(tuple(shape), gary.shape)
+                        self.assertEqual(0, gary.view_h.size)
+                        gary.update()
+                        gary[...] = 5
+                        for other in arrays:
+                            _globale.copyto(other, gary)
+                        with gary + gary as total:
+                            self.assertEqual(tuple(shape), total.shape)
+                        self.assertEqual((0, 1), (gary.sum(), gary.prod()))
+                        self.assertEqual((False, True), (gary.any(), gary.all()))
+                        with self.assertRaisesRegex(ValueError, "zero-size array"):
+                            gary.max()
+                        with self.assertRaises(IndexError):
+                            gary[(0,) * len(shape)]
+                    _globale.free_all(arrays)
+
+    def test_copyto_empty_locales(self):
+        """
+        :func:`mpi_array.globale.copyto` copies to and from block arrays with more locales
+        than elements, which leave some locales empty. Copying to one used to raise
+        :obj:`ValueError` for the empty locales.
+        """
+        for locale_type in (LT_PROCESS, LT_NODE):
+            for shape in ((1,), (2,), (2, 1)):
+                for halo in (0, 1):
+                    for distrib_type in (DT_BLOCK, DT_SLAB, DT_CLONED, DT_SINGLE_LOCALE):
+                        with \
+                                _globale_creation.zeros(
+                                    shape, dtype="int32", locale_type=locale_type, halo=halo
+                                ) as dst, \
+                                _globale_creation.full(
+                                    shape, 7, dtype="int32", locale_type=locale_type,
+                                    distrib_type=distrib_type
+                                ) as src:
+                            _globale.copyto(dst, src)
+                            dst.update()
+                            # The parts and the halos of all the locales hold copies.
+                            self.assertTrue(
+                                dst.locale_comms.peer_comm.allreduce(
+                                    bool(_np.all(dst.view_h == 7)),
+                                    op=_mpi.LAND
+                                )
+                            )
+                            src.fill(0)
+                            _globale.copyto(src, dst)
+                            self.assertEqual(7 * _np.prod(shape), src.sum())
+
     def test_get_item(self):
         """
-        :meth:`mpi_array.globale.gndarray.__getitem__` raises :obj:`NotImplementedError`
-        (it used to silently do nothing and return :samp:`None`).
+        :meth:`mpi_array.globale.gndarray.__getitem__` with an integer for each axis returns
+        the element of a :obj:`numpy.ndarray` with the same elements, on all processes. It
+        reads the tile which holds the element, not a halo (the halos hold other values).
+        Indices which select more than one element raise :obj:`NotImplementedError`, and
+        the index errors of NumPy are raised on all processes.
         """
-        with _globale_creation.zeros((20, 20, 20), dtype="int8") as gary:
-            self.assertRaises(NotImplementedError, gary.__getitem__, (slice(1, 10), 2, 4))
-            self.assertRaises(NotImplementedError, gary.__getitem__, Ellipsis)
+        shape = (12, 11, 13)
+        distrib_kwargs = \
+            (
+                dict(distrib_type=DT_BLOCK, locale_type=LT_NODE),
+                dict(distrib_type=DT_BLOCK, locale_type=LT_NODE, halo=((0, 1), (2, 0), (1, 1))),
+                dict(distrib_type=DT_SLAB, locale_type=LT_NODE, axis=1, halo=2),
+                dict(distrib_type=DT_BLOCK, locale_type=LT_PROCESS, halo=1),
+                dict(distrib_type=DT_BLOCK, locale_type=LT_PROCESS, dims=(0, 1, 1), halo=2),
+                dict(distrib_type=DT_CLONED, locale_type=LT_NODE),
+                dict(distrib_type=DT_CLONED, locale_type=LT_PROCESS, halo=1),
+                dict(distrib_type=DT_SINGLE_LOCALE, locale_type=LT_PROCESS, halo=1),
+            )
+        # The corners, and lines along each axis which cross the borders of the locales.
+        indices = \
+            [
+                (i, j, k) for i in (0, -1) for j in (0, -1) for k in (0, -1)
+            ] + [
+                (i, 5, 6) for i in range(shape[0])
+            ] + [
+                (6, j, 6) for j in range(-shape[1], 0)
+            ] + [
+                (6, 5, k) for k in range(shape[2])
+            ] + [
+                (_np.int64(3), _np.int32(2), -13),
+            ]
+        world = _mpi.COMM_WORLD
+
+        def is_true_on_all(value):
+            return world.allreduce(bool(value), op=_mpi.LAND)
+
+        def raises_on_all(error_type, func, *args):
+            try:
+                func(*args)
+                raised = False
+            except error_type:
+                raised = True
+            return is_true_on_all(raised)
+
+        for kwargs in distrib_kwargs:
+            npy_ary = _np.arange(int(_np.prod(shape)), dtype="int32").reshape(shape)
+            with _globale_creation.array(npy_ary, **kwargs) as gary:
+                if gary.locale_comms.intra_locale_comm.rank == 0:
+                    gary.view_h[...] = -1
+                gary.intra_locale_barrier()
+                gary.rank_view_n[...] = npy_ary[gary.rank_globale_slice_n]
+                gary.intra_locale_barrier()
+                for index in indices:
+                    value = gary[index]
+                    expected = npy_ary[index]
+                    all_values = world.allgather(value)
+                    is_ok = \
+                        (
+                            (type(value) is type(expected))
+                            and
+                            (value == expected)
+                            and
+                            all(v == value for v in all_values)
+                        )
+                    self.assertTrue(is_true_on_all(is_ok), "kwargs=%s, index=%s" % (kwargs, index))
+                # An element reads its new value after an assignment.
+                gary[3, 4, 5] = 77
+                self.assertTrue(is_true_on_all(gary[3, 4, 5] == 77))
+
+                for index in ((12, 0, 0), (0, -12, 0), (0, 0, 0, 0), (1.0, 0, 0)):
+                    self.assertTrue(raises_on_all(IndexError, gary.__getitem__, index))
+                for index in (
+                    (slice(1, 10), 2, 4),
+                    Ellipsis,
+                    (0, 0, Ellipsis),
+                    0,
+                    (None, 0),
+                    ([1, 2], 0, 0),
+                ):
+                    self.assertTrue(raises_on_all(NotImplementedError, gary.__getitem__, index))
+
+        for locale_type in (LT_NODE, LT_PROCESS):
+            with _globale_creation.full((), 2.5, locale_type=locale_type) as zero_dim:
+                value = zero_dim[()]
+                self.assertTrue(is_true_on_all((type(value) is _np.float64) and (value == 2.5)))
+                self.assertTrue(raises_on_all(IndexError, zero_dim.__getitem__, 0))
+                self.assertTrue(raises_on_all(NotImplementedError, zero_dim.__getitem__, Ellipsis))
 
     def test_set_item(self):
         """

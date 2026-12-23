@@ -32,6 +32,8 @@ locale holds part of the elements.
 - **Assignment to indices:** `a[10, 10, 10] = 1` and `a[2:10] = 5` set elements, as in
   NumPy. The indices are integers, slices and `...`. The value is a scalar, or an array
   which broadcasts to the selected elements.
+- **Reading an element:** `x = a[10, 10, 10]` gives the element to every process, as a
+  NumPy scalar.
 - **Element-wise computing:** NumPy's ufuncs and the operators apply to the arrays, for
   example `mpi_array.sqrt(a)` and `a + 1`. Each locale computes its own part of the
   result.
@@ -42,9 +44,13 @@ locale holds part of the elements.
   The `update()` method refreshes the halos from the neighbouring locales.
 - **Copies between distributions:** `copyto(dst, src)` copies the elements of one array
   to another, which can have another distribution and dtype.
+- **Reductions:** `sum`, `prod`, `min`, `max`, `mean`, `any` and `all` reduce all the
+  elements. They are methods, such as `a.sum()`, and NumPy functions, such as
+  `numpy.max(a)`. Every process gets the same NumPy scalar.
 
-Reading with an index, such as `a[2:10]`, isn't implemented yet: it raises
-`NotImplementedError`. The arrays are C order (row-major) only.
+Reading with an index which selects more than one element, such as `a[2:10]`, isn't
+implemented yet: it raises `NotImplementedError`. So do reductions along an axis, such
+as `a.sum(axis=0)`. The arrays are C order (row-major) only.
 
 
 ## Installation

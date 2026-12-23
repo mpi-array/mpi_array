@@ -1236,7 +1236,8 @@ class UpdatesForRedistribute(object):
         :return: The regions of the destination extent which are not in the source distribution.
         """
         dst_extent = self._dst_distrib.get_extent_for_rank(dst_inter_locale_rank)
-        leftovers = [dst_extent, ]
+        # An empty locale, such as one of a zero-size array, needs no updates.
+        leftovers = [dst_extent, ] if dst_extent.size_n > 0 else []
         for src_extent in self.get_cpy2_src_extents(dst_inter_locale_rank):
             leftovers, updates = self.calc_intersection_splits(leftovers, src_extent)
             self._dst_cpy2_updates[dst_inter_locale_rank] += updates

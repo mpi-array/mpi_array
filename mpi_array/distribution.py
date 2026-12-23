@@ -28,6 +28,7 @@ Functions
 .. autosummary::
    :toctree: generated/
 
+   calculate_split - Splits an extent into blocks, which may be empty.
    convert_slice_split_to_struct - Converts a split into a structured array of extents.
 
 """
@@ -1116,6 +1117,54 @@ class SingleLocaleDistribution(Distribution):
         )
 
 
+def calculate_split(shape, start, dims):
+    """
+    Splits an extent into blocks, as :meth:`array_split.ShapeSplitter.calculate_split` does.
+    That method rejects an axis of length 0: along such an axis, every block is empty.
+
+    :type shape: sequence of :obj:`int`
+    :param shape: The shape of the extent.
+    :type start: sequence of :obj:`int`
+    :param start: The index of the first element of the extent, along each axis.
+    :type dims: sequence of :obj:`int`
+    :param dims: The number of blocks along each axis.
+    :rtype: :obj:`numpy.ndarray`
+    :return: An array of the shape :samp:`{dims}`. Each element holds the :obj:`slice` of a
+       block along each axis.
+    """
+    shape, start, dims = (_np.asarray(a, dtype="int64") for a in (shape, start, dims))
+    is_empty = (shape <= 0)
+    if not _np.any(is_empty):
+        return \
+            _array_split.ShapeSplitter(
+                array_shape=shape,
+                array_start=start,
+                axis=dims,
+                halo=0
+            ).calculate_split()
+
+    # Split the other axes, then add an empty slice for each axis of length 0.
+    split_axes = _np.flatnonzero(~is_empty)
+    sub_split = None
+    if len(split_axes) > 0:
+        sub_split = \
+            _array_split.ShapeSplitter(
+                array_shape=shape[split_axes],
+                array_start=start[split_axes],
+                axis=dims[split_axes],
+                halo=0
+            ).calculate_split()
+    ndim = len(shape)
+    splt = _np.empty(tuple(dims), dtype=[(str(axis), "O") for axis in range(ndim)])
+    for block in _np.ndindex(*splt.shape):
+        slices = [slice(int(start[axis]), int(start[axis])) for axis in range(ndim)]
+        if sub_split is not None:
+            for axis, slc in zip(split_axes, sub_split[tuple(_np.asarray(block)[split_axes])]):
+                slices[axis] = slc
+        splt[block] = tuple(slices)
+    return splt
+
+
 def convert_slice_split_to_struct(splt, globale_extent, halo):
     """
     Converts a split of the globale array, such as one from
@@ -1227,16 +1276,9 @@ class BlockPartition(Distribution):
         key = (globale_extent.to_tuple(), tuple(self._dims), tuple(tuple(row) for row in halo))
         splt = self._split_cache.get(key)
         if splt is None:
-            shape_splitter = \
-                _array_split.ShapeSplitter(
-                    array_shape=globale_extent.shape_n,
-                    array_start=globale_extent.start_n,
-                    axis=self._dims,
-                    halo=0
-                )
             splt = \
                 convert_slice_split_to_struct(
-                    shape_splitter.calculate_split(),
+                    calculate_split(globale_extent.shape_n, globale_extent.start_n, self._dims),
                     globale_extent,
                     halo
                 )
