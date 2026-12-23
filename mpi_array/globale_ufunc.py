@@ -43,6 +43,7 @@ from __future__ import absolute_import
 
 import sys as _sys
 import numpy as _np
+from numpy.lib.array_utils import normalize_axis_tuple as _normalize_axis_tuple
 import mpi4py.MPI as _mpi
 
 from .license import license as _license, copyright as _copyright, version as _version
@@ -1224,9 +1225,126 @@ class GndarrayArrayUfuncExecutor(object):
 
     def execute_reduce(self):
         """
-        Not implemented.
+        Executes the :samp:`reduce` method of the ufunc along all the axes, as
+        in :samp:`numpy.add.reduce({a}, axis=None)`. Collective over the :samp:`peer_comm` of
+        the array: every process returns the same result.
+
+        Each process reduces its tile, without the halo. Then every process reduces the
+        partial results of all the processes, in the order of their ranks. Every locale of
+        a cloned array holds all the elements, so only the tiles of locale 0 count.
+
+        The arguments are those of :meth:`numpy.ufunc.reduce`, whose :samp:`axis` is 0
+        by default. Here :samp:`axis` must be :samp:`None` or name all the axes,
+        and :samp:`where` must be :samp:`True`. The :samp:`out` argument can be
+        a :obj:`numpy.ndarray`.
+
+        :rtype: NumPy scalar or :obj:`numpy.ndarray`
+        :return: The reduction, a NumPy scalar. With :samp:`keepdims=True`, it is an array
+           of shape :samp:`(1,) * ndim`. It is :samp:`out` when given.
+        :raises NotImplementedError: For an :samp:`axis` which leaves some of the axes,
+           a :samp:`where` other than :samp:`True`, or a :obj:`mpi_array.globale.gndarray`
+           as :samp:`out`. Also for a 1-d array and a ufunc which isn't reorderable,
+           such as :obj:`numpy.subtract`.
         """
-        return NotImplemented
+        from .globale import gndarray as _gndarray
+
+        kwargs = dict(self._kwargs)
+        ary = self.inputs[0]
+        out = kwargs.pop("out", None)
+        if isinstance(out, tuple):
+            out = out[0]
+        if (not isinstance(ary, _gndarray)) or isinstance(out, _gndarray):
+            raise NotImplementedError(
+                "A reduction into a gndarray out argument is not implemented: pass a"
+                " numpy.ndarray as out, or no out."
+            )
+        if kwargs.pop("where", True) is not True:
+            raise NotImplementedError("The where argument of reductions is not implemented.")
+        axis = kwargs.pop("axis", 0)
+        dtype = kwargs.pop("dtype", None)
+        keepdims = bool(kwargs.pop("keepdims", False))
+        initial = dict()
+        if kwargs.get("initial", _np._NoValue) is not _np._NoValue:
+            initial["initial"] = kwargs["initial"]
+        kwargs.pop("initial", None)
+        if len(kwargs) > 0:
+            raise TypeError(
+                "Unexpected arguments of %s.reduce: %s" % (self.ufunc.__name__, sorted(kwargs))
+            )
+
+        # The checks raise the errors of NumPy, on all the processes.
+        ndim = ary.ndim
+        axes = tuple(range(ndim)) if axis is None else _normalize_axis_tuple(axis, ndim)
+        if len(axes) < ndim:
+            raise NotImplementedError(
+                "A reduction along some of the axes (axis=%r of a %d-d array) is not"
+                " implemented: reduce along all of them, with axis=None." % (axis, ndim)
+            )
+        out_ndim = ndim if keepdims else 0
+        if (out is not None) and (out.ndim != out_ndim):
+            raise ValueError(
+                "output parameter for reduction operation %s has the wrong number of"
+                " dimensions: Found %d but expected %d" % (self.ufunc.__name__, out.ndim, out_ndim)
+            )
+        if (out is not None) and (out.shape != (1,) * out_ndim):
+            raise ValueError(
+                "output parameter for reduction operation %s has the shape %s, not %s"
+                % (self.ufunc.__name__, out.shape, (1,) * out_ndim)
+            )
+        # A one-element reduction gives the dtype of the result, or NumPy's error for a
+        # dtype without a loop.
+        probe = self.ufunc.reduce(_np.zeros((1,), dtype=ary.dtype), axis=0, dtype=dtype)
+        result_dtype = probe.dtype if isinstance(probe, _np.generic) else _np.dtype(object)
+        if ndim > 0:
+            # Partial results need a reorderable ufunc. NumPy raises ValueError for one which
+            # isn't, on more than one axis. Of a 1-d array, it computes a left fold.
+            try:
+                self.ufunc.reduce(_np.zeros((1, 1), dtype=ary.dtype), axis=None, dtype=dtype)
+            except ValueError:
+                if ndim > 1:
+                    raise
+                raise NotImplementedError(
+                    "The reduction of a 1-d array by %s, which isn't reorderable, is not"
+                    " implemented." % (self.ufunc.__name__,)
+                ) from None
+
+        partial = None
+        error = None
+        if ary._rank_view_is_counted:
+            tile = _np.asarray(ary.rank_view_n)
+            if tile.size > 0:
+                try:
+                    partial = (self.ufunc.reduce(tile, axis=None, dtype=dtype),)
+                except Exception as e:
+                    error = e
+        peer_comm = ary.locale_comms.peer_comm
+        error = agree_on_error(peer_comm, error)
+        if error is not None:
+            try:
+                raise error
+            finally:
+                # The frame shouldn't reference its own exception (a reference cycle).
+                error = None
+
+        # Every process reduces the same partial results in the same order, so all of them
+        # compute the same bits. Their dtype is that of the result: with dtype=None, NumPy
+        # would upcast small integers again.
+        partials = [p[0] for p in peer_comm.allgather(partial) if p is not None]
+        if len(partials) > 0:
+            stack = _np.empty((len(partials),), dtype=result_dtype)
+            for i, p in enumerate(partials):
+                stack[i] = p
+            result = self.ufunc.reduce(stack, axis=0, dtype=result_dtype, **initial)
+        else:
+            # An empty array: NumPy's identity, or its error for a ufunc without one.
+            result = \
+                self.ufunc.reduce(_np.zeros((0,), dtype=ary.dtype), axis=0, dtype=dtype, **initial)
+        if keepdims:
+            result = _np.full((1,) * ndim, result, dtype=result_dtype)
+        if out is not None:
+            _np.copyto(out, result, casting="unsafe")
+            result = out
+        return result
 
     def execute_reduceat(self):
         """

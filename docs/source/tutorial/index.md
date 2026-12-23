@@ -167,9 +167,13 @@ for step in range(10):
 # Compares a with expected, distributed like a.
 ref = mpia.array(expected, comms_and_distrib=a.comms_and_distrib)
 matches = (abs(a - ref) < 1e-12).all()
+total = a.sum()  # The sum of all the elements, the same on every process.
 comm = MPI.COMM_WORLD
 if comm.rank == 0:
-    print(f"processes: {comm.size}, locales: {a.num_locales}, matches NumPy: {matches}")
+    print(
+        f"processes: {comm.size}, locales: {a.num_locales}, total: {total:.1f},"
+        f" matches NumPy: {matches}"
+    )
 
 mpia.free_all([a, b, ref])
 ```
@@ -183,8 +187,11 @@ mpirun -n 4 python -m mpi4py smooth.py
 On one computer, the 4 processes form one locale. The script prints:
 
 ```text
-processes: 4, locales: 1, matches NumPy: True
+processes: 4, locales: 1, total: 10000.0, matches NumPy: True
 ```
+
+The total stays that of the square of ones, `100 * 100`. Each step spreads the
+elements over their neighbours, and none reaches the edges of the image in 10 steps.
 
 To make each process a locale, add `locale_type="process"` to the call of `mpia.array()`.
 The script then prints `locales: 4`, and `update()` copies halos between the processes.
@@ -211,7 +218,7 @@ an exception on one process aborts all of them.
 | ------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
 | creating an array: `empty`, `zeros`, `ones`, `full`, `array`, `copy` and the `_like` forms | `peer_comm`                                             |
 | ufuncs and operators, such as `mpia.sqrt(a)`, `a + b` and `numpy.add(a, b, out=c)`         | `peer_comm`                                             |
-| `a.update()`, `a.all()` and `a.initialise_windows()`                                       | `peer_comm`                                             |
+| `a.update()`, `a.initialise_windows()`, and reductions such as `a.sum()` and `a.all()`     | `peer_comm`                                             |
 | `copyto(dst, src)` and `dst.copyfrom(src)`                                                 | the `peer_comm` of `src`                                |
 | `a.free()`, and the end of a `with` block                                                  | `peer_comm`                                             |
 | `a[index] = value`, `a.fill(value)`, `a.fill_h(value)` and `a.intra_locale_barrier()`      | `intra_locale_comm`                                     |
@@ -221,7 +228,8 @@ an exception on one process aborts all of them.
 
 Some of these calls wait for other processes:
 
-- `update()`, `copyto()` and `all()` wait for all the processes.
+- `update()`, `copyto()` and the reductions, such as `a.sum()`, wait for all the
+  processes.
 - A ufunc waits for the processes of each locale before it returns. When a locale reads
   elements of another locale, the ufunc waits for all the locales too.
 - The functions which create an array and write its elements, such as `zeros()`, wait for

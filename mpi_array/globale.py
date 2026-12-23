@@ -34,6 +34,7 @@ Functions
 from __future__ import absolute_import
 
 import collections as _collections
+import warnings as _warnings
 import weakref as _weakref
 import mpi4py.MPI as _mpi
 import numpy as _np
@@ -47,6 +48,7 @@ from .update import RmaUpdateExecutor as _RmaUpdateExecutor
 from .locale import win_lndarray as _win_lndarray
 from .comms import agree_on_error as _agree_on_error
 from .distribution import LocaleExtent as _LocaleExtent
+from .distribution import ClonedDistribution as _ClonedDistribution
 from .indexing import HaloIndexingExtent as _HaloIndexingExtent
 from .indexing import normalize_basic_index as _normalize_basic_index
 from .indexing import intersect_selection as _intersect_selection
@@ -994,6 +996,24 @@ class gndarray(_NDArrayOperatorsMixin):
         """
         return self._rank_globale_slice(self._lndarray_proxy.rank_view_slice_h)
 
+    @property
+    def _rank_view_is_counted(self):
+        """
+        Whether the tile of this process, :attr:`rank_view_n`, holds the counted copy of its
+        elements. Reductions use the counted copies, and each element has one. Every locale
+        of a cloned array holds all the elements, so only the tiles of locale 0 count. All
+        the processes of a locale see the element of a 0-d array, so only one of them
+        counts it. Not collective.
+        """
+        if self._lndarray_proxy.locale_extent.size_n <= 0:
+            return False
+        is_locale_0 = (self.this_locale.inter_locale_rank == 0)
+        if self.ndim == 0:
+            return is_locale_0 and (self.locale_comms.intra_locale_comm.rank == 0)
+        if isinstance(self.distribution, _ClonedDistribution):
+            return is_locale_0
+        return True
+
     def _rank_globale_slice(self, locale_slice):
         """
         Returns the globale indices of :samp:`{locale_slice}`, a :obj:`tuple` of slices of
@@ -1160,19 +1180,131 @@ class gndarray(_NDArrayOperatorsMixin):
         redistribute_updater = self.calculate_copyfrom_updates(src, casting)
         redistribute_updater.do_update()
 
-    def all(self, **unused_kwargs):
+    def _reduce(self, ufunc, initial=_np._NoValue, **kwargs):
         """
-        Returns :samp:`True` if all the elements (excluding the halos) are true, the same
-        on all processes (collective over the :samp:`peer_comm`). Reductions along axes
-        aren't implemented: the keyword arguments (e.g. :samp:`axis`) are ignored.
+        Returns :samp:`{ufunc}.reduce({self}, **{kwargs})`, with :samp:`{initial}` only when
+        it is given.
+        """
+        if initial is not _np._NoValue:
+            kwargs["initial"] = initial
+        return ufunc.reduce(self, **kwargs)
 
-        :rtype: :obj:`bool`
-        :return: Whether all the elements are true.
+    def sum(
+        self, axis=None, dtype=None, out=None, keepdims=False, initial=_np._NoValue, where=True
+    ):
+        """
+        Returns the sum of the elements, as :meth:`numpy.ndarray.sum`
+        and :samp:`numpy.sum({a})` do. Collective over the :samp:`peer_comm`: all the
+        processes return the same NumPy scalar.
+
+        The :samp:`{axis}` must be :samp:`None` or name all the axes, and :samp:`{where}`
+        must be :samp:`True`. The other arguments are those of :meth:`numpy.ndarray.sum`.
+        See :meth:`mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.execute_reduce` for
+        the errors.
         """
         return \
-            self.locale_comms.peer_comm.allreduce(
-                bool(self.lndarray_proxy.rank_view_n.all()),
-                op=_mpi.BAND
+            self._reduce(
+                _np.add, axis=axis, dtype=dtype, out=out, keepdims=keepdims, initial=initial,
+                where=where
+            )
+
+    def prod(
+        self, axis=None, dtype=None, out=None, keepdims=False, initial=_np._NoValue, where=True
+    ):
+        """
+        Returns the product of the elements, as :meth:`numpy.ndarray.prod`
+        and :samp:`numpy.prod({a})` do. Collective over the :samp:`peer_comm`: all the
+        processes return the same NumPy scalar. See :meth:`sum` for the arguments.
+        """
+        return \
+            self._reduce(
+                _np.multiply, axis=axis, dtype=dtype, out=out, keepdims=keepdims,
+                initial=initial, where=where
+            )
+
+    def min(self, axis=None, out=None, keepdims=False, initial=_np._NoValue, where=True):
+        """
+        Returns the smallest element, as :meth:`numpy.ndarray.min`
+        and :samp:`numpy.min({a})` do. Collective over the :samp:`peer_comm`: all the
+        processes return the same NumPy scalar. See :meth:`sum` for the arguments.
+
+        As in NumPy, a NaN element gives NaN. An empty array raises :obj:`ValueError`,
+        unless :samp:`{initial}` is given.
+        """
+        return \
+            self._reduce(
+                _np.minimum, axis=axis, out=out, keepdims=keepdims, initial=initial, where=where
+            )
+
+    def max(self, axis=None, out=None, keepdims=False, initial=_np._NoValue, where=True):
+        """
+        Returns the largest element, as :meth:`numpy.ndarray.max`
+        and :samp:`numpy.max({a})` do. Collective over the :samp:`peer_comm`: all the
+        processes return the same NumPy scalar. See :meth:`sum` for the arguments.
+
+        As in NumPy, a NaN element gives NaN. An empty array raises :obj:`ValueError`,
+        unless :samp:`{initial}` is given.
+        """
+        return \
+            self._reduce(
+                _np.maximum, axis=axis, out=out, keepdims=keepdims, initial=initial, where=where
+            )
+
+    def mean(self, axis=None, dtype=None, out=None, keepdims=False, *, where=True):
+        """
+        Returns the mean of the elements, as :meth:`numpy.ndarray.mean`
+        and :samp:`numpy.mean({a})` do. Collective over the :samp:`peer_comm`: all the
+        processes return the same NumPy scalar. See :meth:`sum` for the arguments.
+
+        As in NumPy, the mean of integers or booleans is a :obj:`numpy.float64`.
+        A :obj:`numpy.float16` mean is computed with a :obj:`numpy.float32` sum. The mean of
+        an empty array is NaN, with a :obj:`RuntimeWarning`.
+        """
+        # As numpy._core._methods._mean.
+        is_float16_result = False
+        if dtype is None:
+            if issubclass(self.dtype.type, (_np.integer, _np.bool_)):
+                dtype = _np.dtype("f8")
+            elif issubclass(self.dtype.type, _np.float16):
+                dtype = _np.dtype("f4")
+                is_float16_result = True
+        total = self.sum(axis=axis, dtype=dtype, out=out, keepdims=keepdims, where=where)
+        count = int(_np.prod(self.shape))
+        if count == 0:
+            _warnings.warn("Mean of empty slice.", RuntimeWarning, stacklevel=2)
+        if isinstance(total, _np.ndarray):
+            total = _np.true_divide(total, count, out=total, casting="unsafe", subok=False)
+            if is_float16_result and (out is None):
+                total = self.dtype.type(total)
+        elif hasattr(total, "dtype"):
+            if is_float16_result:
+                total = self.dtype.type(total / count)
+            else:
+                total = total.dtype.type(total / count)
+        else:
+            total = total / count
+        return total
+
+    def any(self, axis=None, out=None, keepdims=False, *, where=True):
+        """
+        Returns whether any element is true, as :meth:`numpy.ndarray.any`
+        and :samp:`numpy.any({a})` do. Collective over the :samp:`peer_comm`: all the
+        processes return the same :obj:`numpy.bool_`. See :meth:`sum` for the arguments.
+        """
+        return \
+            self._reduce(
+                _np.logical_or, axis=axis, dtype=bool, out=out, keepdims=keepdims, where=where
+            )
+
+    def all(self, axis=None, out=None, keepdims=False, *, where=True):
+        """
+        Returns whether all the elements are true, as :meth:`numpy.ndarray.all`
+        and :samp:`numpy.all({a})` do. Collective over the :samp:`peer_comm`: all the
+        processes return the same :obj:`numpy.bool_`. See :meth:`sum` for the arguments.
+        """
+        return \
+            self._reduce(
+                _np.logical_and, axis=axis, dtype=bool, out=out, keepdims=keepdims, where=where
             )
 
     def fill(self, value):

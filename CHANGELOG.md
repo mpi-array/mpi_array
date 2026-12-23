@@ -4,6 +4,22 @@ The changes in each release of `mpi_array`. The version numbers follow
 [PEP 440](https://peps.python.org/pep-0440/).
 
 
+## Unreleased
+
+### Added
+
+- **Reductions:** `sum`, `prod`, `min`, `max`, `mean`, `any` and `all` reduce all the
+  elements. They are methods, such as `a.sum()`, and NumPy functions, such as
+  `numpy.max(a)`. `ufunc.reduce` with `axis=None` reduces all the elements too. Every
+  process gets the same NumPy scalar. The halos don't count, and neither do the extra
+  copies of a cloned array.
+
+### Changed
+
+- **`all()`** returns a `numpy.bool_`, as in NumPy. It raises `NotImplementedError`
+  for an `axis` which leaves some of the axes, where it used to ignore `axis`.
+
+
 ## 0.1.0 - 2026-12-23
 
 The first release on PyPI, as [mpi_ndarray](https://pypi.org/project/mpi-ndarray/). The

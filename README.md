@@ -42,9 +42,13 @@ locale holds part of the elements.
   The `update()` method refreshes the halos from the neighbouring locales.
 - **Copies between distributions:** `copyto(dst, src)` copies the elements of one array
   to another, which can have another distribution and dtype.
+- **Reductions:** `sum`, `prod`, `min`, `max`, `mean`, `any` and `all` reduce all the
+  elements. They are methods, such as `a.sum()`, and NumPy functions, such as
+  `numpy.max(a)`. Every process gets the same NumPy scalar.
 
 Reading with an index, such as `a[2:10]`, isn't implemented yet: it raises
-`NotImplementedError`. The arrays are C order (row-major) only.
+`NotImplementedError`. So do reductions along an axis, such as `a.sum(axis=0)`. The
+arrays are C order (row-major) only.
 
 
 ## Installation
