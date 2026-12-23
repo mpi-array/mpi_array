@@ -42,7 +42,7 @@ from . import comms as _comms
 from . import distribution as _distribution
 from . import update as _update
 from .globale_ufunc import broadcast_shape, ufunc_result_type, get_extents
-from .globale_ufunc import check_equivalent_inter_locale_comms
+from .globale_ufunc import check_equivalent_inter_locale_comms, GndarrayArrayUfuncExecutor
 from .globale import gndarray as _gndarray
 from .locale import win_lndarray as _win_lndarray
 from .globale_creation import ones as _ones, zeros as _zeros, asarray as _asarray
@@ -928,6 +928,32 @@ class GndarrayUfuncTest(_unittest.TestCase):
                     self.assertTrue(c.comms_and_distrib.distribution is a.distribution)
                     self.assertTrue(b.locale_comms is a.locale_comms)
                     self.assertTrue((c == 2).all())
+
+    def test_need_remote_data_broadcast(self):
+        """
+        An input which broadcasts along an axis of length 1 needs no remote data when each
+        locale holds the element :samp:`[0:1]` along that axis, as the locales of a cloned
+        array do. The output's extent along that axis used to be compared. Then the ufunc
+        created the windows and waited for the other locales, though it fetched nothing.
+        """
+        npy_a = _np.arange(48, dtype="float64").reshape(8, 6)
+        for locale_type in (LT_PROCESS, LT_NODE):
+            with _asarray(npy_a, locale_type=locale_type, distrib_type=DT_BLOCK) as a:
+                for shape in ((1, 6), (8, 1), (6,), (1, 1)):
+                    npy_b = 1.0 + _np.arange(_np.prod(shape)).reshape(shape)
+                    with \
+                            _asarray(npy_b, locale_type=locale_type, distrib_type=DT_CLONED) as b, \
+                            _zeros_like(a) as out:
+                        executor = GndarrayArrayUfuncExecutor(a, _np.add, "__call__", a, b)
+                        self.assertFalse(executor.need_remote_data((out,)), "shape=%s" % (shape,))
+                        with (a + b) as c, _asarray(npy_a + npy_b) as expected:
+                            self.compare_results(expected, c)
+                # The elements of another distribution are remote, when there are several
+                # locales.
+                slab_kwargs = dict(locale_type=locale_type, distrib_type=DT_SLAB, axis=1)
+                with _asarray(npy_a, **slab_kwargs) as s, _zeros_like(a) as out:
+                    executor = GndarrayArrayUfuncExecutor(a, _np.add, "__call__", a, s)
+                    self.assertEqual(a.num_locales > 1, executor.need_remote_data((out,)))
 
     def test_umath_broadcast_to_more_dims(self):
         """

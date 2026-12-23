@@ -1063,25 +1063,25 @@ class GndarrayArrayUfuncExecutor(object):
                     inp_s_ext = \
                         inp_gndary.distribution.struct_locale_extents[_np.asarray(translated_ranks)]
 
-                    # Now check that the output locale extent is contained
-                    # within the input locale extent.
-                    # Dimension of input can be smaller than the output
-                    # because of broadcasting rules.
-                    need_remote = True
+                    # Now check that the input locale extent contains the elements which
+                    # the output locale extent needs. The input can have fewer axes than
+                    # the output, as it broadcasts. Along an axis of length 1, every locale
+                    # needs the element [0:1] (see calc_matching_locale_slices).
                     not_out_empty = \
                         _np.prod(out_s_ext[STOP_STR] - out_s_ext[START_STR], axis=1) > 0
 
                     ndim = inp_gndary.ndim
+                    is_broadcast_axis = (_np.asarray(inp_gndary.shape) == 1)
+                    need_start = \
+                        _np.where(is_broadcast_axis, 0, out_s_ext[START_STR][:, -ndim:])
+                    need_stop = \
+                        _np.where(is_broadcast_axis, 1, out_s_ext[STOP_STR][:, -ndim:])
 
                     beyond_out_extent = \
-                        _np.logical_or.reduce(
-                            (out_s_ext[START_STR][:, -ndim:] < inp_s_ext[START_STR])
+                        _np.any(
+                            (need_start < inp_s_ext[START_STR])
                             |
-                            (out_s_ext[STOP_STR][:, -ndim:] <= inp_s_ext[START_STR])
-                            |
-                            (out_s_ext[START_STR][:, -ndim:] >= inp_s_ext[STOP_STR])
-                            |
-                            (out_s_ext[STOP_STR][:, -ndim:] > inp_s_ext[STOP_STR]),
+                            (need_stop > inp_s_ext[STOP_STR]),
                             axis=1
                         )
 
