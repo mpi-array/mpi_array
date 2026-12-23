@@ -553,6 +553,28 @@ class HaloIndexingExtentTest(_unittest.TestCase):
             leftovers[1]
         )
 
+    def test_calc_intersection_split_empty_destination(self):
+        """
+        :obj:`mpi_array.indexing.calc_intersection_split` of an empty destination region
+        gives no updates and leaves nothing over, inside the source or outside it. It used to
+        leave the region over, so a copy to an empty locale raised :obj:`ValueError`.
+        """
+        def update_factory(dst_extent, src_extent, intersection):
+            return [(dst_extent, src_extent, intersection), ]
+
+        src_extent = HaloIndexingExtent(start=(0, 0), stop=(10, 10), halo=1)
+        for start, stop in (((0, 3), (0, 6)), ((4, 3), (6, 3)), ((20, 20), (20, 30))):
+            for update_dst_halo in (False, True):
+                dst_extent = HaloIndexingExtent(start=start, stop=stop, halo=0)
+                leftovers, updates = \
+                    calc_intersection_split(
+                        dst_extent,
+                        src_extent,
+                        update_factory,
+                        update_dst_halo
+                    )
+                self.assertEqual(([], []), (leftovers, updates))
+
 
 _unittest.main(__name__)
 

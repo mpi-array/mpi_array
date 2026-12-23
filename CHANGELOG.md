@@ -25,6 +25,11 @@ The changes in each release of `mpi_array`. The version numbers follow
 - **`all()`** returns a `numpy.bool_`, as in NumPy. It raises `NotImplementedError`
   for an `axis` which leaves some of the axes, where it used to ignore `axis`.
 
+### Fixed
+
+- **Copies to empty locales:** `copyto` to an array with an empty locale, such as a `(2,)`
+  array on 4 locales, raised `ValueError`.
+
 
 ## 0.1.0 - 2026-12-23
 

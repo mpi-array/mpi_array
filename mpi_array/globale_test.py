@@ -248,6 +248,37 @@ class GndarrayTest(_unittest.TestCase):
             halo=[[1, 2], [3, 4], [4, 3], [2, 1]]
         )
 
+    def test_copyto_empty_locales(self):
+        """
+        :func:`mpi_array.globale.copyto` copies to and from block arrays with more locales
+        than elements, which leave some locales empty. Copying to one used to raise
+        :obj:`ValueError` for the empty locales.
+        """
+        for locale_type in (LT_PROCESS, LT_NODE):
+            for shape in ((1,), (2,), (2, 1)):
+                for halo in (0, 1):
+                    for distrib_type in (DT_BLOCK, DT_SLAB, DT_CLONED, DT_SINGLE_LOCALE):
+                        with \
+                                _globale_creation.zeros(
+                                    shape, dtype="int32", locale_type=locale_type, halo=halo
+                                ) as dst, \
+                                _globale_creation.full(
+                                    shape, 7, dtype="int32", locale_type=locale_type,
+                                    distrib_type=distrib_type
+                                ) as src:
+                            _globale.copyto(dst, src)
+                            dst.update()
+                            # The parts and the halos of all the locales hold copies.
+                            self.assertTrue(
+                                dst.locale_comms.peer_comm.allreduce(
+                                    bool(_np.all(dst.view_h == 7)),
+                                    op=_mpi.LAND
+                                )
+                            )
+                            src.fill(0)
+                            _globale.copyto(src, dst)
+                            self.assertEqual(7 * _np.prod(shape), src.sum())
+
     def test_get_item(self):
         """
         :meth:`mpi_array.globale.gndarray.__getitem__` with an integer for each axis returns
