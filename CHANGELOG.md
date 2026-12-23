@@ -34,6 +34,20 @@ The changes in each release of `mpi_array`. The version numbers follow
   where it took 70 µs. An array computes its shape once, and the library caches the dtype
   checks of the reductions.
 
+### Known limitations
+
+- **Reading with an index** which selects more than one element, such as `a[2:10]`,
+  raises `NotImplementedError`. Read the tile of a process with `rank_view_n`.
+- **Reductions:** the `where` argument raises `NotImplementedError`. So do reductions along
+  an axis of objects, or by a ufunc which isn't reorderable, such as `numpy.subtract`.
+- **Assignment** with lists, arrays or `None` as indices raises `NotImplementedError`, and
+  so does a `gndarray` value. To copy a whole array, use `copyto`.
+- **C order only:** `order='F'` raises `NotImplementedError`.
+- `reshape()` raises `NotImplementedError`, and accumulations such as
+  `numpy.add.accumulate(a)` raise `TypeError`.
+- **Other NumPy functions**, such as `numpy.cumsum(a)` and `numpy.argmax(a)`, see the array
+  as a single object. They return wrong results, without an error.
+
 
 ## 0.2.0 - 2026-12-24
 

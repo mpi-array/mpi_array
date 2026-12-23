@@ -244,6 +244,39 @@ The script follows four rules:
   tiles of `b`, then fills its halos.
 
 
+## Reductions along an axis
+
+The reductions are `sum`, `prod`, `min`, `max`, `mean`, `var`, `std`, `any` and `all`. They
+are methods, as in NumPy, and NumPy functions such as `numpy.sum(a)` call them.
+
+Along all the axes, as in `a.sum()`, every process gets the same NumPy scalar. Along some of
+them, as in `s = a.sum(axis=0)`, the result is a distributed array. Each locale holds the
+reduction of its part, and the locales which differ only along the reduced axes hold copies.
+
+```{eval-rst}
+.. plot:: tutorial/figures.py axis_sum
+   :caption: The sum along axis 0 of the ``(12, 18)`` array of the first figure,
+      ``s = a.sum(axis=0)``, of shape ``(18,)``. Each locale holds the sums of the columns
+      of its block. So locales 0 and 2 hold copies of ``s[0:9]``, and locales 1 and 3
+      copies of ``s[9:18]``.
+   :alt: The grid of 12 by 18 squares in 4 coloured blocks, labelled locale 0 to locale 3.
+      Under it, two rows of 18 squares: the first in the colours of locales 0 and 1, the
+      second in those of locales 2 and 3.
+```
+
+So the result broadcasts back against the array without copies between the locales. In
+`d = a - a.mean(axis=0)`, each locale subtracts the means of its own columns.
+
+The copies have the same bits. The first of the locales which hold the same elements
+combines their partial results, then sends the result to the others. In the figure, locale
+2 sends the sums of its columns to locale 0, which returns `s[0:9]`.
+
+The reductions take the arguments of NumPy, such as `axis`, `keepdims`, `dtype`, `initial`
+and `out`. Along an axis, they return new arrays: free them, or write into an existing array
+with `out=`, as in `a.sum(axis=0, out=s)`. The array of `out` can have any distribution, and
+one like `s` saves a copy.
+
+
 ## Collective calls and synchronisation
 
 All the processes of an array make its _collective_ calls, in the same order. A process
@@ -253,6 +286,7 @@ an exception on one process aborts all of them.
 | call                                                                                       | collective over                                         |
 | ------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
 | creating an array: `empty`, `zeros`, `ones`, `full`, `array`, `copy` and the `_like` forms | `peer_comm`                                             |
+| `eye`, `identity` and `a.astype()`, which create arrays too                                | `peer_comm`                                             |
 | ufuncs and operators, such as `mpia.sqrt(a)`, `a + b` and `numpy.add(a, b, out=c)`         | `peer_comm`                                             |
 | `a.update()`, `a.initialise_windows()`, and reductions such as `a.sum(axis=0)`             | `peer_comm`                                             |
 | reading an element, `x = a[i, j]`                                                          | `peer_comm`                                             |
@@ -265,8 +299,8 @@ an exception on one process aborts all of them.
 
 Some of these calls wait for other processes:
 
-- `update()`, `copyto()`, reading an element and the reductions, such as `a.sum()`,
-  wait for all the processes.
+- `update()`, `copyto()`, reading an element and the reductions, such as `a.sum()` and
+  `a.sum(axis=0)`, wait for all the processes.
 - A ufunc waits for the processes of each locale before it returns. When a locale reads
   elements of another locale, the ufunc waits for all the locales too.
 - The functions which create an array and write its elements, such as `zeros()`, wait for
@@ -343,6 +377,9 @@ a `(2000, 2000)` array of `float64` (32 MB) on 4 processes:
   reach with RMA. It also works out which elements to copy.
 - The first `copyto()` between two distributions works out which elements to copy. The
   package keeps the result for the later copies between them.
+- In one node locale, the first `a.sum(axis=0)` took 5 to 6 ms, and the later ones about
+  2 ms. The first call works out where the result lives. With `out=`, it took 1.5 to 1.8 ms,
+  about as long as `a.sum()`.
 
 
 ## Next steps

@@ -214,6 +214,51 @@ def locale_tiles():
     fig.tight_layout()
 
 
+def axis_sum():
+    """
+    The array of :func:`blocks` and its sum along axis 0, :samp:`s = a.sum(axis=0)`. Each
+    locale holds the sums of the columns of its block, so each row of locales holds a copy
+    of :samp:`s`.
+    """
+    distribution = block_partition((12, 18), 4, halo=0)
+    # The distribution of the result: the projection of each block onto axis 1.
+    reduced = distribution.reduced((0,))
+    parts = locale_parts(distribution)
+    first_rows = sorted({rows.start for rows, cols in parts})
+    fig, ax = plt.subplots(figsize=(5.6, 4.9))
+    for rank, (rows, cols) in enumerate(parts):
+        for i in rows:
+            for j in cols:
+                draw_element(ax, i, j, LOCALE_COLOURS[rank])
+        draw_gap(ax, rows, cols)
+        ax.text(
+            (cols.start + cols.stop) / 2, (rows.start + rows.stop) / 2, "locale %d" % rank,
+            ha="center", va="center", color=LABEL_INK, fontsize=11, fontweight="bold"
+        )
+        # The elements of s on the locale, in the copy of its row of locales.
+        extent = reduced.get_extent_for_rank(rank)
+        (s_cols,) = to_ranges(extent.start_n, extent.stop_n)
+        row = 13 + 2 * first_rows.index(rows.start)
+        for j in s_cols:
+            draw_element(ax, row, j, LOCALE_COLOURS[rank])
+        draw_gap(ax, range(row, row + 1), s_cols)
+        ax.text(
+            (s_cols.start + s_cols.stop) / 2, row + 0.5,
+            "s[%d:%d] on locale %d" % (s_cols.start, s_cols.stop, rank), ha="center",
+            va="center", color=LABEL_INK, fontsize=9
+        )
+    ax.text(
+        0, 12.5, "s = a.sum(axis=0), a copy on each row of locales:", ha="left", va="center",
+        color=SECONDARY_INK, fontsize=9
+    )
+    row_edges, col_edges = (edges(ranges) for ranges in zip(*parts))
+    setup_axes(ax, (16, 18), col_edges, row_edges, "axis 1", "axis 0")
+    # The label of axis 0 at the middle of the array, not of the figure.
+    bottom, top = ax.get_ylim()
+    ax.yaxis.label.set_y((bottom - 6) / (bottom - top))
+    fig.tight_layout()
+
+
 def mean5(t):
     """Returns the mean of each inner element of t and its 4 neighbours."""
     return (t[1:-1, 1:-1] + t[:-2, 1:-1] + t[2:, 1:-1] + t[1:-1, :-2] + t[1:-1, 2:]) / 5
