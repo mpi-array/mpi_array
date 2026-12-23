@@ -6,14 +6,15 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Smoothing an array with a halo &mdash; mpi_array v0.1.0-1-ge967a14 documentation</title>
+  <title>Smoothing an array with a halo &mdash; mpi_array v0.2.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/plot_directive.css" />
 
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=15ee3e1e"></script>
+      <script src="../_static/documentation_options.js?v=683873e3"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/js/theme.js"></script>
@@ -220,6 +221,10 @@
 <li class="toctree-l4"><a class="reference internal" href="../reference/generated/mpi_array.comms.agree_on_error.html#mpi_array.comms.agree_on_error"><code class="docutils literal notranslate"><span class="pre">agree_on_error()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../reference/generated/mpi_array.comms.allgather_values.html">mpi_array.comms.allgather_values</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../reference/generated/mpi_array.comms.allgather_values.html#mpi_array.comms.allgather_values"><code class="docutils literal notranslate"><span class="pre">allgather_values()</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="../reference/generated/mpi_array.comms.get_canonical_dims.html">mpi_array.comms.get_canonical_dims</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../reference/generated/mpi_array.comms.get_canonical_dims.html#mpi_array.comms.get_canonical_dims"><code class="docutils literal notranslate"><span class="pre">get_canonical_dims()</span></code></a></li>
 </ul>
@@ -340,6 +345,10 @@
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/mpi_array_distribution.html#functions">Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../reference/generated/mpi_array.distribution.calculate_split.html">mpi_array.distribution.calculate_split</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../reference/generated/mpi_array.distribution.calculate_split.html#mpi_array.distribution.calculate_split"><code class="docutils literal notranslate"><span class="pre">calculate_split()</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="../reference/generated/mpi_array.distribution.convert_slice_split_to_struct.html">mpi_array.distribution.convert_slice_split_to_struct</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../reference/generated/mpi_array.distribution.convert_slice_split_to_struct.html#mpi_array.distribution.convert_slice_split_to_struct"><code class="docutils literal notranslate"><span class="pre">convert_slice_split_to_struct()</span></code></a></li>
 </ul>
@@ -925,12 +934,19 @@
 <p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../changelog.html">Changelog</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="../changelog.html#id1">0.1.0 - 2026-12-23</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../changelog.html#id1">0.2.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../changelog.html#added">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../changelog.html#changed">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../changelog.html#fixed">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../changelog.html#known-limitations">Known limitations</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../changelog.html#id2">0.1.0 - 2026-12-23</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#id3">Added</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#id4">Changed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#id5">Fixed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#id6">Known limitations</a></li>
 </ul>
 </li>
 </ul>
@@ -998,6 +1014,15 @@ array of its own, the <em>locale array</em>.</p>
 <p>A locale array holds the part of the locale and its halo. Its <em>locale indices</em> start at
 <code class="docutils literal notranslate"><span class="pre">(0,</span> <span class="pre">0)</span></code> with the first element of the halo. Names ending in <code class="docutils literal notranslate"><span class="pre">_n</span></code> exclude the halo, and
 names ending in <code class="docutils literal notranslate"><span class="pre">_h</span></code> include it.</p>
+<figure class="align-default" id="id1">
+<img alt="A grid of 12 by 18 squares in 4 coloured blocks of 6 by 9, labelled locale 0 to locale 3 with their indices. A dashed outline surrounds the block of locale 3, and the row and the column before it." class="plot-directive" src="../_images/figures_blocks.svg" />
+<figcaption>
+<p><span class="caption-text">A <code class="docutils literal notranslate"><span class="pre">(12,</span> <span class="pre">18)</span></code> array split in blocks between 4 locales, with the globale
+indices of each block. Each square is an element. The dashed outline is the locale
+array of locale 3: its block and its halo, 1 element wide. The halo stops at the
+edges of the array.</span><a class="headerlink" href="#id1" title="Link to this image"></a></p>
+</figcaption>
+</figure>
 <p>The <code class="docutils literal notranslate"><span class="pre">locale_type</span></code> argument of the functions which create arrays sets the locales:</p>
 <ul class="simple">
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">&quot;node&quot;</span></code></strong>, the default: the processes of each node form a locale. They share the
@@ -1038,6 +1063,17 @@ locales on one computer.</p></li>
 </table>
 <p>The processes of a locale write their tiles at the same time, so each writes only to its
 own tile.</p>
+<figure class="align-default" id="id3">
+<img alt="A grid of 7 by 10 squares: a top row and a left column of pale squares, the halo, and 4 yellow tiles labelled process 0 to process 3. A solid outline surrounds the tile of process 0, and a dashed outline that tile and the squares around it." class="plot-directive" src="../_images/figures_locale_tiles.svg" />
+<figcaption>
+<p><span class="caption-text">The locale array of locale 3, <code class="docutils literal notranslate"><span class="pre">a.view_h</span></code>. Its part, <code class="docutils literal notranslate"><span class="pre">a.view_n</span></code>, is
+yellow, and its halo holds copies of elements of locales 0, 1 and 2. The 4 processes
+of the locale split the part into tiles. On process 0, <code class="docutils literal notranslate"><span class="pre">a.rank_view_n</span></code> is the
+solid outline, and <code class="docutils literal notranslate"><span class="pre">a.rank_view_h</span></code> the dashed one.</span><a class="headerlink" href="#id3" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+<p>To read one element of the globale array, <code class="docutils literal notranslate"><span class="pre">x</span> <span class="pre">=</span> <span class="pre">a[100,</span> <span class="pre">150]</span></code> gives it to every process.
+It is a collective call, so read many elements through the views instead.</p>
 <p>The globale indices of the tile are <code class="docutils literal notranslate"><span class="pre">a.rank_globale_slice_n</span></code>, a <code class="docutils literal notranslate"><span class="pre">slice</span></code> for each axis.
 With its halo, they are <code class="docutils literal notranslate"><span class="pre">a.rank_globale_slice_h</span></code>. So <code class="docutils literal notranslate"><span class="pre">a.rank_view_n</span></code> holds the elements
 <code class="docutils literal notranslate"><span class="pre">image[a.rank_globale_slice_n]</span></code> of the image.</p>
@@ -1171,9 +1207,13 @@ with the same smoothing in NumPy:</p>
 <span class="c1"># Compares a with expected, distributed like a.</span>
 <span class="n">ref</span> <span class="o">=</span> <span class="n">mpia</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">expected</span><span class="p">,</span> <span class="n">comms_and_distrib</span><span class="o">=</span><span class="n">a</span><span class="o">.</span><span class="n">comms_and_distrib</span><span class="p">)</span>
 <span class="n">matches</span> <span class="o">=</span> <span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">a</span> <span class="o">-</span> <span class="n">ref</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-12</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">()</span>
+<span class="n">total</span> <span class="o">=</span> <span class="n">a</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>  <span class="c1"># The sum of all the elements, the same on every process.</span>
 <span class="n">comm</span> <span class="o">=</span> <span class="n">MPI</span><span class="o">.</span><span class="n">COMM_WORLD</span>
 <span class="k">if</span> <span class="n">comm</span><span class="o">.</span><span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"processes: </span><span class="si">{</span><span class="n">comm</span><span class="o">.</span><span class="n">size</span><span class="si">}</span><span class="s2">, locales: </span><span class="si">{</span><span class="n">a</span><span class="o">.</span><span class="n">num_locales</span><span class="si">}</span><span class="s2">, matches NumPy: </span><span class="si">{</span><span class="n">matches</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"processes: </span><span class="si">{</span><span class="n">comm</span><span class="o">.</span><span class="n">size</span><span class="si">}</span><span class="s2">, locales: </span><span class="si">{</span><span class="n">a</span><span class="o">.</span><span class="n">num_locales</span><span class="si">}</span><span class="s2">, total: </span><span class="si">{</span><span class="n">total</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">,"</span>
+        <span class="sa">f</span><span class="s2">" matches NumPy: </span><span class="si">{</span><span class="n">matches</span><span class="si">}</span><span class="s2">"</span>
+    <span class="p">)</span>
 
 <span class="n">mpia</span><span class="o">.</span><span class="n">free_all</span><span class="p">([</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">ref</span><span class="p">])</span>
 </pre></div>
@@ -1183,11 +1223,21 @@ with the same smoothing in NumPy:</p>
 </pre></div>
 </div>
 <p>On one computer, the 4 processes form one locale. The script prints:</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>processes: 4, locales: 1, matches NumPy: True
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>processes: 4, locales: 1, total: 10000.0, matches NumPy: True
 </pre></div>
 </div>
+<p>The total stays that of the square of ones, <code class="docutils literal notranslate"><span class="pre">100</span> <span class="pre">*</span> <span class="pre">100</span></code>. Each step spreads the
+elements over their neighbours, and none reaches the edges of the image in 10 steps.</p>
 <p>To make each process a locale, add <code class="docutils literal notranslate"><span class="pre">locale_type=&quot;process&quot;</span></code> to the call of <code class="docutils literal notranslate"><span class="pre">mpia.array()</span></code>.
 The script then prints <code class="docutils literal notranslate"><span class="pre">locales:</span> <span class="pre">4</span></code>, and <code class="docutils literal notranslate"><span class="pre">update()</span></code> copies halos between the processes.</p>
+<figure class="align-default" id="id5">
+<img alt="Two heatmaps. Left, a dark square on a white image, with dashed lines between 4 quarters labelled locale 0 to locale 3, and a small box on the top edge of the square. Right, the box after the smoothing: the edge fades over a few rows, with no break at the dashed border." class="plot-directive" src="../_images/figures_smoothing.svg" />
+<figcaption>
+<p><span class="caption-text">Left, the image of the example, split between 4 locales, as with
+<code class="docutils literal notranslate"><span class="pre">locale_type=&quot;process&quot;</span></code> on 4 processes. Right, the box after the 10 steps. The
+halos carry the smoothing across the border of locales 0 and 1.</span><a class="headerlink" href="#id5" title="Link to this image"></a></p>
+</figcaption>
+</figure>
 <p>The script follows four rules:</p>
 <ul class="simple">
 <li><p><strong>Every process passes the same <code class="docutils literal notranslate"><span class="pre">image</span></code> to <code class="docutils literal notranslate"><span class="pre">array()</span></code>.</strong> Each process copies the
@@ -1218,32 +1268,36 @@ an exception on one process aborts all of them.</p>
 <tr class="row-odd"><td><p>ufuncs and operators, such as <code class="docutils literal notranslate"><span class="pre">mpia.sqrt(a)</span></code>, <code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">+</span> <span class="pre">b</span></code> and <code class="docutils literal notranslate"><span class="pre">numpy.add(a,</span> <span class="pre">b,</span> <span class="pre">out=c)</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">peer_comm</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">a.update()</span></code>, <code class="docutils literal notranslate"><span class="pre">a.all()</span></code> and <code class="docutils literal notranslate"><span class="pre">a.initialise_windows()</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">a.update()</span></code>, <code class="docutils literal notranslate"><span class="pre">a.initialise_windows()</span></code>, and reductions such as <code class="docutils literal notranslate"><span class="pre">a.sum()</span></code> and <code class="docutils literal notranslate"><span class="pre">a.all()</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">peer_comm</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">copyto(dst,</span> <span class="pre">src)</span></code> and <code class="docutils literal notranslate"><span class="pre">dst.copyfrom(src)</span></code></p></td>
+<tr class="row-odd"><td><p>reading an element, <code class="docutils literal notranslate"><span class="pre">x</span> <span class="pre">=</span> <span class="pre">a[i,</span> <span class="pre">j]</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">peer_comm</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">copyto(dst,</span> <span class="pre">src)</span></code> and <code class="docutils literal notranslate"><span class="pre">dst.copyfrom(src)</span></code></p></td>
 <td><p>the <code class="docutils literal notranslate"><span class="pre">peer_comm</span></code> of <code class="docutils literal notranslate"><span class="pre">src</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">a.free()</span></code>, and the end of a <code class="docutils literal notranslate"><span class="pre">with</span></code> block</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">a.free()</span></code>, and the end of a <code class="docutils literal notranslate"><span class="pre">with</span></code> block</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">peer_comm</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">a[index]</span> <span class="pre">=</span> <span class="pre">value</span></code>, <code class="docutils literal notranslate"><span class="pre">a.fill(value)</span></code>, <code class="docutils literal notranslate"><span class="pre">a.fill_h(value)</span></code> and <code class="docutils literal notranslate"><span class="pre">a.intra_locale_barrier()</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">a[index]</span> <span class="pre">=</span> <span class="pre">value</span></code>, <code class="docutils literal notranslate"><span class="pre">a.fill(value)</span></code>, <code class="docutils literal notranslate"><span class="pre">a.fill_h(value)</span></code> and <code class="docutils literal notranslate"><span class="pre">a.intra_locale_barrier()</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">intra_locale_comm</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">a.locale_get(...)</span></code>, and the <code class="docutils literal notranslate"><span class="pre">free()</span></code> of its result</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">a.locale_get(...)</span></code>, and the <code class="docutils literal notranslate"><span class="pre">free()</span></code> of its result</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">intra_locale_comm</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">a.inter_locale_barrier()</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">a.inter_locale_barrier()</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">inter_locale_comm</span></code>; the other processes return at once</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">a.peer_rank_get(...)</span></code>, and the views such as <code class="docutils literal notranslate"><span class="pre">a.rank_view_n</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">a.peer_rank_get(...)</span></code>, and the views such as <code class="docutils literal notranslate"><span class="pre">a.rank_view_n</span></code></p></td>
 <td><p>not collective</p></td>
 </tr>
 </tbody>
 </table>
 <p>Some of these calls wait for other processes:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">update()</span></code>, <code class="docutils literal notranslate"><span class="pre">copyto()</span></code> and <code class="docutils literal notranslate"><span class="pre">all()</span></code> wait for all the processes.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">update()</span></code>, <code class="docutils literal notranslate"><span class="pre">copyto()</span></code>, reading an element and the reductions, such as <code class="docutils literal notranslate"><span class="pre">a.sum()</span></code>,
+wait for all the processes.</p></li>
 <li><p>A ufunc waits for the processes of each locale before it returns. When a locale reads
 elements of another locale, the ufunc waits for all the locales too.</p></li>
 <li><p>The functions which create an array and write its elements, such as <code class="docutils literal notranslate"><span class="pre">zeros()</span></code>, wait for

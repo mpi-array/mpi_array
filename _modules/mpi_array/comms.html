@@ -5,14 +5,15 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>mpi_array.comms &mdash; mpi_array v0.1.0-1-ge967a14 documentation</title>
+  <title>mpi_array.comms &mdash; mpi_array v0.2.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/plot_directive.css" />
 
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=15ee3e1e"></script>
+      <script src="../../_static/documentation_options.js?v=683873e3"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/js/theme.js"></script>
@@ -217,6 +218,10 @@
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.comms.agree_on_error.html#mpi_array.comms.agree_on_error"><code class="docutils literal notranslate"><span class="pre">agree_on_error()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.comms.allgather_values.html">mpi_array.comms.allgather_values</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.comms.allgather_values.html#mpi_array.comms.allgather_values"><code class="docutils literal notranslate"><span class="pre">allgather_values()</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.comms.get_canonical_dims.html">mpi_array.comms.get_canonical_dims</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.comms.get_canonical_dims.html#mpi_array.comms.get_canonical_dims"><code class="docutils literal notranslate"><span class="pre">get_canonical_dims()</span></code></a></li>
 </ul>
@@ -337,6 +342,10 @@
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../../reference/mpi_array_distribution.html#functions">Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.distribution.calculate_split.html">mpi_array.distribution.calculate_split</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.distribution.calculate_split.html#mpi_array.distribution.calculate_split"><code class="docutils literal notranslate"><span class="pre">calculate_split()</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.distribution.convert_slice_split_to_struct.html">mpi_array.distribution.convert_slice_split_to_struct</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.distribution.convert_slice_split_to_struct.html#mpi_array.distribution.convert_slice_split_to_struct"><code class="docutils literal notranslate"><span class="pre">convert_slice_split_to_struct()</span></code></a></li>
 </ul>
@@ -922,12 +931,19 @@
 <p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../changelog.html">Changelog</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.1.0 - 2026-12-23</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.2.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#added">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#changed">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#fixed">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#known-limitations">Known limitations</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id2">0.1.0 - 2026-12-23</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id3">Added</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id4">Changed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id5">Fixed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id6">Known limitations</a></li>
 </ul>
 </li>
 </ul>
@@ -1008,6 +1024,7 @@
 <span class="sd">   :toctree: generated/</span>
 
 <span class="sd">   agree_on_error - Processes agree on an error, so that they all raise.</span>
+<span class="sd">   allgather_values - Gathers a value from each process, or agrees on an error.</span>
 <span class="sd">   get_canonical_dims - The number of blocks along each axis of a partition.</span>
 <span class="sd">   flush_shared_memory_channels - Processes the messages between the processes of a node.</span>
 <span class="sd">   get_shared_memory_comm - The communicator of the processes of a node.</span>
@@ -1609,7 +1626,8 @@
         <span class="n">rank_logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span>
             <span class="s2">"BEG: Splitting peer_comm with peer_comm.Split_type(COMM_TYPE_SHARED, ...)"</span>
         <span class="p">)</span>
-        <span class="n">intra_locale_comm</span> <span class="o">=</span> <span class="n">peer_comm</span><span class="o">.</span><span class="n">Split_type</span><span class="p">(</span><span class="n">_mpi</span><span class="o">.</span><span class="n">COMM_TYPE_SHARED</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">peer_comm</span><span class="o">.</span><span class="n">rank</span><span class="p">)</span>
+        <span class="n">intra_locale_comm</span> <span class="o">=</span> \
+            <span class="n">_library_comm</span><span class="p">(</span><span class="n">peer_comm</span><span class="o">.</span><span class="n">Split_type</span><span class="p">(</span><span class="n">_mpi</span><span class="o">.</span><span class="n">COMM_TYPE_SHARED</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">peer_comm</span><span class="o">.</span><span class="n">rank</span><span class="p">))</span>
         <span class="n">rank_logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span>
             <span class="s2">"END: Splitting peer_comm with peer_comm.Split_type(COMM_TYPE_SHARED, ...)"</span>
         <span class="p">)</span>
@@ -1619,7 +1637,7 @@
         <span class="k">if</span> <span class="n">intra_locale_comm</span><span class="o">.</span><span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="n">color</span> <span class="o">=</span> <span class="mi">0</span>
         <span class="n">rank_logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"BEG: peer_comm.Split to create inter_locale_comm."</span><span class="p">)</span>
-        <span class="n">inter_locale_comm</span> <span class="o">=</span> <span class="n">peer_comm</span><span class="o">.</span><span class="n">Split</span><span class="p">(</span><span class="n">color</span><span class="p">,</span> <span class="n">peer_comm</span><span class="o">.</span><span class="n">rank</span><span class="p">)</span>
+        <span class="n">inter_locale_comm</span> <span class="o">=</span> <span class="n">_library_comm</span><span class="p">(</span><span class="n">peer_comm</span><span class="o">.</span><span class="n">Split</span><span class="p">(</span><span class="n">color</span><span class="p">,</span> <span class="n">peer_comm</span><span class="o">.</span><span class="n">rank</span><span class="p">))</span>
         <span class="n">rank_logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"END: peer_comm.Split to create inter_locale_comm."</span><span class="p">)</span>
 
     <span class="n">peer_ranks_per_locale</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1872,7 +1890,7 @@
     <span class="n">key</span> <span class="o">=</span> <span class="nb">id</span><span class="p">(</span><span class="n">comm</span><span class="p">)</span>
     <span class="n">entry</span> <span class="o">=</span> <span class="n">_shared_memory_comms</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">entry</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">entry</span> <span class="o">=</span> <span class="p">(</span><span class="n">comm</span><span class="p">,</span> <span class="n">comm</span><span class="o">.</span><span class="n">Split_type</span><span class="p">(</span><span class="n">_mpi</span><span class="o">.</span><span class="n">COMM_TYPE_SHARED</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">comm</span><span class="o">.</span><span class="n">rank</span><span class="p">))</span>
+        <span class="n">entry</span> <span class="o">=</span> <span class="p">(</span><span class="n">comm</span><span class="p">,</span> <span class="n">_library_comm</span><span class="p">(</span><span class="n">comm</span><span class="o">.</span><span class="n">Split_type</span><span class="p">(</span><span class="n">_mpi</span><span class="o">.</span><span class="n">COMM_TYPE_SHARED</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">comm</span><span class="o">.</span><span class="n">rank</span><span class="p">)))</span>
         <span class="n">_shared_memory_comms</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">entry</span>
     <span class="k">return</span> <span class="n">entry</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span></div>
 
@@ -2142,16 +2160,58 @@
 <span class="n">deferred_frees</span> <span class="o">=</span> <span class="n">DeferredFrees</span><span class="p">()</span>
 
 
+<span class="c1">#: The communicators which the library created, in creation order. They are freed at</span>
+<span class="c1">#: exit (see :func:`_free_library_comms`).</span>
+<span class="n">_library_comms</span> <span class="o">=</span> <span class="p">[]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_library_comm</span><span class="p">(</span><span class="n">comm</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Records :samp:`{comm}`, a communicator which the library created, so that it is freed at</span>
+<span class="sd">    exit (see :func:`_free_library_comms`). Returns :samp:`{comm}`.</span>
+
+<span class="sd">    :type comm: :obj:`mpi4py.MPI.Comm`</span>
+<span class="sd">    :param comm: The new communicator, or :samp:`COMM_NULL`, which isn't recorded.</span>
+<span class="sd">    :rtype: :obj:`mpi4py.MPI.Comm`</span>
+<span class="sd">    :return: :samp:`{comm}`.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">comm</span> <span class="o">!=</span> <span class="n">_mpi</span><span class="o">.</span><span class="n">COMM_NULL</span><span class="p">:</span>
+        <span class="n">_library_comms</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">comm</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">comm</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_free_library_comms</span><span class="p">():</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Frees the communicators which the library created, newest first, and empties the caches</span>
+<span class="sd">    which hold them. Collective over all of them: the processes created them in the same</span>
+<span class="sd">    order. Called at exit, after the windows are freed.</span>
+
+<span class="sd">    They must not be left to :func:`mpi4py.MPI.Finalize`. With Open MPI 5.0.8 on a cluster,</span>
+<span class="sd">    it aborted with a corrupted heap when it freed them. The abort was in the destructor of</span>
+<span class="sd">    its hierarchical collectives (coll/han).</span>
+<span class="sd">    """</span>
+    <span class="n">_comms_info_cache</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+    <span class="n">_shared_memory_comms</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+    <span class="n">_shared_memory_ranks</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+    <span class="k">while</span> <span class="nb">len</span><span class="p">(</span><span class="n">_library_comms</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">comm</span> <span class="o">=</span> <span class="n">_library_comms</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+        <span class="c1"># Freeing a communicator sets the object to COMM_NULL.</span>
+        <span class="k">if</span> <span class="n">comm</span> <span class="o">!=</span> <span class="n">_mpi</span><span class="o">.</span><span class="n">COMM_NULL</span><span class="p">:</span>
+            <span class="n">comm</span><span class="o">.</span><span class="n">Free</span><span class="p">()</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_at_exit</span><span class="p">():</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    An :mod:`atexit` function, it runs before the interpreter shuts down and before</span>
 <span class="sd">    mpi4py finalizes (or aborts) MPI. Records whether mpi4py is going to abort the job</span>
 <span class="sd">    (:func:`_check_mpi4py_abort`). Then, unless mpi4py aborts or MPI is finalized, frees</span>
 <span class="sd">    the windows which are still allocated, in creation order (:meth:`DeferredFrees.free_all`).</span>
+<span class="sd">    Last, it frees the communicators which the library created (:func:`_free_library_comms`).</span>
 <span class="sd">    """</span>
     <span class="n">_check_mpi4py_abort</span><span class="p">()</span>
     <span class="k">if</span> <span class="n">can_free_in_del</span><span class="p">():</span>
         <span class="n">deferred_frees</span><span class="o">.</span><span class="n">free_all</span><span class="p">()</span>
+        <span class="n">_free_library_comms</span><span class="p">()</span>
 
 
 <span class="n">_atexit</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">_at_exit</span><span class="p">)</span>
@@ -2236,21 +2296,92 @@
 <span class="sd">    """</span>
     <span class="n">error_rank</span> <span class="o">=</span> <span class="n">comm</span><span class="o">.</span><span class="n">allreduce</span><span class="p">(</span><span class="n">comm</span><span class="o">.</span><span class="n">size</span> <span class="k">if</span> <span class="n">error</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">comm</span><span class="o">.</span><span class="n">rank</span><span class="p">,</span> <span class="n">op</span><span class="o">=</span><span class="n">_mpi</span><span class="o">.</span><span class="n">MIN</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">error_rank</span> <span class="o">&lt;</span> <span class="n">comm</span><span class="o">.</span><span class="n">size</span><span class="p">:</span>
-        <span class="n">error_info</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="k">if</span> <span class="n">comm</span><span class="o">.</span><span class="n">rank</span> <span class="o">==</span> <span class="n">error_rank</span><span class="p">:</span>
-            <span class="n">error_type</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__mro__</span> <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="vm">__module__</span> <span class="o">==</span> <span class="s2">"builtins"</span><span class="p">)</span>
-            <span class="k">try</span><span class="p">:</span>
-                <span class="n">message</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">error</span><span class="p">)</span>
-            <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
-                <span class="n">message</span> <span class="o">=</span> <span class="s2">"</span><span class="si">%s</span><span class="s2"> (no message)"</span> <span class="o">%</span> <span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,)</span>
-            <span class="n">error_info</span> <span class="o">=</span> <span class="p">(</span><span class="n">error_type</span><span class="p">,</span> <span class="n">message</span><span class="p">)</span>
-        <span class="n">error_info</span> <span class="o">=</span> <span class="n">comm</span><span class="o">.</span><span class="n">bcast</span><span class="p">(</span><span class="n">error_info</span><span class="p">,</span> <span class="n">error_rank</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">error</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">try</span><span class="p">:</span>
-                <span class="n">error</span> <span class="o">=</span> <span class="n">error_info</span><span class="p">[</span><span class="mi">0</span><span class="p">](</span><span class="n">error_info</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
-            <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
-                <span class="n">error</span> <span class="o">=</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="n">error_info</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+        <span class="n">error</span> <span class="o">=</span> <span class="n">_share_error</span><span class="p">(</span><span class="n">comm</span><span class="p">,</span> <span class="n">error</span><span class="p">,</span> <span class="n">error_rank</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">error</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_share_error</span><span class="p">(</span><span class="n">comm</span><span class="p">,</span> <span class="n">error</span><span class="p">,</span> <span class="n">error_rank</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Broadcasts the error of the process of rank :samp:`{error_rank}`. Collective</span>
+<span class="sd">    over :samp:`{comm}`. Returns the exception to raise, as :func:`agree_on_error` does.</span>
+<span class="sd">    """</span>
+    <span class="n">error_info</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">comm</span><span class="o">.</span><span class="n">rank</span> <span class="o">==</span> <span class="n">error_rank</span><span class="p">:</span>
+        <span class="n">error_type</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__mro__</span> <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="vm">__module__</span> <span class="o">==</span> <span class="s2">"builtins"</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">message</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">error</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+            <span class="n">message</span> <span class="o">=</span> <span class="s2">"</span><span class="si">%s</span><span class="s2"> (no message)"</span> <span class="o">%</span> <span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,)</span>
+        <span class="n">error_info</span> <span class="o">=</span> <span class="p">(</span><span class="n">error_type</span><span class="p">,</span> <span class="n">message</span><span class="p">)</span>
+    <span class="n">error_info</span> <span class="o">=</span> <span class="n">comm</span><span class="o">.</span><span class="n">bcast</span><span class="p">(</span><span class="n">error_info</span><span class="p">,</span> <span class="n">error_rank</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">error</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">error</span> <span class="o">=</span> <span class="n">error_info</span><span class="p">[</span><span class="mi">0</span><span class="p">](</span><span class="n">error_info</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+            <span class="n">error</span> <span class="o">=</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="n">error_info</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">error</span>
+
+
+<span class="c1">#: The states of a process in :func:`allgather_values`: without a value, with one, or</span>
+<span class="c1">#: with an error.</span>
+<span class="n">_NO_VALUE</span><span class="p">,</span> <span class="n">_VALUE</span><span class="p">,</span> <span class="n">_ERROR</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span>
+
+
+<div class="viewcode-block" id="allgather_values">
+<a class="viewcode-back" href="../../reference/generated/mpi_array.comms.allgather_values.html#mpi_array.comms.allgather_values">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">allgather_values</span><span class="p">(</span><span class="n">comm</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">error</span><span class="p">,</span> <span class="n">dtype</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Gathers the values of the processes of :samp:`{comm}` which have one, unless a process</span>
+<span class="sd">    has an error. Then the processes agree on it, as with :func:`agree_on_error`.</span>
+<span class="sd">    Collective over :samp:`{comm}`, it synchronises like a barrier.</span>
+
+<span class="sd">    It is one allgather when no process has an error, and a broadcast of the error follows</span>
+<span class="sd">    otherwise. A numeric :samp:`{dtype}` travels in fixed-size records, without pickling.</span>
+
+<span class="sd">    :type comm: :obj:`mpi4py.MPI.Comm`</span>
+<span class="sd">    :param comm: The processes which gather.</span>
+<span class="sd">    :type value: :samp:`None` or :obj:`tuple`</span>
+<span class="sd">    :param value: A 1-tuple of the value of this process, or :samp:`None` when it has none.</span>
+<span class="sd">    :type error: :samp:`None` or :obj:`Exception`</span>
+<span class="sd">    :param error: The error of this process. A process with an error has no value.</span>
+<span class="sd">    :type dtype: :obj:`numpy.dtype`</span>
+<span class="sd">    :param dtype: The dtype of the values, the same on all the processes.</span>
+<span class="sd">    :rtype: :obj:`tuple`</span>
+<span class="sd">    :return: The pair :samp:`(values, error)`. Without errors, :samp:`error` is :samp:`None`,</span>
+<span class="sd">       and :samp:`values` is a 1-d :obj:`numpy.ndarray` of the values in rank order. Otherwise</span>
+<span class="sd">       :samp:`values` is :samp:`None`, and :samp:`error` is as from :func:`agree_on_error`.</span>
+<span class="sd">    """</span>
+    <span class="n">dtype</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">error</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">state</span> <span class="o">=</span> <span class="n">_ERROR</span>
+    <span class="k">elif</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">state</span> <span class="o">=</span> <span class="n">_NO_VALUE</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">state</span> <span class="o">=</span> <span class="n">_VALUE</span>
+    <span class="k">if</span> <span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="s2">"biufcmM"</span><span class="p">:</span>
+        <span class="c1"># A record of the state and the value: one MPI_Allgather, and no pickling.</span>
+        <span class="n">record_dtype</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">dtype</span><span class="p">([(</span><span class="s2">"state"</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">uint8</span><span class="p">),</span> <span class="p">(</span><span class="s2">"value"</span><span class="p">,</span> <span class="n">dtype</span><span class="p">)])</span>
+        <span class="n">record</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">1</span><span class="p">,),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">record_dtype</span><span class="p">)</span>
+        <span class="n">record</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">=</span> <span class="n">state</span>
+        <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="n">_VALUE</span><span class="p">:</span>
+            <span class="n">record</span><span class="p">[</span><span class="s2">"value"</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">records</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">comm</span><span class="o">.</span><span class="n">size</span><span class="p">,),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">record_dtype</span><span class="p">)</span>
+        <span class="n">comm</span><span class="o">.</span><span class="n">Allgather</span><span class="p">([</span><span class="n">record</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">uint8</span><span class="p">),</span> <span class="n">_mpi</span><span class="o">.</span><span class="n">BYTE</span><span class="p">],</span> <span class="p">[</span><span class="n">records</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">uint8</span><span class="p">),</span> <span class="n">_mpi</span><span class="o">.</span><span class="n">BYTE</span><span class="p">])</span>
+        <span class="n">states</span> <span class="o">=</span> <span class="n">records</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">records</span><span class="p">[</span><span class="s2">"value"</span><span class="p">][</span><span class="n">states</span> <span class="o">==</span> <span class="n">_VALUE</span><span class="p">]</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="c1"># The allgather pickles the other dtypes, such as objects.</span>
+        <span class="n">gathered</span> <span class="o">=</span> <span class="n">comm</span><span class="o">.</span><span class="n">allgather</span><span class="p">((</span><span class="n">state</span><span class="p">,</span> <span class="n">value</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="n">_VALUE</span> <span class="k">else</span> <span class="kc">None</span><span class="p">))</span>
+        <span class="n">states</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">gathered</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">_np</span><span class="o">.</span><span class="n">uint8</span><span class="p">)</span>
+        <span class="n">objs</span> <span class="o">=</span> <span class="p">[</span><span class="n">v</span> <span class="k">for</span> <span class="n">s</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">gathered</span> <span class="k">if</span> <span class="n">s</span> <span class="o">==</span> <span class="n">_VALUE</span><span class="p">]</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">objs</span><span class="p">),),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">objs</span><span class="p">):</span>
+            <span class="n">values</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">v</span>
+    <span class="n">error_ranks</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">states</span> <span class="o">==</span> <span class="n">_ERROR</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">error_ranks</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="n">_share_error</span><span class="p">(</span><span class="n">comm</span><span class="p">,</span> <span class="n">error</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">error_ranks</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
+    <span class="k">return</span> <span class="n">values</span><span class="p">,</span> <span class="kc">None</span></div>
 
 
 
@@ -2662,10 +2793,12 @@
     <span class="k">if</span> <span class="p">(</span><span class="n">inter_locale_comm</span> <span class="o">!=</span> <span class="n">_mpi</span><span class="o">.</span><span class="n">COMM_NULL</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">cart_comm</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">):</span>
         <span class="n">comms_info</span><span class="o">.</span><span class="n">rank_logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"BEG: inter_locale_comm.Create_cart to create cart_comm."</span><span class="p">)</span>
         <span class="n">cart_comm</span> <span class="o">=</span> \
-            <span class="n">inter_locale_comm</span><span class="o">.</span><span class="n">Create_cart</span><span class="p">(</span>
-                <span class="n">dims</span><span class="p">,</span>
-                <span class="n">periods</span><span class="p">,</span>
-                <span class="n">reorder</span><span class="o">=</span><span class="kc">True</span>
+            <span class="n">_library_comm</span><span class="p">(</span>
+                <span class="n">inter_locale_comm</span><span class="o">.</span><span class="n">Create_cart</span><span class="p">(</span>
+                    <span class="n">dims</span><span class="p">,</span>
+                    <span class="n">periods</span><span class="p">,</span>
+                    <span class="n">reorder</span><span class="o">=</span><span class="kc">True</span>
+                <span class="p">)</span>
             <span class="p">)</span>
         <span class="n">comms_info</span><span class="o">.</span><span class="n">rank_logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"END: inter_locale_comm.Create_cart to create cart_comm."</span><span class="p">)</span>
     <span class="k">elif</span> <span class="p">(</span><span class="n">inter_locale_comm</span> <span class="o">==</span> <span class="n">_mpi</span><span class="o">.</span><span class="n">COMM_NULL</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">cart_comm</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">):</span>

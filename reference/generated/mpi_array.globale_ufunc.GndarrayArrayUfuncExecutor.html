@@ -6,14 +6,15 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor &mdash; mpi_array v0.1.0-1-ge967a14 documentation</title>
+  <title>mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor &mdash; mpi_array v0.2.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/plot_directive.css" />
 
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=15ee3e1e"></script>
+      <script src="../../_static/documentation_options.js?v=683873e3"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/js/theme.js"></script>
@@ -220,6 +221,10 @@
 <li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.agree_on_error.html#mpi_array.comms.agree_on_error"><code class="docutils literal notranslate"><span class="pre">agree_on_error()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.allgather_values.html">mpi_array.comms.allgather_values</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.allgather_values.html#mpi_array.comms.allgather_values"><code class="docutils literal notranslate"><span class="pre">allgather_values()</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.get_canonical_dims.html">mpi_array.comms.get_canonical_dims</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.get_canonical_dims.html#mpi_array.comms.get_canonical_dims"><code class="docutils literal notranslate"><span class="pre">get_canonical_dims()</span></code></a></li>
 </ul>
@@ -340,6 +345,10 @@
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../mpi_array_distribution.html#functions">Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.distribution.calculate_split.html">mpi_array.distribution.calculate_split</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.distribution.calculate_split.html#mpi_array.distribution.calculate_split"><code class="docutils literal notranslate"><span class="pre">calculate_split()</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="mpi_array.distribution.convert_slice_split_to_struct.html">mpi_array.distribution.convert_slice_split_to_struct</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="mpi_array.distribution.convert_slice_split_to_struct.html#mpi_array.distribution.convert_slice_split_to_struct"><code class="docutils literal notranslate"><span class="pre">convert_slice_split_to_struct()</span></code></a></li>
 </ul>
@@ -925,12 +934,19 @@
 <p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../changelog.html">Changelog</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.1.0 - 2026-12-23</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.2.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#added">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#changed">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#fixed">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#known-limitations">Known limitations</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id2">0.1.0 - 2026-12-23</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id3">Added</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id4">Changed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id5">Fixed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id6">Known limitations</a></li>
 </ul>
 </li>
 </ul>
@@ -1008,7 +1024,7 @@ to be executed.</p></li>
 <td><p>Not implemented.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.execute_reduce" title="mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.execute_reduce"><code class="xref py py-obj docutils literal notranslate"><span class="pre">execute_reduce</span></code></a></p></td>
-<td><p>Not implemented.</p></td>
+<td><p>Executes the <code class="samp docutils literal notranslate"><span class="pre">reduce</span></code> method of the ufunc along all the axes, as in <code class="samp docutils literal notranslate"><span class="pre">numpy.add.reduce(</span><em><span class="pre">a</span></em><span class="pre">,</span> <span class="pre">axis=None)</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.execute_reduceat" title="mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.execute_reduceat"><code class="xref py py-obj docutils literal notranslate"><span class="pre">execute_reduceat</span></code></a></p></td>
 <td><p>Not implemented.</p></td>
@@ -1160,7 +1176,33 @@ them (see <a class="reference internal" href="mpi_array.comms.agree_on_error.htm
 <dl class="py method">
 <dt class="sig sig-object py" id="mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.execute_reduce">
 <span class="sig-name descname"><span class="pre">execute_reduce</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mpi_array/globale_ufunc.html#GndarrayArrayUfuncExecutor.execute_reduce"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.execute_reduce" title="Link to this definition"></a></dt>
-<dd><p>Not implemented.</p>
+<dd><p>Executes the <code class="samp docutils literal notranslate"><span class="pre">reduce</span></code> method of the ufunc along all the axes, as
+in <code class="samp docutils literal notranslate"><span class="pre">numpy.add.reduce(</span><em><span class="pre">a</span></em><span class="pre">,</span> <span class="pre">axis=None)</span></code>. Collective over the <code class="samp docutils literal notranslate"><span class="pre">peer_comm</span></code> of
+the array: every process returns the same result.</p>
+<p>Each process reduces its tile, without the halo. Then every process reduces the
+partial results of all the processes, in the order of their ranks. Every locale of
+a cloned array holds all the elements, so only the tiles of locale 0 count.</p>
+<p>The processes exchange the partial results in one collective call, an allgather
+(see <a class="reference internal" href="mpi_array.comms.allgather_values.html#mpi_array.comms.allgather_values" title="mpi_array.comms.allgather_values"><code class="xref py py-func docutils literal notranslate"><span class="pre">mpi_array.comms.allgather_values()</span></code></a>).</p>
+<p>The arguments are those of <a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ufunc.reduce.html#numpy.ufunc.reduce" title="(in NumPy v2.5)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">numpy.ufunc.reduce()</span></code></a>, whose <code class="samp docutils literal notranslate"><span class="pre">axis</span></code> is 0
+by default. Here <code class="samp docutils literal notranslate"><span class="pre">axis</span></code> must be <code class="samp docutils literal notranslate"><span class="pre">None</span></code> or name all the axes,
+and <code class="samp docutils literal notranslate"><span class="pre">where</span></code> must be <code class="samp docutils literal notranslate"><span class="pre">True</span></code>. The <code class="samp docutils literal notranslate"><span class="pre">out</span></code> argument can be
+a <a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">numpy.ndarray</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>NumPy scalar or <a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">numpy.ndarray</span></code></a></p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The reduction, a NumPy scalar. With <code class="samp docutils literal notranslate"><span class="pre">keepdims=True</span></code>, it is an array
+of shape <code class="samp docutils literal notranslate"><span class="pre">(1,)</span> <span class="pre">*</span> <span class="pre">ndim</span></code>. It is <code class="samp docutils literal notranslate"><span class="pre">out</span></code> when given.</p>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#NotImplementedError" title="(in Python v3.15)"><strong>NotImplementedError</strong></a> – For an <code class="samp docutils literal notranslate"><span class="pre">axis</span></code> which leaves some of the axes,
+a <code class="samp docutils literal notranslate"><span class="pre">where</span></code> other than <code class="samp docutils literal notranslate"><span class="pre">True</span></code>, or a <a class="reference internal" href="mpi_array.globale.gndarray.html#mpi_array.globale.gndarray" title="mpi_array.globale.gndarray"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mpi_array.globale.gndarray</span></code></a>
+as <code class="samp docutils literal notranslate"><span class="pre">out</span></code>. Also for a 1-d array and a ufunc which isn’t reorderable,
+such as <a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.subtract.html#numpy.subtract" title="(in NumPy v2.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">numpy.subtract</span></code></a>.</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py method">

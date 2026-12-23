@@ -6,14 +6,15 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>The mpi_array.comms Module &mdash; mpi_array v0.1.0-1-ge967a14 documentation</title>
+  <title>The mpi_array.comms Module &mdash; mpi_array v0.2.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/plot_directive.css" />
 
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=15ee3e1e"></script>
+      <script src="../_static/documentation_options.js?v=683873e3"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/js/theme.js"></script>
@@ -220,6 +221,10 @@
 <li class="toctree-l4"><a class="reference internal" href="generated/mpi_array.comms.agree_on_error.html#mpi_array.comms.agree_on_error"><code class="docutils literal notranslate"><span class="pre">agree_on_error()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="generated/mpi_array.comms.allgather_values.html">mpi_array.comms.allgather_values</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="generated/mpi_array.comms.allgather_values.html#mpi_array.comms.allgather_values"><code class="docutils literal notranslate"><span class="pre">allgather_values()</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="generated/mpi_array.comms.get_canonical_dims.html">mpi_array.comms.get_canonical_dims</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="generated/mpi_array.comms.get_canonical_dims.html#mpi_array.comms.get_canonical_dims"><code class="docutils literal notranslate"><span class="pre">get_canonical_dims()</span></code></a></li>
 </ul>
@@ -340,6 +345,10 @@
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="mpi_array_distribution.html#functions">Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="generated/mpi_array.distribution.calculate_split.html">mpi_array.distribution.calculate_split</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="generated/mpi_array.distribution.calculate_split.html#mpi_array.distribution.calculate_split"><code class="docutils literal notranslate"><span class="pre">calculate_split()</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="generated/mpi_array.distribution.convert_slice_split_to_struct.html">mpi_array.distribution.convert_slice_split_to_struct</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="generated/mpi_array.distribution.convert_slice_split_to_struct.html#mpi_array.distribution.convert_slice_split_to_struct"><code class="docutils literal notranslate"><span class="pre">convert_slice_split_to_struct()</span></code></a></li>
 </ul>
@@ -925,12 +934,19 @@
 <p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../changelog.html">Changelog</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="../changelog.html#id1">0.1.0 - 2026-12-23</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../changelog.html#id1">0.2.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../changelog.html#added">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../changelog.html#changed">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../changelog.html#fixed">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../changelog.html#known-limitations">Known limitations</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../changelog.html#id2">0.1.0 - 2026-12-23</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#id3">Added</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#id4">Changed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#id5">Fixed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#id6">Known limitations</a></li>
 </ul>
 </li>
 </ul>
@@ -1043,34 +1059,37 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="generated/mpi_array.comms.agree_on_error.html#mpi_array.comms.agree_on_error" title="mpi_array.comms.agree_on_error"><code class="xref py py-obj docutils literal notranslate"><span class="pre">agree_on_error</span></code></a>(comm, error)</p></td>
 <td><p>Lets the processes of <code class="samp docutils literal notranslate"><em><span class="pre">comm</span></em></code> raise together when one of them has an error.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="generated/mpi_array.comms.get_canonical_dims.html#mpi_array.comms.get_canonical_dims" title="mpi_array.comms.get_canonical_dims"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_canonical_dims</span></code></a>(num_locales[, ndims, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/mpi_array.comms.allgather_values.html#mpi_array.comms.allgather_values" title="mpi_array.comms.allgather_values"><code class="xref py py-obj docutils literal notranslate"><span class="pre">allgather_values</span></code></a>(comm, value, error, dtype)</p></td>
+<td><p>Gathers the values of the processes of <code class="samp docutils literal notranslate"><em><span class="pre">comm</span></em></code> which have one, unless a process has an error.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/mpi_array.comms.get_canonical_dims.html#mpi_array.comms.get_canonical_dims" title="mpi_array.comms.get_canonical_dims"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_canonical_dims</span></code></a>(num_locales[, ndims, ...])</p></td>
 <td><p>Returns the number of blocks along each axis of a partition into <code class="samp docutils literal notranslate"><em><span class="pre">num_locales</span></em></code> blocks.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="generated/mpi_array.comms.flush_shared_memory_channels.html#mpi_array.comms.flush_shared_memory_channels" title="mpi_array.comms.flush_shared_memory_channels"><code class="xref py py-obj docutils literal notranslate"><span class="pre">flush_shared_memory_channels</span></code></a>(comm[, sub_comm])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/mpi_array.comms.flush_shared_memory_channels.html#mpi_array.comms.flush_shared_memory_channels" title="mpi_array.comms.flush_shared_memory_channels"><code class="xref py py-obj docutils literal notranslate"><span class="pre">flush_shared_memory_channels</span></code></a>(comm[, sub_comm])</p></td>
 <td><p>Waits until this process has processed the messages which the other processes of its node sent it.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="generated/mpi_array.comms.get_shared_memory_comm.html#mpi_array.comms.get_shared_memory_comm" title="mpi_array.comms.get_shared_memory_comm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_shared_memory_comm</span></code></a>(comm)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/mpi_array.comms.get_shared_memory_comm.html#mpi_array.comms.get_shared_memory_comm" title="mpi_array.comms.get_shared_memory_comm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_shared_memory_comm</span></code></a>(comm)</p></td>
 <td><p>Returns the communicator of the processes of <code class="samp docutils literal notranslate"><em><span class="pre">comm</span></em></code> which share the memory of this process (node), a communicator of the library.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="generated/mpi_array.comms.get_win_memory.html#mpi_array.comms.get_win_memory" title="mpi_array.comms.get_win_memory"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_win_memory</span></code></a>(win)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/mpi_array.comms.get_win_memory.html#mpi_array.comms.get_win_memory" title="mpi_array.comms.get_win_memory"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_win_memory</span></code></a>(win)</p></td>
 <td><p>Returns the memory buffer associated with the specified <code class="samp docutils literal notranslate"><em><span class="pre">win</span></em></code> MPI window.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="generated/mpi_array.comms.can_free_in_del.html#mpi_array.comms.can_free_in_del" title="mpi_array.comms.can_free_in_del"><code class="xref py py-obj docutils literal notranslate"><span class="pre">can_free_in_del</span></code></a>()</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/mpi_array.comms.can_free_in_del.html#mpi_array.comms.can_free_in_del" title="mpi_array.comms.can_free_in_del"><code class="xref py py-obj docutils literal notranslate"><span class="pre">can_free_in_del</span></code></a>()</p></td>
 <td><p>Returns <code class="samp docutils literal notranslate"><span class="pre">False</span></code> if MPI windows must not be freed: MPI is finalized, or mpi4py will abort the MPI job.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="generated/mpi_array.comms.reshape_comms_distribution.html#mpi_array.comms.reshape_comms_distribution" title="mpi_array.comms.reshape_comms_distribution"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reshape_comms_distribution</span></code></a>(comms_distrib, ...)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/mpi_array.comms.reshape_comms_distribution.html#mpi_array.comms.reshape_comms_distribution" title="mpi_array.comms.reshape_comms_distribution"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reshape_comms_distribution</span></code></a>(comms_distrib, ...)</p></td>
 <td><p>Returns the communicators and distribution for an array of shape <code class="samp docutils literal notranslate"><em><span class="pre">new_globale_shape</span></em></code> which is distributed like the array of <code class="samp docutils literal notranslate"><em><span class="pre">comms_distrib</span></em></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="generated/mpi_array.comms.shape_squeeze.html#mpi_array.comms.shape_squeeze" title="mpi_array.comms.shape_squeeze"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shape_squeeze</span></code></a>(shape)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/mpi_array.comms.shape_squeeze.html#mpi_array.comms.shape_squeeze" title="mpi_array.comms.shape_squeeze"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shape_squeeze</span></code></a>(shape)</p></td>
 <td><p>Returns sequence with the the <code class="samp docutils literal notranslate"><span class="pre">1</span></code> elements removed.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="generated/mpi_array.comms.check_distrib_type.html#mpi_array.comms.check_distrib_type" title="mpi_array.comms.check_distrib_type"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check_distrib_type</span></code></a>(distrib_type)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/mpi_array.comms.check_distrib_type.html#mpi_array.comms.check_distrib_type" title="mpi_array.comms.check_distrib_type"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check_distrib_type</span></code></a>(distrib_type)</p></td>
 <td><p>Checks <code class="samp docutils literal notranslate"><em><span class="pre">distrib_type</span></em></code> occurs in <code class="samp docutils literal notranslate"><span class="pre">_valid_distrib_types</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="generated/mpi_array.comms.check_locale_type.html#mpi_array.comms.check_locale_type" title="mpi_array.comms.check_locale_type"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check_locale_type</span></code></a>(locale_type)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/mpi_array.comms.check_locale_type.html#mpi_array.comms.check_locale_type" title="mpi_array.comms.check_locale_type"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check_locale_type</span></code></a>(locale_type)</p></td>
 <td><p>Checks <code class="samp docutils literal notranslate"><em><span class="pre">locale_type</span></em></code> occurs in <code class="samp docutils literal notranslate"><span class="pre">_valid_locale_types</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="generated/mpi_array.comms.mpi_version.html#mpi_array.comms.mpi_version" title="mpi_array.comms.mpi_version"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mpi_version</span></code></a>()</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/mpi_array.comms.mpi_version.html#mpi_array.comms.mpi_version" title="mpi_array.comms.mpi_version"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mpi_version</span></code></a>()</p></td>
 <td><p>Return the MPI API version.</p></td>
 </tr>
 </tbody>

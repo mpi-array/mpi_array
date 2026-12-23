@@ -5,14 +5,15 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>mpi_array.globale &mdash; mpi_array v0.1.0-1-ge967a14 documentation</title>
+  <title>mpi_array.globale &mdash; mpi_array v0.2.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/plot_directive.css" />
 
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=15ee3e1e"></script>
+      <script src="../../_static/documentation_options.js?v=683873e3"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/js/theme.js"></script>
@@ -217,6 +218,10 @@
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.comms.agree_on_error.html#mpi_array.comms.agree_on_error"><code class="docutils literal notranslate"><span class="pre">agree_on_error()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.comms.allgather_values.html">mpi_array.comms.allgather_values</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.comms.allgather_values.html#mpi_array.comms.allgather_values"><code class="docutils literal notranslate"><span class="pre">allgather_values()</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.comms.get_canonical_dims.html">mpi_array.comms.get_canonical_dims</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.comms.get_canonical_dims.html#mpi_array.comms.get_canonical_dims"><code class="docutils literal notranslate"><span class="pre">get_canonical_dims()</span></code></a></li>
 </ul>
@@ -337,6 +342,10 @@
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../../reference/mpi_array_distribution.html#functions">Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.distribution.calculate_split.html">mpi_array.distribution.calculate_split</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.distribution.calculate_split.html#mpi_array.distribution.calculate_split"><code class="docutils literal notranslate"><span class="pre">calculate_split()</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.distribution.convert_slice_split_to_struct.html">mpi_array.distribution.convert_slice_split_to_struct</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.distribution.convert_slice_split_to_struct.html#mpi_array.distribution.convert_slice_split_to_struct"><code class="docutils literal notranslate"><span class="pre">convert_slice_split_to_struct()</span></code></a></li>
 </ul>
@@ -922,12 +931,19 @@
 <p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../changelog.html">Changelog</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.1.0 - 2026-12-23</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.2.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#added">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#changed">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#fixed">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#known-limitations">Known limitations</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id2">0.1.0 - 2026-12-23</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id3">Added</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id4">Changed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id5">Fixed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id6">Known limitations</a></li>
 </ul>
 </li>
 </ul>
@@ -995,6 +1011,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">absolute_import</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_collections</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_warnings</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">weakref</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_weakref</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">mpi4py.MPI</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_mpi</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_np</span>
@@ -1008,6 +1025,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">.locale</span><span class="w"> </span><span class="kn">import</span> <span class="n">win_lndarray</span> <span class="k">as</span> <span class="n">_win_lndarray</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.comms</span><span class="w"> </span><span class="kn">import</span> <span class="n">agree_on_error</span> <span class="k">as</span> <span class="n">_agree_on_error</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.distribution</span><span class="w"> </span><span class="kn">import</span> <span class="n">LocaleExtent</span> <span class="k">as</span> <span class="n">_LocaleExtent</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.distribution</span><span class="w"> </span><span class="kn">import</span> <span class="n">ClonedDistribution</span> <span class="k">as</span> <span class="n">_ClonedDistribution</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.indexing</span><span class="w"> </span><span class="kn">import</span> <span class="n">HaloIndexingExtent</span> <span class="k">as</span> <span class="n">_HaloIndexingExtent</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.indexing</span><span class="w"> </span><span class="kn">import</span> <span class="n">normalize_basic_index</span> <span class="k">as</span> <span class="n">_normalize_basic_index</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.indexing</span><span class="w"> </span><span class="kn">import</span> <span class="n">intersect_selection</span> <span class="k">as</span> <span class="n">_intersect_selection</span>
@@ -1794,18 +1812,47 @@
 
 <div class="viewcode-block" id="gndarray.__getitem__">
 <a class="viewcode-back" href="../../reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.__getitem__">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="fm">__getitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">i</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__getitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Not implemented yet, raises :obj:`NotImplementedError`.</span>
-<span class="sd">        Use :meth:`locale_get` or :meth:`peer_rank_get` to fetch a region of the array.</span>
-<span class="sd">        Assignment to an index works, see :meth:`__setitem__`.</span>
+<span class="sd">        Returns the element at :samp:`{index}`, which has an integer for each axis, as</span>
+<span class="sd">        in :samp:`{x} = {a}[10, 10, 10]`. All the processes call it with the same index, and</span>
+<span class="sd">        all of them return the element, a NumPy scalar. A 0-d array has the</span>
+<span class="sd">        index :samp:`()`.</span>
+
+<span class="sd">        Collective over the :samp:`peer_comm`: the process whose tile holds the element</span>
+<span class="sd">        sends it to the others. Reading many elements one by one is slow, so read a tile</span>
+<span class="sd">        with :attr:`rank_view_n`.</span>
+
+<span class="sd">        :type index: :obj:`int` or :obj:`tuple` of :obj:`int`</span>
+<span class="sd">        :param index: The globale indices of the element. Negative indices count from the</span>
+<span class="sd">           end of their axis, as in NumPy.</span>
+<span class="sd">        :raises IndexError: For an index which NumPy rejects, such as an integer out of</span>
+<span class="sd">           the bounds of its axis.</span>
+<span class="sd">        :raises NotImplementedError: For slices, :obj:`Ellipsis`, :samp:`None` and advanced</span>
+<span class="sd">           indices, which select more than one element. Read the tile of this process</span>
+<span class="sd">           with :attr:`rank_view_n`, or a region with :meth:`locale_get`.</span>
 <span class="sd">        """</span>
-        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
-            <span class="s2">"Indexing a gndarray (index=</span><span class="si">%r</span><span class="s2">) is not implemented, "</span>
-            <span class="s2">"use gndarray.locale_get or gndarray.peer_rank_get to fetch a region."</span>
-            <span class="o">%</span>
-            <span class="p">(</span><span class="n">i</span><span class="p">,)</span>
-        <span class="p">)</span></div>
+        <span class="n">selection</span> <span class="o">=</span> <span class="n">_normalize_basic_index</span><span class="p">(</span><span class="n">index</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+        <span class="n">items</span> <span class="o">=</span> <span class="n">index</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">index</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span> <span class="k">else</span> <span class="p">(</span><span class="n">index</span><span class="p">,)</span>
+        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="nb">range</span><span class="p">)</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">selection</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span><span class="n">i</span> <span class="ow">is</span> <span class="bp">Ellipsis</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">items</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
+                <span class="s2">"Reading with an index which selects more than one element (index=</span><span class="si">%r</span><span class="s2">) is not"</span>
+                <span class="s2">" implemented: give an integer for each axis. Read the tile of this process"</span>
+                <span class="s2">" with gndarray.rank_view_n, or a region with gndarray.locale_get."</span> <span class="o">%</span> <span class="p">(</span><span class="n">index</span><span class="p">,)</span>
+            <span class="p">)</span>
+        <span class="c1"># One tile holds the counted copy of the element, its halo copies may be stale.</span>
+        <span class="n">is_found</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rank_view_is_counted</span><span class="p">:</span>
+            <span class="n">indices</span> <span class="o">=</span> <span class="n">_intersect_selection</span><span class="p">(</span><span class="n">selection</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">rank_globale_slice_n</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">indices</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">is_found</span> <span class="o">=</span> <span class="kc">True</span>
+                <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">rank_view_n</span><span class="p">[</span><span class="n">indices</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span>
+        <span class="n">peer_comm</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">locale_comms</span><span class="o">.</span><span class="n">peer_comm</span>
+        <span class="n">root</span> <span class="o">=</span> <span class="n">peer_comm</span><span class="o">.</span><span class="n">allreduce</span><span class="p">(</span><span class="n">peer_comm</span><span class="o">.</span><span class="n">rank</span> <span class="k">if</span> <span class="n">is_found</span> <span class="k">else</span> <span class="n">peer_comm</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">op</span><span class="o">=</span><span class="n">_mpi</span><span class="o">.</span><span class="n">MIN</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">root</span> <span class="o">&gt;=</span> <span class="n">peer_comm</span><span class="o">.</span><span class="n">size</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"No process holds the element at index </span><span class="si">%r</span><span class="s2">."</span> <span class="o">%</span> <span class="p">(</span><span class="n">index</span><span class="p">,))</span>
+        <span class="k">return</span> <span class="n">peer_comm</span><span class="o">.</span><span class="n">bcast</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">root</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="gndarray.__setitem__">
@@ -2035,6 +2082,24 @@
 <span class="sd">        """</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rank_globale_slice</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_lndarray_proxy</span><span class="o">.</span><span class="n">rank_view_slice_h</span><span class="p">)</span>
 
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_rank_view_is_counted</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Whether the tile of this process, :attr:`rank_view_n`, holds the counted copy of its</span>
+<span class="sd">        elements. Reductions and reading an element use the counted copies, and each element</span>
+<span class="sd">        has one. Every locale of a cloned array holds all the elements, so only the tiles of</span>
+<span class="sd">        locale 0 count. All the processes of a locale see the element of a 0-d array, so</span>
+<span class="sd">        only one of them counts it. Not collective.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lndarray_proxy</span><span class="o">.</span><span class="n">locale_extent</span><span class="o">.</span><span class="n">size_n</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="n">is_locale_0</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">this_locale</span><span class="o">.</span><span class="n">inter_locale_rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">is_locale_0</span> <span class="ow">and</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">locale_comms</span><span class="o">.</span><span class="n">intra_locale_comm</span><span class="o">.</span><span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">distribution</span><span class="p">,</span> <span class="n">_ClonedDistribution</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">is_locale_0</span>
+        <span class="k">return</span> <span class="kc">True</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_rank_globale_slice</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">locale_slice</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Returns the globale indices of :samp:`{locale_slice}`, a :obj:`tuple` of slices of</span>
@@ -2219,21 +2284,151 @@
         <span class="n">redistribute_updater</span><span class="o">.</span><span class="n">do_update</span><span class="p">()</span></div>
 
 
-<div class="viewcode-block" id="gndarray.all">
-<a class="viewcode-back" href="../../reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.all">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">all</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">unused_kwargs</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_reduce</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ufunc</span><span class="p">,</span> <span class="n">initial</span><span class="o">=</span><span class="n">_np</span><span class="o">.</span><span class="n">_NoValue</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Returns :samp:`True` if all the elements (excluding the halos) are true, the same</span>
-<span class="sd">        on all processes (collective over the :samp:`peer_comm`). Reductions along axes</span>
-<span class="sd">        aren't implemented: the keyword arguments (e.g. :samp:`axis`) are ignored.</span>
+<span class="sd">        Returns :samp:`{ufunc}.reduce({self}, **{kwargs})`, with :samp:`{initial}` only when</span>
+<span class="sd">        it is given.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">initial</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">_np</span><span class="o">.</span><span class="n">_NoValue</span><span class="p">:</span>
+            <span class="n">kwargs</span><span class="p">[</span><span class="s2">"initial"</span><span class="p">]</span> <span class="o">=</span> <span class="n">initial</span>
+        <span class="k">return</span> <span class="n">ufunc</span><span class="o">.</span><span class="n">reduce</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
 
-<span class="sd">        :rtype: :obj:`bool`</span>
-<span class="sd">        :return: Whether all the elements are true.</span>
+<div class="viewcode-block" id="gndarray.sum">
+<a class="viewcode-back" href="../../reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.sum">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">sum</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">initial</span><span class="o">=</span><span class="n">_np</span><span class="o">.</span><span class="n">_NoValue</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="kc">True</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Returns the sum of the elements, as :meth:`numpy.ndarray.sum`</span>
+<span class="sd">        and :samp:`numpy.sum({a})` do. Collective over the :samp:`peer_comm`: all the</span>
+<span class="sd">        processes return the same NumPy scalar.</span>
+
+<span class="sd">        The :samp:`{axis}` must be :samp:`None` or name all the axes, and :samp:`{where}`</span>
+<span class="sd">        must be :samp:`True`. The other arguments are those of :meth:`numpy.ndarray.sum`.</span>
+<span class="sd">        See :meth:`mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.execute_reduce` for</span>
+<span class="sd">        the errors.</span>
 <span class="sd">        """</span>
         <span class="k">return</span> \
-            <span class="bp">self</span><span class="o">.</span><span class="n">locale_comms</span><span class="o">.</span><span class="n">peer_comm</span><span class="o">.</span><span class="n">allreduce</span><span class="p">(</span>
-                <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">lndarray_proxy</span><span class="o">.</span><span class="n">rank_view_n</span><span class="o">.</span><span class="n">all</span><span class="p">()),</span>
-                <span class="n">op</span><span class="o">=</span><span class="n">_mpi</span><span class="o">.</span><span class="n">BAND</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_reduce</span><span class="p">(</span>
+                <span class="n">_np</span><span class="o">.</span><span class="n">add</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="n">axis</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">out</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="n">keepdims</span><span class="p">,</span> <span class="n">initial</span><span class="o">=</span><span class="n">initial</span><span class="p">,</span>
+                <span class="n">where</span><span class="o">=</span><span class="n">where</span>
+            <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="gndarray.prod">
+<a class="viewcode-back" href="../../reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.prod">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">prod</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">initial</span><span class="o">=</span><span class="n">_np</span><span class="o">.</span><span class="n">_NoValue</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="kc">True</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Returns the product of the elements, as :meth:`numpy.ndarray.prod`</span>
+<span class="sd">        and :samp:`numpy.prod({a})` do. Collective over the :samp:`peer_comm`: all the</span>
+<span class="sd">        processes return the same NumPy scalar. See :meth:`sum` for the arguments.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> \
+            <span class="bp">self</span><span class="o">.</span><span class="n">_reduce</span><span class="p">(</span>
+                <span class="n">_np</span><span class="o">.</span><span class="n">multiply</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="n">axis</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">out</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="n">keepdims</span><span class="p">,</span>
+                <span class="n">initial</span><span class="o">=</span><span class="n">initial</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="n">where</span>
+            <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="gndarray.min">
+<a class="viewcode-back" href="../../reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.min">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">min</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">initial</span><span class="o">=</span><span class="n">_np</span><span class="o">.</span><span class="n">_NoValue</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Returns the smallest element, as :meth:`numpy.ndarray.min`</span>
+<span class="sd">        and :samp:`numpy.min({a})` do. Collective over the :samp:`peer_comm`: all the</span>
+<span class="sd">        processes return the same NumPy scalar. See :meth:`sum` for the arguments.</span>
+
+<span class="sd">        As in NumPy, a NaN element gives NaN. An empty array raises :obj:`ValueError`,</span>
+<span class="sd">        unless :samp:`{initial}` is given.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> \
+            <span class="bp">self</span><span class="o">.</span><span class="n">_reduce</span><span class="p">(</span>
+                <span class="n">_np</span><span class="o">.</span><span class="n">minimum</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="n">axis</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">out</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="n">keepdims</span><span class="p">,</span> <span class="n">initial</span><span class="o">=</span><span class="n">initial</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="n">where</span>
+            <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="gndarray.max">
+<a class="viewcode-back" href="../../reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.max">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">max</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">initial</span><span class="o">=</span><span class="n">_np</span><span class="o">.</span><span class="n">_NoValue</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Returns the largest element, as :meth:`numpy.ndarray.max`</span>
+<span class="sd">        and :samp:`numpy.max({a})` do. Collective over the :samp:`peer_comm`: all the</span>
+<span class="sd">        processes return the same NumPy scalar. See :meth:`sum` for the arguments.</span>
+
+<span class="sd">        As in NumPy, a NaN element gives NaN. An empty array raises :obj:`ValueError`,</span>
+<span class="sd">        unless :samp:`{initial}` is given.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> \
+            <span class="bp">self</span><span class="o">.</span><span class="n">_reduce</span><span class="p">(</span>
+                <span class="n">_np</span><span class="o">.</span><span class="n">maximum</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="n">axis</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">out</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="n">keepdims</span><span class="p">,</span> <span class="n">initial</span><span class="o">=</span><span class="n">initial</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="n">where</span>
+            <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="gndarray.mean">
+<a class="viewcode-back" href="../../reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.mean">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">mean</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Returns the mean of the elements, as :meth:`numpy.ndarray.mean`</span>
+<span class="sd">        and :samp:`numpy.mean({a})` do. Collective over the :samp:`peer_comm`: all the</span>
+<span class="sd">        processes return the same NumPy scalar. See :meth:`sum` for the arguments.</span>
+
+<span class="sd">        As in NumPy, the mean of integers or booleans is a :obj:`numpy.float64`.</span>
+<span class="sd">        A :obj:`numpy.float16` mean is computed with a :obj:`numpy.float32` sum. The mean of</span>
+<span class="sd">        an empty array is NaN, with a :obj:`RuntimeWarning`.</span>
+<span class="sd">        """</span>
+        <span class="c1"># As numpy._core._methods._mean.</span>
+        <span class="n">is_float16_result</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="k">if</span> <span class="n">dtype</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">type</span><span class="p">,</span> <span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">integer</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">bool_</span><span class="p">)):</span>
+                <span class="n">dtype</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="s2">"f8"</span><span class="p">)</span>
+            <span class="k">elif</span> <span class="nb">issubclass</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">type</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">float16</span><span class="p">):</span>
+                <span class="n">dtype</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="s2">"f4"</span><span class="p">)</span>
+                <span class="n">is_float16_result</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="n">total</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="n">axis</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">out</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="n">keepdims</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="n">where</span><span class="p">)</span>
+        <span class="n">count</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">count</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">_warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="s2">"Mean of empty slice."</span><span class="p">,</span> <span class="ne">RuntimeWarning</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">total</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
+            <span class="n">total</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">true_divide</span><span class="p">(</span><span class="n">total</span><span class="p">,</span> <span class="n">count</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">total</span><span class="p">,</span> <span class="n">casting</span><span class="o">=</span><span class="s2">"unsafe"</span><span class="p">,</span> <span class="n">subok</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">is_float16_result</span> <span class="ow">and</span> <span class="p">(</span><span class="n">out</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">):</span>
+                <span class="n">total</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">type</span><span class="p">(</span><span class="n">total</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">total</span><span class="p">,</span> <span class="s2">"dtype"</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">is_float16_result</span><span class="p">:</span>
+                <span class="n">total</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">type</span><span class="p">(</span><span class="n">total</span> <span class="o">/</span> <span class="n">count</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">total</span> <span class="o">=</span> <span class="n">total</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">type</span><span class="p">(</span><span class="n">total</span> <span class="o">/</span> <span class="n">count</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">total</span> <span class="o">=</span> <span class="n">total</span> <span class="o">/</span> <span class="n">count</span>
+        <span class="k">return</span> <span class="n">total</span></div>
+
+
+<div class="viewcode-block" id="gndarray.any">
+<a class="viewcode-back" href="../../reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.any">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">any</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Returns whether any element is true, as :meth:`numpy.ndarray.any`</span>
+<span class="sd">        and :samp:`numpy.any({a})` do. Collective over the :samp:`peer_comm`: all the</span>
+<span class="sd">        processes return the same :obj:`numpy.bool_`. See :meth:`sum` for the arguments.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> \
+            <span class="bp">self</span><span class="o">.</span><span class="n">_reduce</span><span class="p">(</span>
+                <span class="n">_np</span><span class="o">.</span><span class="n">logical_or</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="n">axis</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">out</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="n">keepdims</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="n">where</span>
+            <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="gndarray.all">
+<a class="viewcode-back" href="../../reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.all">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">all</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Returns whether all the elements are true, as :meth:`numpy.ndarray.all`</span>
+<span class="sd">        and :samp:`numpy.all({a})` do. Collective over the :samp:`peer_comm`: all the</span>
+<span class="sd">        processes return the same :obj:`numpy.bool_`. See :meth:`sum` for the arguments.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> \
+            <span class="bp">self</span><span class="o">.</span><span class="n">_reduce</span><span class="p">(</span>
+                <span class="n">_np</span><span class="o">.</span><span class="n">logical_and</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="n">axis</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">out</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="n">keepdims</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="n">where</span>
             <span class="p">)</span></div>
 
 

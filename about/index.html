@@ -6,14 +6,15 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Introduction &mdash; mpi_array v0.1.0-1-ge967a14 documentation</title>
+  <title>Introduction &mdash; mpi_array v0.2.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/plot_directive.css" />
 
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=15ee3e1e"></script>
+      <script src="../_static/documentation_options.js?v=683873e3"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/js/theme.js"></script>
@@ -220,6 +221,10 @@
 <li class="toctree-l4"><a class="reference internal" href="../reference/generated/mpi_array.comms.agree_on_error.html#mpi_array.comms.agree_on_error"><code class="docutils literal notranslate"><span class="pre">agree_on_error()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../reference/generated/mpi_array.comms.allgather_values.html">mpi_array.comms.allgather_values</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../reference/generated/mpi_array.comms.allgather_values.html#mpi_array.comms.allgather_values"><code class="docutils literal notranslate"><span class="pre">allgather_values()</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="../reference/generated/mpi_array.comms.get_canonical_dims.html">mpi_array.comms.get_canonical_dims</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../reference/generated/mpi_array.comms.get_canonical_dims.html#mpi_array.comms.get_canonical_dims"><code class="docutils literal notranslate"><span class="pre">get_canonical_dims()</span></code></a></li>
 </ul>
@@ -340,6 +345,10 @@
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/mpi_array_distribution.html#functions">Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../reference/generated/mpi_array.distribution.calculate_split.html">mpi_array.distribution.calculate_split</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../reference/generated/mpi_array.distribution.calculate_split.html#mpi_array.distribution.calculate_split"><code class="docutils literal notranslate"><span class="pre">calculate_split()</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="../reference/generated/mpi_array.distribution.convert_slice_split_to_struct.html">mpi_array.distribution.convert_slice_split_to_struct</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../reference/generated/mpi_array.distribution.convert_slice_split_to_struct.html#mpi_array.distribution.convert_slice_split_to_struct"><code class="docutils literal notranslate"><span class="pre">convert_slice_split_to_struct()</span></code></a></li>
 </ul>
@@ -925,12 +934,19 @@
 <p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../changelog.html">Changelog</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="../changelog.html#id1">0.1.0 - 2026-12-23</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../changelog.html#id1">0.2.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../changelog.html#added">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../changelog.html#changed">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../changelog.html#fixed">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../changelog.html#known-limitations">Known limitations</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../changelog.html#id2">0.1.0 - 2026-12-23</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#id3">Added</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#id4">Changed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#id5">Fixed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#id6">Known limitations</a></li>
 </ul>
 </li>
 </ul>
@@ -983,6 +999,8 @@ locale holds part of the elements.</p>
 <li><p><strong>Assignment to indices:</strong> <code class="docutils literal notranslate"><span class="pre">a[10,</span> <span class="pre">10,</span> <span class="pre">10]</span> <span class="pre">=</span> <span class="pre">1</span></code> and <code class="docutils literal notranslate"><span class="pre">a[2:10]</span> <span class="pre">=</span> <span class="pre">5</span></code> set elements, as in
 NumPy. The indices are integers, slices and <code class="docutils literal notranslate"><span class="pre">...</span></code>. The value is a scalar, or an array
 which broadcasts to the selected elements.</p></li>
+<li><p><strong>Reading an element:</strong> <code class="docutils literal notranslate"><span class="pre">x</span> <span class="pre">=</span> <span class="pre">a[10,</span> <span class="pre">10,</span> <span class="pre">10]</span></code> gives the element to every process, as a
+NumPy scalar.</p></li>
 <li><p><strong>Element-wise computing:</strong> NumPy’s ufuncs and the operators apply to the arrays, for
 example <code class="docutils literal notranslate"><span class="pre">mpi_array.sqrt(a)</span></code> and <code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">+</span> <span class="pre">1</span></code>. Each locale computes its own part of the
 result.</p></li>
@@ -993,9 +1011,13 @@ on every locale.</p></li>
 The <code class="docutils literal notranslate"><span class="pre">update()</span></code> method refreshes the halos from the neighbouring locales.</p></li>
 <li><p><strong>Copies between distributions:</strong> <code class="docutils literal notranslate"><span class="pre">copyto(dst,</span> <span class="pre">src)</span></code> copies the elements of one array
 to another, which can have another distribution and dtype.</p></li>
+<li><p><strong>Reductions:</strong> <code class="docutils literal notranslate"><span class="pre">sum</span></code>, <code class="docutils literal notranslate"><span class="pre">prod</span></code>, <code class="docutils literal notranslate"><span class="pre">min</span></code>, <code class="docutils literal notranslate"><span class="pre">max</span></code>, <code class="docutils literal notranslate"><span class="pre">mean</span></code>, <code class="docutils literal notranslate"><span class="pre">any</span></code> and <code class="docutils literal notranslate"><span class="pre">all</span></code> reduce all the
+elements. They are methods, such as <code class="docutils literal notranslate"><span class="pre">a.sum()</span></code>, and NumPy functions, such as
+<code class="docutils literal notranslate"><span class="pre">numpy.max(a)</span></code>. Every process gets the same NumPy scalar.</p></li>
 </ul>
-<p>Reading with an index, such as <code class="docutils literal notranslate"><span class="pre">a[2:10]</span></code>, isn’t implemented yet: it raises
-<code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code>. The arrays are C order (row-major) only.</p>
+<p>Reading with an index which selects more than one element, such as <code class="docutils literal notranslate"><span class="pre">a[2:10]</span></code>, isn’t
+implemented yet: it raises <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code>. So do reductions along an axis, such
+as <code class="docutils literal notranslate"><span class="pre">a.sum(axis=0)</span></code>. The arrays are C order (row-major) only.</p>
 </section>
 <section id="installation">
 <h2>Installation<a class="headerlink" href="#installation" title="Link to this heading"></a></h2>

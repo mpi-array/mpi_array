@@ -5,14 +5,15 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>mpi_array.locale &mdash; mpi_array v0.1.0-1-ge967a14 documentation</title>
+  <title>mpi_array.locale &mdash; mpi_array v0.2.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/plot_directive.css" />
 
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=15ee3e1e"></script>
+      <script src="../../_static/documentation_options.js?v=683873e3"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/js/theme.js"></script>
@@ -217,6 +218,10 @@
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.comms.agree_on_error.html#mpi_array.comms.agree_on_error"><code class="docutils literal notranslate"><span class="pre">agree_on_error()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.comms.allgather_values.html">mpi_array.comms.allgather_values</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.comms.allgather_values.html#mpi_array.comms.allgather_values"><code class="docutils literal notranslate"><span class="pre">allgather_values()</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.comms.get_canonical_dims.html">mpi_array.comms.get_canonical_dims</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.comms.get_canonical_dims.html#mpi_array.comms.get_canonical_dims"><code class="docutils literal notranslate"><span class="pre">get_canonical_dims()</span></code></a></li>
 </ul>
@@ -337,6 +342,10 @@
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../../reference/mpi_array_distribution.html#functions">Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.distribution.calculate_split.html">mpi_array.distribution.calculate_split</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.distribution.calculate_split.html#mpi_array.distribution.calculate_split"><code class="docutils literal notranslate"><span class="pre">calculate_split()</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.distribution.convert_slice_split_to_struct.html">mpi_array.distribution.convert_slice_split_to_struct</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.distribution.convert_slice_split_to_struct.html#mpi_array.distribution.convert_slice_split_to_struct"><code class="docutils literal notranslate"><span class="pre">convert_slice_split_to_struct()</span></code></a></li>
 </ul>
@@ -922,12 +931,19 @@
 <p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../changelog.html">Changelog</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.1.0 - 2026-12-23</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.2.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#added">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#changed">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#fixed">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#known-limitations">Known limitations</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id2">0.1.0 - 2026-12-23</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id3">Added</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id4">Changed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id5">Fixed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id6">Known limitations</a></li>
 </ul>
 </li>
 </ul>
@@ -1605,8 +1621,8 @@
 
 <div class="viewcode-block" id="LndarrayProxy.calculate_intra_partition">
 <a class="viewcode-back" href="../../reference/generated/mpi_array.locale.LndarrayProxy.html#mpi_array.locale.LndarrayProxy.calculate_intra_partition">[docs]</a>
+    <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">calculate_intra_partition</span><span class="p">(</span>
-            <span class="bp">self</span><span class="p">,</span>
             <span class="n">intra_locale_size</span><span class="p">,</span>
             <span class="n">intra_locale_dims</span><span class="p">,</span>
             <span class="n">intra_locale_rank</span><span class="p">,</span>
@@ -1614,8 +1630,24 @@
             <span class="n">halo</span>
     <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Splits :samp:`{extent}` into :samp:`self.intra_locale_size` number</span>
-<span class="sd">        of tiles.</span>
+<span class="sd">        Splits the part of a locale, without its halo, into a tile for each process of the</span>
+<span class="sd">        locale. Returns the tile of one process. Makes no MPI calls.</span>
+
+<span class="sd">        :type intra_locale_size: :obj:`int`</span>
+<span class="sd">        :param intra_locale_size: The number of processes of the locale.</span>
+<span class="sd">        :type intra_locale_dims: sequence of :obj:`int`</span>
+<span class="sd">        :param intra_locale_dims: The number of tiles along each axis. A 0 lets the method</span>
+<span class="sd">           choose, as in :func:`mpi_array.comms.get_canonical_dims`.</span>
+<span class="sd">        :type intra_locale_rank: :obj:`int`</span>
+<span class="sd">        :param intra_locale_rank: The rank of the process in the locale.</span>
+<span class="sd">        :type extent: :obj:`mpi_array.distribution.LocaleExtent`</span>
+<span class="sd">        :param extent: The extent of the locale, with its halo.</span>
+<span class="sd">        :type halo: :samp:`(ndim, 2)` shaped :obj:`numpy.ndarray`</span>
+<span class="sd">        :param halo: The width of the halo of the tiles, on the low and high sides of each</span>
+<span class="sd">           axis. The method trims it to the halo of the locale.</span>
+<span class="sd">        :rtype: :obj:`tuple`</span>
+<span class="sd">        :return: The pair :samp:`({dims}, {slices})`: the number of tiles along each axis,</span>
+<span class="sd">           and the :obj:`PartitionViewSlices` of the tile, in locale indices.</span>
 <span class="sd">        """</span>
         <span class="n">key</span> <span class="o">=</span> \
             <span class="p">(</span>

@@ -16,6 +16,7 @@
       :nosignatures:
    
       ~gndarray.all
+      ~gndarray.any
       ~gndarray.calculate_copyfrom_updates
       ~gndarray.copy
       ~gndarray.copyfrom
@@ -27,8 +28,13 @@
       ~gndarray.inter_locale_barrier
       ~gndarray.intra_locale_barrier
       ~gndarray.locale_get
+      ~gndarray.max
+      ~gndarray.mean
+      ~gndarray.min
       ~gndarray.peer_rank_get
+      ~gndarray.prod
       ~gndarray.reshape
+      ~gndarray.sum
       ~gndarray.update
    
 

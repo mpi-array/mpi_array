@@ -1,0 +1,6 @@
+﻿mpi\_array.distribution.calculate\_split
+========================================
+
+.. currentmodule:: mpi_array.distribution
+
+.. autofunction:: calculate_split

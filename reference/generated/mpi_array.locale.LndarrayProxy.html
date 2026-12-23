@@ -6,14 +6,15 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>mpi_array.locale.LndarrayProxy &mdash; mpi_array v0.1.0-1-ge967a14 documentation</title>
+  <title>mpi_array.locale.LndarrayProxy &mdash; mpi_array v0.2.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/plot_directive.css" />
 
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=15ee3e1e"></script>
+      <script src="../../_static/documentation_options.js?v=683873e3"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/js/theme.js"></script>
@@ -220,6 +221,10 @@
 <li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.agree_on_error.html#mpi_array.comms.agree_on_error"><code class="docutils literal notranslate"><span class="pre">agree_on_error()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.allgather_values.html">mpi_array.comms.allgather_values</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.allgather_values.html#mpi_array.comms.allgather_values"><code class="docutils literal notranslate"><span class="pre">allgather_values()</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.get_canonical_dims.html">mpi_array.comms.get_canonical_dims</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.get_canonical_dims.html#mpi_array.comms.get_canonical_dims"><code class="docutils literal notranslate"><span class="pre">get_canonical_dims()</span></code></a></li>
 </ul>
@@ -340,6 +345,10 @@
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../mpi_array_distribution.html#functions">Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.distribution.calculate_split.html">mpi_array.distribution.calculate_split</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.distribution.calculate_split.html#mpi_array.distribution.calculate_split"><code class="docutils literal notranslate"><span class="pre">calculate_split()</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="mpi_array.distribution.convert_slice_split_to_struct.html">mpi_array.distribution.convert_slice_split_to_struct</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="mpi_array.distribution.convert_slice_split_to_struct.html#mpi_array.distribution.convert_slice_split_to_struct"><code class="docutils literal notranslate"><span class="pre">convert_slice_split_to_struct()</span></code></a></li>
 </ul>
@@ -925,12 +934,19 @@
 <p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../changelog.html">Changelog</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.1.0 - 2026-12-23</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.2.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#added">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#changed">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#fixed">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#known-limitations">Known limitations</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id2">0.1.0 - 2026-12-23</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id3">Added</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id4">Changed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id5">Fixed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id6">Known limitations</a></li>
 </ul>
 </li>
 </ul>
@@ -993,7 +1009,7 @@ Must be specified (not <code class="samp docutils literal notranslate"><span cla
 <table class="autosummary longtable docutils align-default">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#mpi_array.locale.LndarrayProxy.calculate_intra_partition" title="mpi_array.locale.LndarrayProxy.calculate_intra_partition"><code class="xref py py-obj docutils literal notranslate"><span class="pre">calculate_intra_partition</span></code></a></p></td>
-<td><p>Splits <code class="samp docutils literal notranslate"><em><span class="pre">extent</span></em></code> into <code class="samp docutils literal notranslate"><span class="pre">self.intra_locale_size</span></code> number of tiles.</p></td>
+<td><p>Splits the part of a locale, without its halo, into a tile for each process of the locale.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#mpi_array.locale.LndarrayProxy.fill" title="mpi_array.locale.LndarrayProxy.fill"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fill</span></code></a></p></td>
 <td><p>Fill the array with a scalar value (excludes ghost elements).</p></td>
@@ -1123,9 +1139,29 @@ the collective free, so it is skipped, and the exception propagates without wait
 
 <dl class="py method">
 <dt class="sig sig-object py" id="mpi_array.locale.LndarrayProxy.calculate_intra_partition">
-<span class="sig-name descname"><span class="pre">calculate_intra_partition</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">intra_locale_size</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">intra_locale_dims</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">intra_locale_rank</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">extent</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">halo</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mpi_array/locale.html#LndarrayProxy.calculate_intra_partition"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mpi_array.locale.LndarrayProxy.calculate_intra_partition" title="Link to this definition"></a></dt>
-<dd><p>Splits <code class="samp docutils literal notranslate"><em><span class="pre">extent</span></em></code> into <code class="samp docutils literal notranslate"><span class="pre">self.intra_locale_size</span></code> number
-of tiles.</p>
+<span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">calculate_intra_partition</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">intra_locale_size</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">intra_locale_dims</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">intra_locale_rank</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">extent</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">halo</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mpi_array/locale.html#LndarrayProxy.calculate_intra_partition"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mpi_array.locale.LndarrayProxy.calculate_intra_partition" title="Link to this definition"></a></dt>
+<dd><p>Splits the part of a locale, without its halo, into a tile for each process of the
+locale. Returns the tile of one process. Makes no MPI calls.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>intra_locale_size</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">int</span></code></a>) – The number of processes of the locale.</p></li>
+<li><p><strong>intra_locale_dims</strong> (sequence of <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">int</span></code></a>) – The number of tiles along each axis. A 0 lets the method
+choose, as in <a class="reference internal" href="mpi_array.comms.get_canonical_dims.html#mpi_array.comms.get_canonical_dims" title="mpi_array.comms.get_canonical_dims"><code class="xref py py-func docutils literal notranslate"><span class="pre">mpi_array.comms.get_canonical_dims()</span></code></a>.</p></li>
+<li><p><strong>intra_locale_rank</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">int</span></code></a>) – The rank of the process in the locale.</p></li>
+<li><p><strong>extent</strong> (<a class="reference internal" href="mpi_array.distribution.LocaleExtent.html#mpi_array.distribution.LocaleExtent" title="mpi_array.distribution.LocaleExtent"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mpi_array.distribution.LocaleExtent</span></code></a>) – The extent of the locale, with its halo.</p></li>
+<li><p><strong>halo</strong> (<code class="samp docutils literal notranslate"><span class="pre">(ndim,</span> <span class="pre">2)</span></code> shaped <a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">numpy.ndarray</span></code></a>) – The width of the halo of the tiles, on the low and high sides of each
+axis. The method trims it to the halo of the locale.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tuple</span></code></a></p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The pair <code class="samp docutils literal notranslate"><span class="pre">(</span><em><span class="pre">dims</span></em><span class="pre">,</span> <em><span class="pre">slices</span></em><span class="pre">)</span></code>: the number of tiles along each axis,
+and the <a class="reference internal" href="mpi_array.locale.PartitionViewSlices.html#mpi_array.locale.PartitionViewSlices" title="mpi_array.locale.PartitionViewSlices"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PartitionViewSlices</span></code></a> of the tile, in locale indices.</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py property">
