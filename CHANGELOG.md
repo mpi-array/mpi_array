@@ -4,6 +4,14 @@ The changes in each release of `mpi_array`. The version numbers follow
 [PEP 440](https://peps.python.org/pep-0440/).
 
 
+## Unreleased
+
+### Added
+
+- **`astype`:** `a.astype(dtype)` returns a copy of the array with another dtype, as in
+  NumPy. The copy has the same distribution.
+
+
 ## 0.2.0 - 2026-12-24
 
 ### Added

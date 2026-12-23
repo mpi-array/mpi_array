@@ -524,6 +524,48 @@ class GndarrayTest(_unittest.TestCase):
                 self.assertRaises(ValueError, setitem, (), [1, 2])
                 self.assertTrue((gary == 6.5).all())
 
+    def test_astype(self):
+        """
+        :meth:`mpi_array.globale.gndarray.astype` gives a copy with the dtype, distribution
+        and halos of :meth:`numpy.ndarray.astype`. A cast which :samp:`casting` doesn't allow
+        raises :obj:`TypeError` on all processes.
+        """
+        world = _mpi.COMM_WORLD
+        npy_ary = _np.linspace(-3.0, 3.0, 9 * 7).reshape(9, 7)
+        for kwargs in (
+            dict(distrib_type=DT_BLOCK, locale_type=LT_NODE, halo=1),
+            dict(distrib_type=DT_BLOCK, locale_type=LT_PROCESS, halo=((1, 0), (0, 2))),
+            dict(distrib_type=DT_CLONED, locale_type=LT_PROCESS),
+            dict(distrib_type=DT_SINGLE_LOCALE, locale_type=LT_NODE, halo=1),
+        ):
+            with _globale_creation.array(npy_ary, **kwargs) as gary:
+                gary.update()
+                casts = (("int16", "unsafe"), ("float32", "same_kind"), ("c16", "safe"))
+                for dtype, casting in casts:
+                    with gary.astype(dtype, casting=casting) as cast:
+                        self.assertEqual(_np.dtype(dtype), cast.dtype)
+                        self.assertTrue(cast.distribution is gary.distribution)
+                        # The halos are cast too, as for each element of the locale array.
+                        expected = gary.view_h.astype(dtype)
+                        self.assertTrue(
+                            world.allreduce(bool(_np.array_equal(cast.view_h, expected)), _mpi.LAND)
+                        )
+                for casting in ("safe", "same_kind", "no"):
+                    try:
+                        gary.astype("int32", casting=casting)
+                        raised = False
+                    except TypeError:
+                        raised = True
+                    self.assertTrue(world.allreduce(raised, op=_mpi.LAND))
+                self.assertTrue(gary.astype("float64", copy=False) is gary)
+                with gary.astype("float64") as same:
+                    self.assertFalse(same is gary)
+                    self.assertTrue((same == gary).all())
+
+        with _globale_creation.full((), 2.75, locale_type=LT_NODE) as zero_dim:
+            with zero_dim.astype("int8") as cast:
+                self.assertEqual(_np.int8(2), cast[()])
+
     def run_doc_script(self, doc_path, script_name):
         """
         Runs the script of a Markdown page of the source tree: the first fenced code block

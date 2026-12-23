@@ -1374,6 +1374,50 @@ class gndarray(_NDArrayOperatorsMixin):
 
         return ary_out
 
+    def astype(self, dtype, order='K', casting='unsafe', subok=True, copy=True):
+        """
+        Returns a copy of the array with the elements cast to :samp:`{dtype}`, as
+        :meth:`numpy.ndarray.astype` does. The copy has the same distribution, and its halos
+        hold the cast elements of the halos. Collective over the :samp:`peer_comm`: it creates
+        an array (see :func:`mpi_array.globale_creation.empty_like`).
+
+        :type dtype: :obj:`numpy.dtype`
+        :param dtype: The dtype of the copy.
+        :type order: :samp:`{'C', 'K', 'A'}`
+        :param order: Only C order is implemented, see :func:`mpi_array.locale.check_order`.
+        :type casting: :obj:`str`
+        :param casting: The casts which are allowed, as for :func:`numpy.can_cast`. The default
+           allows any cast.
+        :type subok: :obj:`bool`
+        :param subok: Ignored, the copy is a :obj:`gndarray`.
+        :type copy: :obj:`bool`
+        :param copy: With :samp:`False`, returns the array itself when it already has
+           the :samp:`{dtype}`.
+        :rtype: :obj:`gndarray`
+        :return: The copy.
+        :raises TypeError: On all processes, for a cast which :samp:`{casting}` doesn't allow.
+        """
+        from . import globale_creation as _globale_creation
+
+        dtype = _np.dtype(dtype)
+        if (not copy) and (dtype == self.dtype):
+            return self
+        if not _np.can_cast(self.dtype, dtype, casting=casting):
+            raise TypeError(
+                "Cannot cast array data from %r to %r according to the rule %r"
+                %
+                (self.dtype, dtype, casting)
+            )
+        ary_out = _globale_creation.empty_like(self, dtype=dtype, order=order)
+        _np.copyto(
+            ary_out.lndarray_proxy.rank_view_partition_h,
+            self.lndarray_proxy.rank_view_partition_h,
+            casting="unsafe"
+        )
+        self.intra_locale_barrier()
+
+        return ary_out
+
     def get_view(self, slice=None, start=None, stop=None, halo=0):
         """
         Returns :samp:`(ary, extent)` pair, where :samp:`ary` is a
