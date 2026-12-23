@@ -68,6 +68,9 @@ Each process reads and writes the elements through NumPy views of its locale arr
 The processes of a locale write their tiles at the same time, so each writes only to its
 own tile.
 
+To read one element of the globale array, `x = a[100, 150]` gives it to every process.
+It is a collective call, so read many elements through the views instead.
+
 The globale indices of the tile are `a.rank_globale_slice_n`, a `slice` for each axis.
 With its halo, they are `a.rank_globale_slice_h`. So `a.rank_view_n` holds the elements
 `image[a.rank_globale_slice_n]` of the image.
@@ -219,6 +222,7 @@ an exception on one process aborts all of them.
 | creating an array: `empty`, `zeros`, `ones`, `full`, `array`, `copy` and the `_like` forms | `peer_comm`                                             |
 | ufuncs and operators, such as `mpia.sqrt(a)`, `a + b` and `numpy.add(a, b, out=c)`         | `peer_comm`                                             |
 | `a.update()`, `a.initialise_windows()`, and reductions such as `a.sum()` and `a.all()`     | `peer_comm`                                             |
+| reading an element, `x = a[i, j]`                                                          | `peer_comm`                                             |
 | `copyto(dst, src)` and `dst.copyfrom(src)`                                                 | the `peer_comm` of `src`                                |
 | `a.free()`, and the end of a `with` block                                                  | `peer_comm`                                             |
 | `a[index] = value`, `a.fill(value)`, `a.fill_h(value)` and `a.intra_locale_barrier()`      | `intra_locale_comm`                                     |
@@ -228,8 +232,8 @@ an exception on one process aborts all of them.
 
 Some of these calls wait for other processes:
 
-- `update()`, `copyto()` and the reductions, such as `a.sum()`, wait for all the
-  processes.
+- `update()`, `copyto()`, reading an element and the reductions, such as `a.sum()`,
+  wait for all the processes.
 - A ufunc waits for the processes of each locale before it returns. When a locale reads
   elements of another locale, the ufunc waits for all the locales too.
 - The functions which create an array and write its elements, such as `zeros()`, wait for

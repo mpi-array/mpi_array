@@ -762,18 +762,47 @@ class gndarray(_NDArrayOperatorsMixin):
             self.free()
         return False
 
-    def __getitem__(self, i):
+    def __getitem__(self, index):
         """
-        Not implemented yet, raises :obj:`NotImplementedError`.
-        Use :meth:`locale_get` or :meth:`peer_rank_get` to fetch a region of the array.
-        Assignment to an index works, see :meth:`__setitem__`.
+        Returns the element at :samp:`{index}`, which has an integer for each axis, as
+        in :samp:`{x} = {a}[10, 10, 10]`. All the processes call it with the same index, and
+        all of them return the element, a NumPy scalar. A 0-d array has the
+        index :samp:`()`.
+
+        Collective over the :samp:`peer_comm`: the process whose tile holds the element
+        sends it to the others. Reading many elements one by one is slow, so read a tile
+        with :attr:`rank_view_n`.
+
+        :type index: :obj:`int` or :obj:`tuple` of :obj:`int`
+        :param index: The globale indices of the element. Negative indices count from the
+           end of their axis, as in NumPy.
+        :raises IndexError: For an index which NumPy rejects, such as an integer out of
+           the bounds of its axis.
+        :raises NotImplementedError: For slices, :obj:`Ellipsis`, :samp:`None` and advanced
+           indices, which select more than one element. Read the tile of this process
+           with :attr:`rank_view_n`, or a region with :meth:`locale_get`.
         """
-        raise NotImplementedError(
-            "Indexing a gndarray (index=%r) is not implemented, "
-            "use gndarray.locale_get or gndarray.peer_rank_get to fetch a region."
-            %
-            (i,)
-        )
+        selection = _normalize_basic_index(index, self.shape)
+        items = index if isinstance(index, tuple) else (index,)
+        if any(isinstance(item, range) for item in selection) or any(i is Ellipsis for i in items):
+            raise NotImplementedError(
+                "Reading with an index which selects more than one element (index=%r) is not"
+                " implemented: give an integer for each axis. Read the tile of this process"
+                " with gndarray.rank_view_n, or a region with gndarray.locale_get." % (index,)
+            )
+        # One tile holds the counted copy of the element, its halo copies may be stale.
+        is_found = False
+        value = None
+        if self._rank_view_is_counted:
+            indices = _intersect_selection(selection, self.rank_globale_slice_n)
+            if indices is not None:
+                is_found = True
+                value = self.rank_view_n[indices[0]]
+        peer_comm = self.locale_comms.peer_comm
+        root = peer_comm.allreduce(peer_comm.rank if is_found else peer_comm.size, op=_mpi.MIN)
+        if root >= peer_comm.size:
+            raise RuntimeError("No process holds the element at index %r." % (index,))
+        return peer_comm.bcast(value, root)
 
     def __setitem__(self, index, value):
         """
@@ -1000,10 +1029,10 @@ class gndarray(_NDArrayOperatorsMixin):
     def _rank_view_is_counted(self):
         """
         Whether the tile of this process, :attr:`rank_view_n`, holds the counted copy of its
-        elements. Reductions use the counted copies, and each element has one. Every locale
-        of a cloned array holds all the elements, so only the tiles of locale 0 count. All
-        the processes of a locale see the element of a 0-d array, so only one of them
-        counts it. Not collective.
+        elements. Reductions and reading an element use the counted copies, and each element
+        has one. Every locale of a cloned array holds all the elements, so only the tiles of
+        locale 0 count. All the processes of a locale see the element of a 0-d array, so
+        only one of them counts it. Not collective.
         """
         if self._lndarray_proxy.locale_extent.size_n <= 0:
             return False

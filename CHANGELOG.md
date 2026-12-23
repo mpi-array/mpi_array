@@ -13,6 +13,9 @@ The changes in each release of `mpi_array`. The version numbers follow
   `numpy.max(a)`. `ufunc.reduce` with `axis=None` reduces all the elements too. Every
   process gets the same NumPy scalar. The halos don't count, and neither do the extra
   copies of a cloned array.
+- **Reading an element:** `x = a[10, 10, 10]` gives the element to every process, as a
+  NumPy scalar. Indices which select more than one element, such as `a[2:10]`, still
+  raise `NotImplementedError`.
 
 ### Changed
 
