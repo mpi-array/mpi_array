@@ -1,0 +1,6 @@
+﻿mpi\_array.indexing.intersect\_selection
+========================================
+
+.. currentmodule:: mpi_array.indexing
+
+.. autofunction:: intersect_selection

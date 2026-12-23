@@ -6,14 +6,14 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Smoothing an array with a halo &mdash; mpi_array 0.1.0dev1-316-ga3e71ed documentation</title>
+  <title>Smoothing an array with a halo &mdash; mpi_array v0.1.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
 
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=8358c54b"></script>
+      <script src="../_static/documentation_options.js?v=fa47ad08"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/js/theme.js"></script>
@@ -533,6 +533,14 @@
 <li class="toctree-l4"><a class="reference internal" href="../reference/generated/mpi_array.indexing.calc_intersection_split.html#mpi_array.indexing.calc_intersection_split"><code class="docutils literal notranslate"><span class="pre">calc_intersection_split()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../reference/generated/mpi_array.indexing.normalize_basic_index.html">mpi_array.indexing.normalize_basic_index</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../reference/generated/mpi_array.indexing.normalize_basic_index.html#mpi_array.indexing.normalize_basic_index"><code class="docutils literal notranslate"><span class="pre">normalize_basic_index()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../reference/generated/mpi_array.indexing.intersect_selection.html">mpi_array.indexing.intersect_selection</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../reference/generated/mpi_array.indexing.intersect_selection.html#mpi_array.indexing.intersect_selection"><code class="docutils literal notranslate"><span class="pre">intersect_selection()</span></code></a></li>
+</ul>
+</li>
 </ul>
 </li>
 </ul>
@@ -914,6 +922,20 @@
 </ul>
 </li>
 </ul>
+<p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../changelog.html">Changelog</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../changelog.html#id1">0.1.0 - 2026-12-23</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#added">Added</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#changed">Changed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#fixed">Fixed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#known-limitations">Known limitations</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
 
         </div>
       </div>
@@ -1205,7 +1227,7 @@ an exception on one process aborts all of them.</p>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">a.free()</span></code>, and the end of a <code class="docutils literal notranslate"><span class="pre">with</span></code> block</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">peer_comm</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">a.fill(value)</span></code>, <code class="docutils literal notranslate"><span class="pre">a.fill_h(value)</span></code> and <code class="docutils literal notranslate"><span class="pre">a.intra_locale_barrier()</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">a[index]</span> <span class="pre">=</span> <span class="pre">value</span></code>, <code class="docutils literal notranslate"><span class="pre">a.fill(value)</span></code>, <code class="docutils literal notranslate"><span class="pre">a.fill_h(value)</span></code> and <code class="docutils literal notranslate"><span class="pre">a.intra_locale_barrier()</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">intra_locale_comm</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">a.locale_get(...)</span></code>, and the <code class="docutils literal notranslate"><span class="pre">free()</span></code> of its result</p></td>
@@ -1225,7 +1247,7 @@ an exception on one process aborts all of them.</p>
 <li><p>A ufunc waits for the processes of each locale before it returns. When a locale reads
 elements of another locale, the ufunc waits for all the locales too.</p></li>
 <li><p>The functions which create an array and write its elements, such as <code class="docutils literal notranslate"><span class="pre">zeros()</span></code>, wait for
-the processes of each locale. So does <code class="docutils literal notranslate"><span class="pre">fill()</span></code>.</p></li>
+the processes of each locale. So do <code class="docutils literal notranslate"><span class="pre">fill()</span></code> and assignments such as <code class="docutils literal notranslate"><span class="pre">a[2:10]</span> <span class="pre">=</span> <span class="pre">5</span></code>.</p></li>
 </ul>
 <p>The views don’t wait, so:</p>
 <ul class="simple">
@@ -1272,6 +1294,8 @@ each process write its own tile. For example, from a NumPy file:</p>
 <span class="n">a</span><span class="o">.</span><span class="n">update</span><span class="p">()</span>
 </pre></div>
 </div>
+<p>The assignment <code class="docutils literal notranslate"><span class="pre">a[...]</span> <span class="pre">=</span> <span class="pre">image</span></code> does the same, and writes the halos too: each process
+reads its part of the file, halo included.</p>
 <p><strong>Processes and shared memory.</strong> NumPy computes a tile on one core, so a node needs a
 process for each of its cores to use them all. The processes of a node locale share one
 copy of their part, and <code class="docutils literal notranslate"><span class="pre">update()</span></code> copies halos only between locales.</p>
@@ -1316,7 +1340,7 @@ ufuncs, <code class="docutils literal notranslate"><span class="pre">copyto()</s
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2017 The Australian National University..</p>
+    <p>&#169; Copyright 2017-2026 The Australian National University.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

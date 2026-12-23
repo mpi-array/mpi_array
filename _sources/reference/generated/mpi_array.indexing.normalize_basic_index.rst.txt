@@ -1,0 +1,6 @@
+﻿mpi\_array.indexing.normalize\_basic\_index
+===========================================
+
+.. currentmodule:: mpi_array.indexing
+
+.. autofunction:: normalize_basic_index

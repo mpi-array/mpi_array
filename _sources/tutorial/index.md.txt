@@ -214,7 +214,7 @@ an exception on one process aborts all of them.
 | `a.update()`, `a.all()` and `a.initialise_windows()`                                       | `peer_comm`                                             |
 | `copyto(dst, src)` and `dst.copyfrom(src)`                                                 | the `peer_comm` of `src`                                |
 | `a.free()`, and the end of a `with` block                                                  | `peer_comm`                                             |
-| `a.fill(value)`, `a.fill_h(value)` and `a.intra_locale_barrier()`                          | `intra_locale_comm`                                     |
+| `a[index] = value`, `a.fill(value)`, `a.fill_h(value)` and `a.intra_locale_barrier()`      | `intra_locale_comm`                                     |
 | `a.locale_get(...)`, and the `free()` of its result                                        | `intra_locale_comm`                                     |
 | `a.inter_locale_barrier()`                                                                 | `inter_locale_comm`; the other processes return at once |
 | `a.peer_rank_get(...)`, and the views such as `a.rank_view_n`                              | not collective                                          |
@@ -225,7 +225,7 @@ Some of these calls wait for other processes:
 - A ufunc waits for the processes of each locale before it returns. When a locale reads
   elements of another locale, the ufunc waits for all the locales too.
 - The functions which create an array and write its elements, such as `zeros()`, wait for
-  the processes of each locale. So does `fill()`.
+  the processes of each locale. So do `fill()` and assignments such as `a[2:10] = 5`.
 
 The views don't wait, so:
 
@@ -278,6 +278,9 @@ a = mpia.empty(image.shape, dtype=image.dtype, halo=1)
 a.rank_view_n[...] = image[a.rank_globale_slice_n]  # Reads the tile from the file.
 a.update()
 ```
+
+The assignment `a[...] = image` does the same, and writes the halos too: each process
+reads its part of the file, halo included.
 
 **Processes and shared memory.** NumPy computes a tile on one core, so a node needs a
 process for each of its cores to use them all. The processes of a node locale share one

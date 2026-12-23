@@ -6,14 +6,14 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>The mpi_array.indexing Module &mdash; mpi_array 0.1.0dev1-316-ga3e71ed documentation</title>
+  <title>The mpi_array.indexing Module &mdash; mpi_array v0.1.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
 
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=8358c54b"></script>
+      <script src="../_static/documentation_options.js?v=fa47ad08"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/js/theme.js"></script>
@@ -533,6 +533,14 @@
 <li class="toctree-l4"><a class="reference internal" href="generated/mpi_array.indexing.calc_intersection_split.html#mpi_array.indexing.calc_intersection_split"><code class="docutils literal notranslate"><span class="pre">calc_intersection_split()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="generated/mpi_array.indexing.normalize_basic_index.html">mpi_array.indexing.normalize_basic_index</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="generated/mpi_array.indexing.normalize_basic_index.html#mpi_array.indexing.normalize_basic_index"><code class="docutils literal notranslate"><span class="pre">normalize_basic_index()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="generated/mpi_array.indexing.intersect_selection.html">mpi_array.indexing.intersect_selection</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="generated/mpi_array.indexing.intersect_selection.html#mpi_array.indexing.intersect_selection"><code class="docutils literal notranslate"><span class="pre">intersect_selection()</span></code></a></li>
+</ul>
+</li>
 </ul>
 </li>
 </ul>
@@ -914,6 +922,20 @@
 </ul>
 </li>
 </ul>
+<p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../changelog.html">Changelog</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../changelog.html#id1">0.1.0 - 2026-12-23</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#added">Added</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#changed">Changed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#fixed">Fixed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#known-limitations">Known limitations</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
 
         </div>
       </div>
@@ -956,6 +978,12 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="generated/mpi_array.indexing.calc_intersection_split.html#mpi_array.indexing.calc_intersection_split" title="mpi_array.indexing.calc_intersection_split"><code class="xref py py-obj docutils literal notranslate"><span class="pre">calc_intersection_split</span></code></a>(dst_extent, ...)</p></td>
 <td><p>Calculates intersection between <code class="samp docutils literal notranslate"><em><span class="pre">dst_extent</span></em></code> and <code class="samp docutils literal notranslate"><em><span class="pre">src_extent</span></em></code>. It returns two lists. The regions of <code class="samp docutils literal notranslate"><em><span class="pre">dst_extent</span></em></code> which <strong>do not</strong> intersect <code class="samp docutils literal notranslate"><em><span class="pre">src_extent</span></em></code> are <em>left-over</em> <code class="samp docutils literal notranslate"><span class="pre">type(</span><em><span class="pre">dst_extent</span></em><span class="pre">)</span></code> elements. The regions which <strong>do</strong> intersect are <em>update</em> elements, which a call to the factory object <code class="samp docutils literal notranslate"><span class="pre">update_factory</span></code> creates::.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/mpi_array.indexing.normalize_basic_index.html#mpi_array.indexing.normalize_basic_index" title="mpi_array.indexing.normalize_basic_index"><code class="xref py py-obj docutils literal notranslate"><span class="pre">normalize_basic_index</span></code></a>(index, shape)</p></td>
+<td><p>Returns the elements which a NumPy <em>basic index</em> selects in an array of shape <code class="samp docutils literal notranslate"><em><span class="pre">shape</span></em></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/mpi_array.indexing.intersect_selection.html#mpi_array.indexing.intersect_selection" title="mpi_array.indexing.intersect_selection"><code class="xref py py-obj docutils literal notranslate"><span class="pre">intersect_selection</span></code></a>(selection, slices)</p></td>
+<td><p>Returns the elements of <code class="samp docutils literal notranslate"><em><span class="pre">selection</span></em></code> which are also elements of <code class="samp docutils literal notranslate"><em><span class="pre">slices</span></em></code>, a box of the indexed array.</p></td>
+</tr>
 </tbody>
 </table>
 </section>
@@ -972,7 +1000,7 @@
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2017 The Australian National University..</p>
+    <p>&#169; Copyright 2017-2026 The Australian National University.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

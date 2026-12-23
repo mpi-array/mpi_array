@@ -5,14 +5,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>mpi_array.globale &mdash; mpi_array 0.1.0dev1-316-ga3e71ed documentation</title>
+  <title>mpi_array.globale &mdash; mpi_array v0.1.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
 
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=8358c54b"></script>
+      <script src="../../_static/documentation_options.js?v=fa47ad08"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/js/theme.js"></script>
@@ -530,6 +530,14 @@
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.indexing.calc_intersection_split.html#mpi_array.indexing.calc_intersection_split"><code class="docutils literal notranslate"><span class="pre">calc_intersection_split()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.indexing.normalize_basic_index.html">mpi_array.indexing.normalize_basic_index</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.indexing.normalize_basic_index.html#mpi_array.indexing.normalize_basic_index"><code class="docutils literal notranslate"><span class="pre">normalize_basic_index()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.indexing.intersect_selection.html">mpi_array.indexing.intersect_selection</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.indexing.intersect_selection.html#mpi_array.indexing.intersect_selection"><code class="docutils literal notranslate"><span class="pre">intersect_selection()</span></code></a></li>
+</ul>
+</li>
 </ul>
 </li>
 </ul>
@@ -911,6 +919,20 @@
 </ul>
 </li>
 </ul>
+<p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../changelog.html">Changelog</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.1.0 - 2026-12-23</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#added">Added</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#changed">Changed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#fixed">Fixed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#known-limitations">Known limitations</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
 
         </div>
       </div>
@@ -987,6 +1009,8 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">.comms</span><span class="w"> </span><span class="kn">import</span> <span class="n">agree_on_error</span> <span class="k">as</span> <span class="n">_agree_on_error</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.distribution</span><span class="w"> </span><span class="kn">import</span> <span class="n">LocaleExtent</span> <span class="k">as</span> <span class="n">_LocaleExtent</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.indexing</span><span class="w"> </span><span class="kn">import</span> <span class="n">HaloIndexingExtent</span> <span class="k">as</span> <span class="n">_HaloIndexingExtent</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.indexing</span><span class="w"> </span><span class="kn">import</span> <span class="n">normalize_basic_index</span> <span class="k">as</span> <span class="n">_normalize_basic_index</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.indexing</span><span class="w"> </span><span class="kn">import</span> <span class="n">intersect_selection</span> <span class="k">as</span> <span class="n">_intersect_selection</span>
 
 <span class="n">__author__</span> <span class="o">=</span> <span class="s2">"Shane J. Latham"</span>
 <span class="n">__license__</span> <span class="o">=</span> <span class="n">_license</span><span class="p">()</span>
@@ -1774,6 +1798,7 @@
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Not implemented yet, raises :obj:`NotImplementedError`.</span>
 <span class="sd">        Use :meth:`locale_get` or :meth:`peer_rank_get` to fetch a region of the array.</span>
+<span class="sd">        Assignment to an index works, see :meth:`__setitem__`.</span>
 <span class="sd">        """</span>
         <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
             <span class="s2">"Indexing a gndarray (index=</span><span class="si">%r</span><span class="s2">) is not implemented, "</span>
@@ -1785,18 +1810,75 @@
 
 <div class="viewcode-block" id="gndarray.__setitem__">
 <a class="viewcode-back" href="../../reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.__setitem__">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="fm">__setitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="n">v</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__setitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">,</span> <span class="n">value</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Not implemented yet, raises :obj:`NotImplementedError`.</span>
-<span class="sd">        Use :meth:`fill`, :func:`copyto` or a ufunc with the :samp:`out` argument</span>
-<span class="sd">        to assign elements.</span>
+<span class="sd">        Assigns :samp:`{value}` to the elements which :samp:`{index}` selects, as</span>
+<span class="sd">        for a :obj:`numpy.ndarray`. For example, :samp:`{a}[10, 10, 10] = 1`</span>
+<span class="sd">        and :samp:`{a}[2:10] = 5`. All the processes call it with the same index and value.</span>
+
+<span class="sd">        Each process writes its part of the locale array, without communication. The halo</span>
+<span class="sd">        copies of the elements get the new values too. Before it returns, the processes of</span>
+<span class="sd">        each locale wait for each other. Then they may read the elements of their locale.</span>
+
+<span class="sd">        :type index: :obj:`int`, :obj:`slice`, :obj:`Ellipsis` or :obj:`tuple` of them</span>
+<span class="sd">        :param index: A NumPy basic index (see</span>
+<span class="sd">           :func:`mpi_array.indexing.normalize_basic_index`), with globale indices.</span>
+<span class="sd">        :type value: scalar or array_like</span>
+<span class="sd">        :param value: The new elements. They broadcast to the shape of the selection</span>
+<span class="sd">           and convert to the dtype of the array, as in NumPy.</span>
+<span class="sd">        :raises IndexError: For an index which NumPy rejects, such as an integer out of</span>
+<span class="sd">           the bounds of its axis.</span>
+<span class="sd">        :raises ValueError: If the value doesn't broadcast to the shape of the selection.</span>
+<span class="sd">        :raises NotImplementedError: For :samp:`None` (:obj:`numpy.newaxis`) and the</span>
+<span class="sd">           booleans and sequences of advanced indexing in the index. Also for</span>
+<span class="sd">           a :obj:`gndarray` value: :func:`copyto` copies a whole array.</span>
 <span class="sd">        """</span>
-        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
-            <span class="s2">"Assigning to a gndarray index/slice (index=</span><span class="si">%r</span><span class="s2">) is not implemented, "</span>
-            <span class="s2">"use gndarray.fill, mpi_array.globale.copyto or a ufunc with out=."</span>
-            <span class="o">%</span>
-            <span class="p">(</span><span class="n">i</span><span class="p">,)</span>
-        <span class="p">)</span></div>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">gndarray</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
+                <span class="s2">"Assigning a gndarray to an index of a gndarray is not implemented, "</span>
+                <span class="s2">"use mpi_array.copyto to copy a whole array."</span>
+            <span class="p">)</span>
+        <span class="n">selection</span> <span class="o">=</span> <span class="n">_normalize_basic_index</span><span class="p">(</span><span class="n">index</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+        <span class="n">selection_shape</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">item</span><span class="p">)</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">selection</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="nb">range</span><span class="p">))</span>
+        <span class="n">is_sequence</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">))</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">value</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="s2">"biufc"</span><span class="p">):</span>
+            <span class="c1"># Each process converts the elements of its part only, when it assigns them.</span>
+            <span class="c1"># So it reads only its part of a large value, such as a memory-mapped file.</span>
+            <span class="n">value</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="c1"># Converted on all processes, which then all raise the same errors.</span>
+            <span class="n">value</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+        <span class="c1"># As in NumPy, an array value can have extra leading axes of length 1, a list can't.</span>
+        <span class="k">if</span> <span class="n">is_sequence</span> <span class="ow">and</span> <span class="p">(</span><span class="n">value</span><span class="o">.</span><span class="n">ndim</span> <span class="o">&gt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">selection_shape</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"setting an array element with a sequence. The requested array would exceed"</span>
+                <span class="s2">" the maximum number of dimension of </span><span class="si">%d</span><span class="s2">."</span> <span class="o">%</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">selection_shape</span><span class="p">),)</span>
+            <span class="p">)</span>
+        <span class="k">while</span> <span class="p">(</span><span class="n">value</span><span class="o">.</span><span class="n">ndim</span> <span class="o">&gt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">selection_shape</span><span class="p">))</span> <span class="ow">and</span> <span class="p">(</span><span class="n">value</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="mi">1</span><span class="p">):</span>
+            <span class="n">value</span> <span class="o">=</span> <span class="n">value</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">value</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">broadcast_to</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">selection_shape</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"could not broadcast input array from shape </span><span class="si">%s</span><span class="s2"> into shape </span><span class="si">%s</span><span class="s2">"</span>
+                <span class="o">%</span>
+                <span class="p">(</span><span class="n">value</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">selection_shape</span><span class="p">)</span>
+            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+
+        <span class="n">proxy</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lndarray_proxy</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="c1"># All the processes of the locale share the element: one writes it.</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">locale_comms</span><span class="o">.</span><span class="n">have_valid_inter_locale_comm</span><span class="p">:</span>
+                <span class="n">proxy</span><span class="o">.</span><span class="n">lndarray</span><span class="p">[</span><span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="c1"># The parts of the processes split the locale array, halo included.</span>
+            <span class="n">part_slices</span> <span class="o">=</span> \
+                <span class="bp">self</span><span class="o">.</span><span class="n">_rank_globale_slice</span><span class="p">(</span><span class="n">proxy</span><span class="o">.</span><span class="n">intra_partition</span><span class="o">.</span><span class="n">rank_view_partition_slice_h</span><span class="p">)</span>
+            <span class="n">indices</span> <span class="o">=</span> <span class="n">_intersect_selection</span><span class="p">(</span><span class="n">selection</span><span class="p">,</span> <span class="n">part_slices</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">indices</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">part_index</span><span class="p">,</span> <span class="n">selection_index</span> <span class="o">=</span> <span class="n">indices</span>
+                <span class="n">proxy</span><span class="o">.</span><span class="n">rank_view_partition_h</span><span class="p">[</span><span class="n">part_index</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span><span class="p">[</span><span class="n">selection_index</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">intra_locale_barrier</span><span class="p">()</span></div>
 
 
 <div class="viewcode-block" id="gndarray.__array_ufunc__">
@@ -2463,7 +2545,7 @@
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2017 The Australian National University..</p>
+    <p>&#169; Copyright 2017-2026 The Australian National University.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

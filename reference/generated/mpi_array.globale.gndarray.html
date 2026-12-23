@@ -6,14 +6,14 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>mpi_array.globale.gndarray &mdash; mpi_array 0.1.0dev1-316-ga3e71ed documentation</title>
+  <title>mpi_array.globale.gndarray &mdash; mpi_array v0.1.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
 
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=8358c54b"></script>
+      <script src="../../_static/documentation_options.js?v=fa47ad08"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/js/theme.js"></script>
@@ -533,6 +533,14 @@
 <li class="toctree-l4"><a class="reference internal" href="mpi_array.indexing.calc_intersection_split.html#mpi_array.indexing.calc_intersection_split"><code class="docutils literal notranslate"><span class="pre">calc_intersection_split()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.indexing.normalize_basic_index.html">mpi_array.indexing.normalize_basic_index</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.indexing.normalize_basic_index.html#mpi_array.indexing.normalize_basic_index"><code class="docutils literal notranslate"><span class="pre">normalize_basic_index()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.indexing.intersect_selection.html">mpi_array.indexing.intersect_selection</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.indexing.intersect_selection.html#mpi_array.indexing.intersect_selection"><code class="docutils literal notranslate"><span class="pre">intersect_selection()</span></code></a></li>
+</ul>
+</li>
 </ul>
 </li>
 </ul>
@@ -914,6 +922,20 @@
 </ul>
 </li>
 </ul>
+<p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../changelog.html">Changelog</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.1.0 - 2026-12-23</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#added">Added</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#changed">Changed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#fixed">Fixed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#known-limitations">Known limitations</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
 
         </div>
       </div>
@@ -1112,15 +1134,39 @@ explicit <a class="reference internal" href="#mpi_array.globale.gndarray.free" t
 <dt class="sig sig-object py" id="mpi_array.globale.gndarray.__getitem__">
 <span class="sig-name descname"><span class="pre">__getitem__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">i</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mpi_array/globale.html#gndarray.__getitem__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mpi_array.globale.gndarray.__getitem__" title="Link to this definition"></a></dt>
 <dd><p>Not implemented yet, raises <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#NotImplementedError" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NotImplementedError</span></code></a>.
-Use <a class="reference internal" href="#mpi_array.globale.gndarray.locale_get" title="mpi_array.globale.gndarray.locale_get"><code class="xref py py-meth docutils literal notranslate"><span class="pre">locale_get()</span></code></a> or <a class="reference internal" href="#mpi_array.globale.gndarray.peer_rank_get" title="mpi_array.globale.gndarray.peer_rank_get"><code class="xref py py-meth docutils literal notranslate"><span class="pre">peer_rank_get()</span></code></a> to fetch a region of the array.</p>
+Use <a class="reference internal" href="#mpi_array.globale.gndarray.locale_get" title="mpi_array.globale.gndarray.locale_get"><code class="xref py py-meth docutils literal notranslate"><span class="pre">locale_get()</span></code></a> or <a class="reference internal" href="#mpi_array.globale.gndarray.peer_rank_get" title="mpi_array.globale.gndarray.peer_rank_get"><code class="xref py py-meth docutils literal notranslate"><span class="pre">peer_rank_get()</span></code></a> to fetch a region of the array.
+Assignment to an index works, see <a class="reference internal" href="#mpi_array.globale.gndarray.__setitem__" title="mpi_array.globale.gndarray.__setitem__"><code class="xref py py-meth docutils literal notranslate"><span class="pre">__setitem__()</span></code></a>.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="mpi_array.globale.gndarray.__setitem__">
-<span class="sig-name descname"><span class="pre">__setitem__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">i</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">v</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mpi_array/globale.html#gndarray.__setitem__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mpi_array.globale.gndarray.__setitem__" title="Link to this definition"></a></dt>
-<dd><p>Not implemented yet, raises <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#NotImplementedError" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NotImplementedError</span></code></a>.
-Use <a class="reference internal" href="#mpi_array.globale.gndarray.fill" title="mpi_array.globale.gndarray.fill"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fill()</span></code></a>, <a class="reference internal" href="mpi_array.globale.copyto.html#mpi_array.globale.copyto" title="mpi_array.globale.copyto"><code class="xref py py-func docutils literal notranslate"><span class="pre">copyto()</span></code></a> or a ufunc with the <code class="samp docutils literal notranslate"><span class="pre">out</span></code> argument
-to assign elements.</p>
+<span class="sig-name descname"><span class="pre">__setitem__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">index</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mpi_array/globale.html#gndarray.__setitem__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mpi_array.globale.gndarray.__setitem__" title="Link to this definition"></a></dt>
+<dd><p>Assigns <code class="samp docutils literal notranslate"><em><span class="pre">value</span></em></code> to the elements which <code class="samp docutils literal notranslate"><em><span class="pre">index</span></em></code> selects, as
+for a <a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">numpy.ndarray</span></code></a>. For example, <code class="samp docutils literal notranslate"><em><span class="pre">a</span></em><span class="pre">[10,</span> <span class="pre">10,</span> <span class="pre">10]</span> <span class="pre">=</span> <span class="pre">1</span></code>
+and <code class="samp docutils literal notranslate"><em><span class="pre">a</span></em><span class="pre">[2:10]</span> <span class="pre">=</span> <span class="pre">5</span></code>. All the processes call it with the same index and value.</p>
+<p>Each process writes its part of the locale array, without communication. The halo
+copies of the elements get the new values too. Before it returns, the processes of
+each locale wait for each other. Then they may read the elements of their locale.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>index</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">int</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#slice" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">slice</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/constants.html#Ellipsis" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Ellipsis</span></code></a> or <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tuple</span></code></a> of them) – A NumPy basic index (see
+<a class="reference internal" href="mpi_array.indexing.normalize_basic_index.html#mpi_array.indexing.normalize_basic_index" title="mpi_array.indexing.normalize_basic_index"><code class="xref py py-func docutils literal notranslate"><span class="pre">mpi_array.indexing.normalize_basic_index()</span></code></a>), with globale indices.</p></li>
+<li><p><strong>value</strong> (<em>scalar</em><em> or </em><em>array_like</em>) – The new elements. They broadcast to the shape of the selection
+and convert to the dtype of the array, as in NumPy.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#IndexError" title="(in Python v3.15)"><strong>IndexError</strong></a> – For an index which NumPy rejects, such as an integer out of
+the bounds of its axis.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If the value doesn’t broadcast to the shape of the selection.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#NotImplementedError" title="(in Python v3.15)"><strong>NotImplementedError</strong></a> – For <code class="samp docutils literal notranslate"><span class="pre">None</span></code> (<a class="reference external" href="https://numpy.org/doc/stable/reference/constants.html#numpy.newaxis" title="(in NumPy v2.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">numpy.newaxis</span></code></a>) and the
+booleans and sequences of advanced indexing in the index. Also for
+a <a class="reference internal" href="#mpi_array.globale.gndarray" title="mpi_array.globale.gndarray"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gndarray</span></code></a> value: <a class="reference internal" href="mpi_array.globale.copyto.html#mpi_array.globale.copyto" title="mpi_array.globale.copyto"><code class="xref py py-func docutils literal notranslate"><span class="pre">copyto()</span></code></a> copies a whole array.</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py method">
@@ -1485,7 +1531,7 @@ released the array (see <a class="reference internal" href="mpi_array.comms.Defe
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2017 The Australian National University..</p>
+    <p>&#169; Copyright 2017-2026 The Australian National University.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

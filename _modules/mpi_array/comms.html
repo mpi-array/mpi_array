@@ -5,14 +5,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>mpi_array.comms &mdash; mpi_array 0.1.0dev1-316-ga3e71ed documentation</title>
+  <title>mpi_array.comms &mdash; mpi_array v0.1.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
 
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=8358c54b"></script>
+      <script src="../../_static/documentation_options.js?v=fa47ad08"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/js/theme.js"></script>
@@ -530,6 +530,14 @@
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.indexing.calc_intersection_split.html#mpi_array.indexing.calc_intersection_split"><code class="docutils literal notranslate"><span class="pre">calc_intersection_split()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.indexing.normalize_basic_index.html">mpi_array.indexing.normalize_basic_index</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.indexing.normalize_basic_index.html#mpi_array.indexing.normalize_basic_index"><code class="docutils literal notranslate"><span class="pre">normalize_basic_index()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.indexing.intersect_selection.html">mpi_array.indexing.intersect_selection</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.indexing.intersect_selection.html#mpi_array.indexing.intersect_selection"><code class="docutils literal notranslate"><span class="pre">intersect_selection()</span></code></a></li>
+</ul>
+</li>
 </ul>
 </li>
 </ul>
@@ -911,6 +919,20 @@
 </ul>
 </li>
 </ul>
+<p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../changelog.html">Changelog</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.1.0 - 2026-12-23</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#added">Added</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#changed">Changed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#fixed">Fixed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#known-limitations">Known limitations</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
 
         </div>
       </div>
@@ -1018,6 +1040,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">.license</span><span class="w"> </span><span class="kn">import</span> <span class="n">license</span> <span class="k">as</span> <span class="n">_license</span><span class="p">,</span> <span class="n">copyright</span> <span class="k">as</span> <span class="n">_copyright</span><span class="p">,</span> <span class="n">version</span> <span class="k">as</span> <span class="n">_version</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">atexit</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_atexit</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">operator</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_operator</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">weakref</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_weakref</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_sys</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">mpi4py.MPI</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_mpi</span>
@@ -3287,8 +3310,9 @@
 <span class="sd">    Factory function for creating :obj:`mpi_array.distribution.Distribution`</span>
 <span class="sd">    and associated :obj:`LocaleComms`.</span>
 
-<span class="sd">    :type shape: sequence of :obj:`int`</span>
-<span class="sd">    :param shape: Shape of the globale array.</span>
+<span class="sd">    :type shape: :obj:`int` or sequence of :obj:`int`</span>
+<span class="sd">    :param shape: Shape of the globale array. An :obj:`int` is the shape of a 1-d array,</span>
+<span class="sd">       as in NumPy.</span>
 <span class="sd">    :type distrib_type: :obj:`str`</span>
 <span class="sd">    :param distrib_type: One</span>
 <span class="sd">       of :attr:`mpi_array.comms.DT_BLOCK` or :attr:`mpi_array.comms.DT_SLAB`</span>
@@ -3296,6 +3320,9 @@
 <span class="sd">       Defines how the globale array is distributed over locales.</span>
 <span class="sd">       If :samp:`None` defaults to :attr:`mpi_array.comms.DT_BLOCK`</span>
 <span class="sd">       if :samp:`numpy.prod(shape) &gt; 0` otherwise :attr:`mpi_array.comms.DT_CLONED`.</span>
+
+<span class="sd">       A 0-d array has one element and no axis to split. So every locale has a copy of</span>
+<span class="sd">       it: a block or slab distribution of a 0-d array is cloned.</span>
 <span class="sd">    :type locale_type: :obj:`str`</span>
 <span class="sd">    :param locale_type: One of :attr:`mpi_array.comms.LT_PROCESS`</span>
 <span class="sd">       or :attr:`mpi_array.comms.LT_NODE`. Defines locales.</span>
@@ -3327,6 +3354,10 @@
 <span class="sd">       :func:`create_cloned_distribution`</span>
 <span class="sd">       :func:`create_single_locale_distribution`</span>
 <span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">_np</span><span class="o">.</span><span class="n">ndim</span><span class="p">(</span><span class="n">shape</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">shape</span> <span class="o">=</span> <span class="p">(</span><span class="n">shape</span><span class="p">,)</span>
+    <span class="n">shape</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">_operator</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">shape</span><span class="p">)</span>
+
     <span class="k">if</span> <span class="n">distrib_type</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">_np</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="n">shape</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
             <span class="n">distrib_type</span> <span class="o">=</span> <span class="n">DT_BLOCK</span>
@@ -3335,6 +3366,11 @@
 
     <span class="n">check_distrib_type</span><span class="p">(</span><span class="n">distrib_type</span><span class="p">)</span>
     <span class="n">check_locale_type</span><span class="p">(</span><span class="n">locale_type</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">shape</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">distrib_type</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="p">(</span><span class="n">DT_BLOCK</span><span class="p">,</span> <span class="n">DT_SLAB</span><span class="p">)):</span>
+        <span class="n">distrib_type</span> <span class="o">=</span> <span class="n">DT_CLONED</span>
+        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"dims"</span><span class="p">,</span> <span class="s2">"axis"</span><span class="p">,</span> <span class="s2">"cart_comm"</span><span class="p">):</span>
+            <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
 
     <span class="k">if</span> <span class="n">distrib_type</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="n">DT_BLOCK</span><span class="p">:</span>
         <span class="n">comms_and_distrib</span> <span class="o">=</span> <span class="n">create_block_distribution</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="n">locale_type</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
@@ -3366,7 +3402,7 @@
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2017 The Australian National University..</p>
+    <p>&#169; Copyright 2017-2026 The Australian National University.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

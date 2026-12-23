@@ -6,14 +6,14 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>mpi_array.comms.create_distribution &mdash; mpi_array 0.1.0dev1-316-ga3e71ed documentation</title>
+  <title>mpi_array.comms.create_distribution &mdash; mpi_array v0.1.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
 
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=8358c54b"></script>
+      <script src="../../_static/documentation_options.js?v=fa47ad08"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/js/theme.js"></script>
@@ -533,6 +533,14 @@
 <li class="toctree-l4"><a class="reference internal" href="mpi_array.indexing.calc_intersection_split.html#mpi_array.indexing.calc_intersection_split"><code class="docutils literal notranslate"><span class="pre">calc_intersection_split()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.indexing.normalize_basic_index.html">mpi_array.indexing.normalize_basic_index</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.indexing.normalize_basic_index.html#mpi_array.indexing.normalize_basic_index"><code class="docutils literal notranslate"><span class="pre">normalize_basic_index()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.indexing.intersect_selection.html">mpi_array.indexing.intersect_selection</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.indexing.intersect_selection.html#mpi_array.indexing.intersect_selection"><code class="docutils literal notranslate"><span class="pre">intersect_selection()</span></code></a></li>
+</ul>
+</li>
 </ul>
 </li>
 </ul>
@@ -914,6 +922,20 @@
 </ul>
 </li>
 </ul>
+<p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../changelog.html">Changelog</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.1.0 - 2026-12-23</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#added">Added</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#changed">Changed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#fixed">Fixed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#known-limitations">Known limitations</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
 
         </div>
       </div>
@@ -951,13 +973,17 @@ and associated <a class="reference internal" href="mpi_array.comms.LocaleComms.h
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>shape</strong> (sequence of <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">int</span></code></a>) – Shape of the globale array.</p></li>
-<li><p><strong>distrib_type</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a>) – One
+<li><p><strong>shape</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">int</span></code></a> or sequence of <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">int</span></code></a>) – Shape of the globale array. An <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">int</span></code></a> is the shape of a 1-d array,
+as in NumPy.</p></li>
+<li><p><strong>distrib_type</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a>) – <p>One
 of <a class="reference internal" href="mpi_array.comms.DT_BLOCK.html#mpi_array.comms.DT_BLOCK" title="mpi_array.comms.DT_BLOCK"><code class="xref py py-attr docutils literal notranslate"><span class="pre">mpi_array.comms.DT_BLOCK</span></code></a> or <a class="reference internal" href="mpi_array.comms.DT_SLAB.html#mpi_array.comms.DT_SLAB" title="mpi_array.comms.DT_SLAB"><code class="xref py py-attr docutils literal notranslate"><span class="pre">mpi_array.comms.DT_SLAB</span></code></a>
 or <a class="reference internal" href="mpi_array.comms.DT_CLONED.html#mpi_array.comms.DT_CLONED" title="mpi_array.comms.DT_CLONED"><code class="xref py py-attr docutils literal notranslate"><span class="pre">mpi_array.comms.DT_CLONED</span></code></a> or <a class="reference internal" href="mpi_array.comms.DT_SINGLE_LOCALE.html#mpi_array.comms.DT_SINGLE_LOCALE" title="mpi_array.comms.DT_SINGLE_LOCALE"><code class="xref py py-attr docutils literal notranslate"><span class="pre">mpi_array.comms.DT_SINGLE_LOCALE</span></code></a>.
 Defines how the globale array is distributed over locales.
 If <code class="samp docutils literal notranslate"><span class="pre">None</span></code> defaults to <a class="reference internal" href="mpi_array.comms.DT_BLOCK.html#mpi_array.comms.DT_BLOCK" title="mpi_array.comms.DT_BLOCK"><code class="xref py py-attr docutils literal notranslate"><span class="pre">mpi_array.comms.DT_BLOCK</span></code></a>
-if <code class="samp docutils literal notranslate"><span class="pre">numpy.prod(shape)</span> <span class="pre">&gt;</span> <span class="pre">0</span></code> otherwise <a class="reference internal" href="mpi_array.comms.DT_CLONED.html#mpi_array.comms.DT_CLONED" title="mpi_array.comms.DT_CLONED"><code class="xref py py-attr docutils literal notranslate"><span class="pre">mpi_array.comms.DT_CLONED</span></code></a>.</p></li>
+if <code class="samp docutils literal notranslate"><span class="pre">numpy.prod(shape)</span> <span class="pre">&gt;</span> <span class="pre">0</span></code> otherwise <a class="reference internal" href="mpi_array.comms.DT_CLONED.html#mpi_array.comms.DT_CLONED" title="mpi_array.comms.DT_CLONED"><code class="xref py py-attr docutils literal notranslate"><span class="pre">mpi_array.comms.DT_CLONED</span></code></a>.</p>
+<p>A 0-d array has one element and no axis to split. So every locale has a copy of
+it: a block or slab distribution of a 0-d array is cloned.</p>
+</p></li>
 <li><p><strong>locale_type</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">str</span></code></a>) – One of <a class="reference internal" href="mpi_array.comms.LT_PROCESS.html#mpi_array.comms.LT_PROCESS" title="mpi_array.comms.LT_PROCESS"><code class="xref py py-attr docutils literal notranslate"><span class="pre">mpi_array.comms.LT_PROCESS</span></code></a>
 or <a class="reference internal" href="mpi_array.comms.LT_NODE.html#mpi_array.comms.LT_NODE" title="mpi_array.comms.LT_NODE"><code class="xref py py-attr docutils literal notranslate"><span class="pre">mpi_array.comms.LT_NODE</span></code></a>. Defines locales.</p></li>
 <li><p><strong>halo</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">int</span></code></a>, sequence of <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">int</span></code></a> or <code class="samp docutils literal notranslate"><span class="pre">(ndim,</span> <span class="pre">2)</span></code> shaped array) – The number of ghost elements of the locale arrays, for all axes, for each
@@ -1002,7 +1028,7 @@ or <code class="samp docutils literal notranslate"><em><span class="pre">distrib
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2017 The Australian National University..</p>
+    <p>&#169; Copyright 2017-2026 The Australian National University.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a

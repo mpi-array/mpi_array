@@ -5,14 +5,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>mpi_array.indexing &mdash; mpi_array 0.1.0dev1-316-ga3e71ed documentation</title>
+  <title>mpi_array.indexing &mdash; mpi_array v0.1.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
 
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=8358c54b"></script>
+      <script src="../../_static/documentation_options.js?v=fa47ad08"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/js/theme.js"></script>
@@ -530,6 +530,14 @@
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.indexing.calc_intersection_split.html#mpi_array.indexing.calc_intersection_split"><code class="docutils literal notranslate"><span class="pre">calc_intersection_split()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.indexing.normalize_basic_index.html">mpi_array.indexing.normalize_basic_index</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.indexing.normalize_basic_index.html#mpi_array.indexing.normalize_basic_index"><code class="docutils literal notranslate"><span class="pre">normalize_basic_index()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.indexing.intersect_selection.html">mpi_array.indexing.intersect_selection</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.indexing.intersect_selection.html#mpi_array.indexing.intersect_selection"><code class="docutils literal notranslate"><span class="pre">intersect_selection()</span></code></a></li>
+</ul>
+</li>
 </ul>
 </li>
 </ul>
@@ -911,6 +919,20 @@
 </ul>
 </li>
 </ul>
+<p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../changelog.html">Changelog</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.1.0 - 2026-12-23</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#added">Added</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#changed">Changed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#fixed">Fixed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#known-limitations">Known limitations</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
 
         </div>
       </div>
@@ -953,12 +975,15 @@
 <span class="sd">   IndexingExtent - Index range for a tile of a decomposition.</span>
 <span class="sd">   HaloIndexingExtent - Index range, with ghost elements, for a tile of a decomposition.</span>
 <span class="sd">   calc_intersection_split - decompose an extent based on intersection with another extent.</span>
+<span class="sd">   normalize_basic_index - The elements which a basic index selects.</span>
+<span class="sd">   intersect_selection - The elements of a selection within a box of the array.</span>
 
 <span class="sd">"""</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">absolute_import</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">copy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_copy</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">operator</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_operator</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_collections</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">array_split.split</span><span class="w"> </span><span class="kn">import</span> <span class="n">convert_halo_to_array_form</span>
 
@@ -1789,6 +1814,150 @@
 
 
 
+<div class="viewcode-block" id="normalize_basic_index">
+<a class="viewcode-back" href="../../reference/generated/mpi_array.indexing.normalize_basic_index.html#mpi_array.indexing.normalize_basic_index">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">normalize_basic_index</span><span class="p">(</span><span class="n">index</span><span class="p">,</span> <span class="n">shape</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Returns the elements which a NumPy *basic index* selects in an array</span>
+<span class="sd">    of shape :samp:`{shape}`. A basic index holds integers, slices and at most</span>
+<span class="sd">    one :obj:`Ellipsis`. The selection has an item for each axis. It is the :obj:`int`</span>
+<span class="sd">    of an integer index, which drops the axis, or the :obj:`range` of a slice.</span>
+
+<span class="sd">    The errors are those of NumPy, though the messages can differ.</span>
+
+<span class="sd">    :type index: :obj:`int`, :obj:`slice`, :obj:`Ellipsis` or :obj:`tuple` of them</span>
+<span class="sd">    :param index: The index, as in :samp:`{a}[{index}]`.</span>
+<span class="sd">    :type shape: sequence of :obj:`int`</span>
+<span class="sd">    :param shape: The shape of the indexed array.</span>
+<span class="sd">    :rtype: :obj:`list`</span>
+<span class="sd">    :return: An :obj:`int` or :obj:`range` for each axis, with indices</span>
+<span class="sd">       from :samp:`0` to :samp:`{shape}[{axis}] - 1`.</span>
+<span class="sd">    :raises IndexError: For an integer out of the bounds of its axis, too many indices,</span>
+<span class="sd">       two :obj:`Ellipsis` items, or an index of another type, such as a :obj:`float`.</span>
+<span class="sd">    :raises NotImplementedError: For :samp:`None` (:obj:`numpy.newaxis`), and for</span>
+<span class="sd">       booleans and sequences of *advanced indexing*.</span>
+
+<span class="sd">    Example::</span>
+
+<span class="sd">        &gt;&gt;&gt; normalize_basic_index((2, slice(None, None, 2)), (4, 5))</span>
+<span class="sd">        [2, range(0, 5, 2)]</span>
+<span class="sd">        &gt;&gt;&gt; normalize_basic_index((Ellipsis, -1), (3, 4, 5))</span>
+<span class="sd">        [range(0, 3), range(0, 4), 4]</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">index</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
+        <span class="n">index</span> <span class="o">=</span> <span class="p">(</span><span class="n">index</span><span class="p">,)</span>
+    <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">index</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">item</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
+                <span class="s2">"Indexing with None (numpy.newaxis) is not implemented."</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="p">(</span><span class="nb">bool</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">bool_</span><span class="p">,</span> <span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="nb">range</span><span class="p">))</span>
+            <span class="ow">or</span>
+            <span class="p">(</span><span class="nb">hasattr</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="s2">"ndim"</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">ndim</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">))</span>
+            <span class="ow">or</span>
+            <span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="s2">"dtype"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="s2">"kind"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"b"</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
+                <span class="s2">"Advanced indexing (index item </span><span class="si">%r</span><span class="s2">) is not implemented: only integers, "</span>
+                <span class="s2">"slices and an Ellipsis."</span> <span class="o">%</span> <span class="p">(</span><span class="n">item</span><span class="p">,)</span>
+            <span class="p">)</span>
+    <span class="n">num_ellipsis</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">item</span> <span class="ow">is</span> <span class="bp">Ellipsis</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">index</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">num_ellipsis</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">IndexError</span><span class="p">(</span><span class="s2">"an index can only have a single ellipsis ('...')"</span><span class="p">)</span>
+    <span class="n">num_indexed</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">index</span><span class="p">)</span> <span class="o">-</span> <span class="n">num_ellipsis</span>
+    <span class="k">if</span> <span class="n">num_indexed</span> <span class="o">&gt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">shape</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">IndexError</span><span class="p">(</span>
+            <span class="s2">"too many indices for array: array is </span><span class="si">%d</span><span class="s2">-dimensional, but </span><span class="si">%d</span><span class="s2"> were indexed"</span>
+            <span class="o">%</span>
+            <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">shape</span><span class="p">),</span> <span class="n">num_indexed</span><span class="p">)</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">num_ellipsis</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">index</span> <span class="o">=</span> <span class="n">index</span> <span class="o">+</span> <span class="p">(</span><span class="bp">Ellipsis</span><span class="p">,)</span>
+    <span class="n">selection</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">index</span><span class="p">:</span>
+        <span class="n">axis</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">selection</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">item</span> <span class="ow">is</span> <span class="bp">Ellipsis</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">axis</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">axis</span><span class="p">,</span> <span class="n">axis</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">shape</span><span class="p">)</span> <span class="o">-</span> <span class="n">num_indexed</span><span class="p">):</span>
+                <span class="n">selection</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="n">shape</span><span class="p">[</span><span class="n">axis</span><span class="p">]))</span>
+        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="nb">slice</span><span class="p">):</span>
+            <span class="n">selection</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="o">*</span><span class="n">item</span><span class="o">.</span><span class="n">indices</span><span class="p">(</span><span class="n">shape</span><span class="p">[</span><span class="n">axis</span><span class="p">])))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">i</span> <span class="o">=</span> <span class="n">_operator</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">TypeError</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">IndexError</span><span class="p">(</span>
+                    <span class="s2">"only integers, slices (`:`) and ellipsis (`...`) are valid indices,"</span>
+                    <span class="s2">" got </span><span class="si">%r</span><span class="s2">"</span> <span class="o">%</span> <span class="p">(</span><span class="n">item</span><span class="p">,)</span>
+                <span class="p">)</span>
+            <span class="k">if</span> <span class="p">(</span><span class="n">i</span> <span class="o">&lt;</span> <span class="o">-</span><span class="n">shape</span><span class="p">[</span><span class="n">axis</span><span class="p">])</span> <span class="ow">or</span> <span class="p">(</span><span class="n">i</span> <span class="o">&gt;=</span> <span class="n">shape</span><span class="p">[</span><span class="n">axis</span><span class="p">]):</span>
+                <span class="k">raise</span> <span class="ne">IndexError</span><span class="p">(</span>
+                    <span class="s2">"index </span><span class="si">%d</span><span class="s2"> is out of bounds for axis </span><span class="si">%d</span><span class="s2"> with size </span><span class="si">%d</span><span class="s2">"</span>
+                    <span class="o">%</span>
+                    <span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">axis</span><span class="p">,</span> <span class="n">shape</span><span class="p">[</span><span class="n">axis</span><span class="p">])</span>
+                <span class="p">)</span>
+            <span class="n">selection</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">i</span> <span class="o">%</span> <span class="n">shape</span><span class="p">[</span><span class="n">axis</span><span class="p">])</span>
+
+    <span class="k">return</span> <span class="n">selection</span></div>
+
+
+
+<div class="viewcode-block" id="intersect_selection">
+<a class="viewcode-back" href="../../reference/generated/mpi_array.indexing.intersect_selection.html#mpi_array.indexing.intersect_selection">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">intersect_selection</span><span class="p">(</span><span class="n">selection</span><span class="p">,</span> <span class="n">slices</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Returns the elements of :samp:`{selection}` which are also elements</span>
+<span class="sd">    of :samp:`{slices}`, a box of the indexed array. The result is a pair of indices, or</span>
+<span class="sd">    :samp:`None` when there are no such elements. The first index selects these</span>
+<span class="sd">    elements in the array :samp:`{a}[{slices}]`. The second selects them in an array of the</span>
+<span class="sd">    shape of the selection, such as the value of an assignment.</span>
+
+<span class="sd">    :type selection: sequence of :obj:`int` and :obj:`range`</span>
+<span class="sd">    :param selection: The elements of a basic index, see :func:`normalize_basic_index`.</span>
+<span class="sd">    :type slices: sequence of :obj:`slice`</span>
+<span class="sd">    :param slices: A :obj:`slice` of the indexed array for each axis, with :obj:`int`</span>
+<span class="sd">       start and stop and no step.</span>
+<span class="sd">    :rtype: :obj:`tuple`</span>
+<span class="sd">    :return: :samp:`None`, or the pair :samp:`({part_index}, {selection_index})`</span>
+<span class="sd">       of :obj:`tuple` indices. The second has no item for the integer indices.</span>
+
+<span class="sd">    Example::</span>
+
+<span class="sd">        &gt;&gt;&gt; intersect_selection([2, range(9, 0, -3)], (slice(0, 4), slice(4, 8)))</span>
+<span class="sd">        ((2, slice(2, None, -3)), (slice(1, 2, None),))</span>
+<span class="sd">        &gt;&gt;&gt; intersect_selection([5, range(0, 8)], (slice(0, 4), slice(0, 8))) is None</span>
+<span class="sd">        True</span>
+<span class="sd">    """</span>
+    <span class="n">part_index</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">selection_index</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">item</span><span class="p">,</span> <span class="n">slyce</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">selection</span><span class="p">,</span> <span class="n">slices</span><span class="p">):</span>
+        <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="n">slyce</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">slyce</span><span class="o">.</span><span class="n">stop</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="nb">range</span><span class="p">):</span>
+            <span class="n">step</span> <span class="o">=</span> <span class="n">item</span><span class="o">.</span><span class="n">step</span>
+            <span class="k">if</span> <span class="n">step</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="c1"># The k of the range's elements item[k] with lo &lt;= item[k] &lt; hi.</span>
+                <span class="n">k_lo</span> <span class="o">=</span> <span class="o">-</span><span class="p">((</span><span class="n">item</span><span class="o">.</span><span class="n">start</span> <span class="o">-</span> <span class="n">lo</span><span class="p">)</span> <span class="o">//</span> <span class="n">step</span><span class="p">)</span>
+                <span class="n">k_hi</span> <span class="o">=</span> <span class="o">-</span><span class="p">((</span><span class="n">item</span><span class="o">.</span><span class="n">start</span> <span class="o">-</span> <span class="n">hi</span><span class="p">)</span> <span class="o">//</span> <span class="n">step</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">k_lo</span> <span class="o">=</span> <span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">start</span> <span class="o">-</span> <span class="n">hi</span><span class="p">)</span> <span class="o">//</span> <span class="p">(</span><span class="o">-</span><span class="n">step</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+                <span class="n">k_hi</span> <span class="o">=</span> <span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">start</span> <span class="o">-</span> <span class="n">lo</span><span class="p">)</span> <span class="o">//</span> <span class="p">(</span><span class="o">-</span><span class="n">step</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+            <span class="n">k_lo</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">k_lo</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+            <span class="n">k_hi</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">k_hi</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">item</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">k_lo</span> <span class="o">&gt;=</span> <span class="n">k_hi</span><span class="p">:</span>
+                <span class="k">return</span> <span class="kc">None</span>
+            <span class="n">first</span> <span class="o">=</span> <span class="n">item</span><span class="p">[</span><span class="n">k_lo</span><span class="p">]</span> <span class="o">-</span> <span class="n">lo</span>
+            <span class="n">stop</span> <span class="o">=</span> <span class="n">item</span><span class="p">[</span><span class="n">k_hi</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">lo</span> <span class="o">+</span> <span class="n">step</span>
+            <span class="n">part_index</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">slice</span><span class="p">(</span><span class="n">first</span><span class="p">,</span> <span class="n">stop</span> <span class="k">if</span> <span class="n">stop</span> <span class="o">&gt;=</span> <span class="mi">0</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span> <span class="n">step</span><span class="p">))</span>
+            <span class="n">selection_index</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">slice</span><span class="p">(</span><span class="n">k_lo</span><span class="p">,</span> <span class="n">k_hi</span><span class="p">))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">if</span> <span class="p">(</span><span class="n">item</span> <span class="o">&lt;</span> <span class="n">lo</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="n">item</span> <span class="o">&gt;=</span> <span class="n">hi</span><span class="p">):</span>
+                <span class="k">return</span> <span class="kc">None</span>
+            <span class="n">part_index</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">item</span> <span class="o">-</span> <span class="n">lo</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">part_index</span><span class="p">),</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">selection_index</span><span class="p">)</span></div>
+
+
+
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">dir</span><span class="p">()</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">s</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">'_'</span><span class="p">)]</span>
 </pre></div>
 
@@ -1799,7 +1968,7 @@
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2017 The Australian National University..</p>
+    <p>&#169; Copyright 2017-2026 The Australian National University.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
