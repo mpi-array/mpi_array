@@ -33,6 +33,17 @@ The changes in each release of `mpi_array`. The version numbers follow
 - **Copies to empty locales:** `copyto` to an array with an empty locale, such as a `(2,)`
   array on 4 locales, raised `ValueError`.
 
+### Known limitations
+
+- **Reading with an index** which selects more than one element, such as `a[2:10]`,
+  raises `NotImplementedError`. Read the tile of a process with `rank_view_n`.
+- **Reductions along an axis**, such as `a.sum(axis=0)`, raise `NotImplementedError`. So
+  does the `where` argument of the reductions.
+- **Assignment** with lists, arrays or `None` as indices raises `NotImplementedError`, and
+  so does a `gndarray` value. To copy a whole array, use `copyto`.
+- **C order only:** `order='F'` raises `NotImplementedError`.
+- `reshape()`, `eye()` and `identity()` raise `NotImplementedError`.
+
 
 ## 0.1.0 - 2026-12-23
 
