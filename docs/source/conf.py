@@ -48,7 +48,8 @@ def get_release(version):
 
 project = "mpi_array"
 author = "Shane J. Latham"
-copyright = read_package_file("copyright.txt").replace("Copyright (C)", "").strip()
+# Without its final period, which Sphinx adds.
+copyright = read_package_file("copyright.txt").replace("Copyright (C)", "").strip().rstrip(".")
 version = read_package_file("version.txt")
 release = get_release(version)
 
