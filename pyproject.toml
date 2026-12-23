@@ -3,7 +3,9 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "mpi_array"
+# PyPI refuses the name mpi_array, as too similar to that of another project,
+# mpiarray. Programs import the package as mpi_array.
+name = "mpi_ndarray"
 dynamic = ["version"]
 description = "PGAS multi-dimensional arrays with the numpy.ndarray API, for MPI programs."
 readme = "README.md"

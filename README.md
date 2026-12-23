@@ -2,7 +2,7 @@
 
 <!-- start badges -->
 
-[![PyPI](https://img.shields.io/pypi/v/mpi-array)](https://pypi.org/project/mpi-array/)
+[![PyPI](https://img.shields.io/pypi/v/mpi-ndarray)](https://pypi.org/project/mpi-ndarray/)
 [![CI](https://github.com/mpi-array/mpi_array/actions/workflows/ci.yml/badge.svg)](https://github.com/mpi-array/mpi_array/actions/workflows/ci.yml)
 [![Documentation Status](https://readthedocs.org/projects/mpi-array/badge/?version=latest)](https://mpi-array.readthedocs.io/en/latest/?badge=latest)
 [![MIT License](https://img.shields.io/github/license/mpi-array/mpi_array)](https://github.com/mpi-array/mpi_array/blob/dev/LICENSE.txt)
@@ -49,17 +49,21 @@ Reading with an index, such as `a[2:10]`, isn't implemented yet: it raises
 
 ## Installation
 
-Install the latest release from [PyPI](https://pypi.org/project/mpi-array/):
+Install the latest release from [PyPI](https://pypi.org/project/mpi-ndarray/):
 
 ```sh
-python -m pip install mpi_array
+python -m pip install mpi_ndarray
 ```
 
 Or install the development version, from GitHub:
 
 ```sh
-python -m pip install "mpi_array @ git+https://github.com/mpi-array/mpi_array.git"
+python -m pip install "mpi_ndarray @ git+https://github.com/mpi-array/mpi_array.git"
 ```
+
+Either way, programs import the package as `mpi_array`. On PyPI, its name is
+`mpi_ndarray`. PyPI refuses `mpi_array`, as too similar to the name of another
+project, `mpiarray`.
 
 The [mpi4py](https://mpi4py.readthedocs.io/) wheels use an installed MPICH or Open MPI,
 or an MPI compatible with one of them. For another MPI, build mpi4py from source first.

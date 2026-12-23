@@ -6,9 +6,9 @@ The changes in each release of `mpi_array`. The version numbers follow
 
 ## 0.1.0 - 2026-12-23
 
-The first release on [PyPI](https://pypi.org/project/mpi-array/). The source of 2017 runs
-on current Python, NumPy and mpi4py again. A review of that source found wrong results,
-hangs and leaks, which this release fixes.
+The first release on PyPI, as [mpi_ndarray](https://pypi.org/project/mpi-ndarray/). The
+source of 2017 runs on current Python, NumPy and mpi4py again. A review of that source
+found wrong results, hangs and leaks, which this release fixes.
 
 ### Requirements
 
@@ -54,7 +54,9 @@ hangs and leaks, which this release fixes.
 - **Arguments:** `ones()` takes its positional arguments in the order of `zeros()`: shape,
   dtype, order. The `_like` functions use their `dtype` argument.
 - **Package:** `mpi_array.copyto` is exported. The metadata is in `pyproject.toml`.
-  Python 2 and Python 3 before 3.10 aren't supported.
+  The distribution is called `mpi_ndarray`: PyPI refuses `mpi_array`, as too similar
+  to the name of another project, `mpiarray`. Programs import the package as
+  `mpi_array`. Python 2 and Python 3 before 3.10 aren't supported.
 
 ### Fixed
 
