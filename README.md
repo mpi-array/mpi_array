@@ -1,8 +1,8 @@
 # `mpi_array`
 
-<!-- start long description -->
 <!-- start badges -->
 
+[![PyPI](https://img.shields.io/pypi/v/mpi-array)](https://pypi.org/project/mpi-array/)
 [![CI](https://github.com/mpi-array/mpi_array/actions/workflows/ci.yml/badge.svg)](https://github.com/mpi-array/mpi_array/actions/workflows/ci.yml)
 [![Documentation Status](https://readthedocs.org/projects/mpi-array/badge/?version=latest)](https://mpi-array.readthedocs.io/en/latest/?badge=latest)
 [![MIT License](https://img.shields.io/github/license/mpi-array/mpi_array)](https://github.com/mpi-array/mpi_array/blob/dev/LICENSE.txt)
@@ -29,6 +29,9 @@ locale holds part of the elements.
 
 - **Creation as in NumPy:** `empty`, `zeros`, `ones` and `full`, their `_like` forms,
   `array`, `asarray` and `copy`.
+- **Assignment to indices:** `a[10, 10, 10] = 1` and `a[2:10] = 5` set elements, as in
+  NumPy. The indices are integers, slices and `...`. The value is a scalar, or an array
+  which broadcasts to the selected elements.
 - **Element-wise computing:** NumPy's ufuncs and the operators apply to the arrays, for
   example `mpi_array.sqrt(a)` and `a + 1`. Each locale computes its own part of the
   result.
@@ -40,13 +43,19 @@ locale holds part of the elements.
 - **Copies between distributions:** `copyto(dst, src)` copies the elements of one array
   to another, which can have another distribution and dtype.
 
-Indexing and slice assignment, such as `a[10:20] = 8`, are not implemented yet. They
-raise `NotImplementedError`. The arrays are C order (row-major) only.
+Reading with an index, such as `a[2:10]`, isn't implemented yet: it raises
+`NotImplementedError`. The arrays are C order (row-major) only.
 
 
 ## Installation
 
-Install the latest source from GitHub:
+Install the latest release from [PyPI](https://pypi.org/project/mpi-array/):
+
+```sh
+python -m pip install mpi_array
+```
+
+Or install the development version, from GitHub:
 
 ```sh
 python -m pip install "mpi_array @ git+https://github.com/mpi-array/mpi_array.git"
@@ -146,7 +155,10 @@ and at GitHub Pages:
 
 > https://mpi-array.github.io/mpi_array/
 
-To build it from the source, with the HTML in `docs/_build/html`, run:
+The changes in each release are in
+[CHANGELOG.md](https://github.com/mpi-array/mpi_array/blob/dev/CHANGELOG.md).
+
+To build the documentation from the source, with the HTML in `docs/_build/html`, run:
 
 ```sh
 python -m pip install ".[docs]"
@@ -228,5 +240,3 @@ git clone https://github.com/mpi-array/mpi_array.git
 
 See [LICENSE.txt](https://github.com/mpi-array/mpi_array/blob/dev/LICENSE.txt) for the
 terms and conditions of use, and a DISCLAIMER OF ALL WARRANTIES.
-
-<!-- end long description -->

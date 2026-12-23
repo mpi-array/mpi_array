@@ -41,7 +41,8 @@ from .globale_creation import full_like as _full_like
 from .globale import copyto as _copyto
 from . import locale as _locale
 from .comms import create_distribution as _create_distribution, LT_PROCESS, LT_NODE, DT_CLONED
-from .comms import DT_BLOCK
+from .comms import DT_BLOCK, DT_SLAB
+from .distribution import ClonedDistribution as _ClonedDistribution
 from .indexing import IndexingExtent as _IndexingExtent
 
 __author__ = "Shane J. Latham"
@@ -255,6 +256,47 @@ class GndarrayCreationTest(_unittest.TestCase):
         gary.lndarray_proxy[...] = 4
 
         self.assertEqual(4, gary.lndarray_proxy.lndarray)
+
+    def test_0d_arrays(self):
+        """
+        A 0-d array has no axis to split, so a block or slab distribution of one is cloned:
+        every locale has a copy of its element. The creation functions used to raise
+        :obj:`ValueError` (block) or :obj:`IndexError` (slab), also by default (block).
+        """
+        distrib_kwargs = \
+            (
+                dict(),
+                dict(distrib_type=DT_BLOCK),
+                dict(distrib_type=DT_BLOCK, dims=()),
+                dict(distrib_type=DT_SLAB),
+                dict(distrib_type=DT_SLAB, axis=0),
+                dict(distrib_type=DT_CLONED),
+            )
+        for locale_type in (LT_NODE, LT_PROCESS):
+            for kwargs in distrib_kwargs:
+                with _full((), 7, dtype="int32", locale_type=locale_type, **kwargs) as gary:
+                    self.assertSequenceEqual((), gary.shape)
+                    self.assertTrue(isinstance(gary.distribution, _ClonedDistribution))
+                    self.assertEqual(7, gary.rank_view_n)
+                    with gary + 1 as gary1, _zeros_like(gary) as gary0:
+                        self.assertTrue((gary1 == 8).all())
+                        self.assertTrue((gary0 == 0).all())
+                with _zeros((), locale_type=locale_type, **kwargs) as gary:
+                    self.assertTrue((gary == 0).all())
+
+    def test_int_shape(self):
+        """
+        An :obj:`int` shape is the shape of a 1-d array, as in NumPy. The creation functions
+        used to raise :obj:`TypeError`.
+        """
+        size = _mpi.COMM_WORLD.size
+        with _zeros(3 * size, dtype="int16") as gary:
+            self.assertSequenceEqual((3 * size,), gary.shape)
+            self.assertTrue((gary == 0).all())
+        with _full(_np.int64(size), 5) as gary:
+            self.assertSequenceEqual((size,), gary.shape)
+            self.assertTrue((gary == 5).all())
+        self.assertRaises(TypeError, _zeros, 2.5)
 
     def test_empty_shared_1d(self):
         """

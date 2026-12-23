@@ -48,6 +48,8 @@ from .locale import win_lndarray as _win_lndarray
 from .comms import agree_on_error as _agree_on_error
 from .distribution import LocaleExtent as _LocaleExtent
 from .indexing import HaloIndexingExtent as _HaloIndexingExtent
+from .indexing import normalize_basic_index as _normalize_basic_index
+from .indexing import intersect_selection as _intersect_selection
 
 __author__ = "Shane J. Latham"
 __license__ = _license()
@@ -762,6 +764,7 @@ class gndarray(_NDArrayOperatorsMixin):
         """
         Not implemented yet, raises :obj:`NotImplementedError`.
         Use :meth:`locale_get` or :meth:`peer_rank_get` to fetch a region of the array.
+        Assignment to an index works, see :meth:`__setitem__`.
         """
         raise NotImplementedError(
             "Indexing a gndarray (index=%r) is not implemented, "
@@ -770,18 +773,75 @@ class gndarray(_NDArrayOperatorsMixin):
             (i,)
         )
 
-    def __setitem__(self, i, v):
+    def __setitem__(self, index, value):
         """
-        Not implemented yet, raises :obj:`NotImplementedError`.
-        Use :meth:`fill`, :func:`copyto` or a ufunc with the :samp:`out` argument
-        to assign elements.
+        Assigns :samp:`{value}` to the elements which :samp:`{index}` selects, as
+        for a :obj:`numpy.ndarray`. For example, :samp:`{a}[10, 10, 10] = 1`
+        and :samp:`{a}[2:10] = 5`. All the processes call it with the same index and value.
+
+        Each process writes its part of the locale array, without communication. The halo
+        copies of the elements get the new values too. Before it returns, the processes of
+        each locale wait for each other. Then they may read the elements of their locale.
+
+        :type index: :obj:`int`, :obj:`slice`, :obj:`Ellipsis` or :obj:`tuple` of them
+        :param index: A NumPy basic index (see
+           :func:`mpi_array.indexing.normalize_basic_index`), with globale indices.
+        :type value: scalar or array_like
+        :param value: The new elements. They broadcast to the shape of the selection
+           and convert to the dtype of the array, as in NumPy.
+        :raises IndexError: For an index which NumPy rejects, such as an integer out of
+           the bounds of its axis.
+        :raises ValueError: If the value doesn't broadcast to the shape of the selection.
+        :raises NotImplementedError: For :samp:`None` (:obj:`numpy.newaxis`) and the
+           booleans and sequences of advanced indexing in the index. Also for
+           a :obj:`gndarray` value: :func:`copyto` copies a whole array.
         """
-        raise NotImplementedError(
-            "Assigning to a gndarray index/slice (index=%r) is not implemented, "
-            "use gndarray.fill, mpi_array.globale.copyto or a ufunc with out=."
-            %
-            (i,)
-        )
+        if isinstance(value, gndarray):
+            raise NotImplementedError(
+                "Assigning a gndarray to an index of a gndarray is not implemented, "
+                "use mpi_array.copyto to copy a whole array."
+            )
+        selection = _normalize_basic_index(index, self.shape)
+        selection_shape = tuple(len(item) for item in selection if isinstance(item, range))
+        is_sequence = isinstance(value, (list, tuple))
+        if isinstance(value, _np.ndarray) and (value.dtype.kind in "biufc"):
+            # Each process converts the elements of its part only, when it assigns them.
+            # So it reads only its part of a large value, such as a memory-mapped file.
+            value = _np.asarray(value)
+        else:
+            # Converted on all processes, which then all raise the same errors.
+            value = _np.asarray(value, dtype=self.dtype)
+        # As in NumPy, an array value can have extra leading axes of length 1, a list can't.
+        if is_sequence and (value.ndim > len(selection_shape)):
+            raise ValueError(
+                "setting an array element with a sequence. The requested array would exceed"
+                " the maximum number of dimension of %d." % (len(selection_shape),)
+            )
+        while (value.ndim > len(selection_shape)) and (value.shape[0] == 1):
+            value = value[0]
+        try:
+            value = _np.broadcast_to(value, selection_shape)
+        except ValueError:
+            raise ValueError(
+                "could not broadcast input array from shape %s into shape %s"
+                %
+                (value.shape, selection_shape)
+            ) from None
+
+        proxy = self._lndarray_proxy
+        if self.ndim == 0:
+            # All the processes of the locale share the element: one writes it.
+            if self.locale_comms.have_valid_inter_locale_comm:
+                proxy.lndarray[...] = value
+        else:
+            # The parts of the processes split the locale array, halo included.
+            part_slices = \
+                self._rank_globale_slice(proxy.intra_partition.rank_view_partition_slice_h)
+            indices = _intersect_selection(selection, part_slices)
+            if indices is not None:
+                part_index, selection_index = indices
+                proxy.rank_view_partition_h[part_index] = value[selection_index]
+        self.intra_locale_barrier()
 
     def __array_ufunc__(self, *args, **kwargs):
         """

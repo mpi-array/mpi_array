@@ -79,6 +79,7 @@ from __future__ import absolute_import
 from .license import license as _license, copyright as _copyright, version as _version
 
 import atexit as _atexit
+import operator as _operator
 import weakref as _weakref
 import sys as _sys
 import mpi4py.MPI as _mpi
@@ -2202,8 +2203,9 @@ def create_distribution(shape, distrib_type=None, locale_type=LT_NODE, **kwargs)
     Factory function for creating :obj:`mpi_array.distribution.Distribution`
     and associated :obj:`LocaleComms`.
 
-    :type shape: sequence of :obj:`int`
-    :param shape: Shape of the globale array.
+    :type shape: :obj:`int` or sequence of :obj:`int`
+    :param shape: Shape of the globale array. An :obj:`int` is the shape of a 1-d array,
+       as in NumPy.
     :type distrib_type: :obj:`str`
     :param distrib_type: One
        of :attr:`mpi_array.comms.DT_BLOCK` or :attr:`mpi_array.comms.DT_SLAB`
@@ -2211,6 +2213,9 @@ def create_distribution(shape, distrib_type=None, locale_type=LT_NODE, **kwargs)
        Defines how the globale array is distributed over locales.
        If :samp:`None` defaults to :attr:`mpi_array.comms.DT_BLOCK`
        if :samp:`numpy.prod(shape) > 0` otherwise :attr:`mpi_array.comms.DT_CLONED`.
+
+       A 0-d array has one element and no axis to split. So every locale has a copy of
+       it: a block or slab distribution of a 0-d array is cloned.
     :type locale_type: :obj:`str`
     :param locale_type: One of :attr:`mpi_array.comms.LT_PROCESS`
        or :attr:`mpi_array.comms.LT_NODE`. Defines locales.
@@ -2242,6 +2247,10 @@ def create_distribution(shape, distrib_type=None, locale_type=LT_NODE, **kwargs)
        :func:`create_cloned_distribution`
        :func:`create_single_locale_distribution`
     """
+    if _np.ndim(shape) == 0:
+        shape = (shape,)
+    shape = tuple(_operator.index(n) for n in shape)
+
     if distrib_type is None:
         if _np.prod(shape) > 0:
             distrib_type = DT_BLOCK
@@ -2250,6 +2259,11 @@ def create_distribution(shape, distrib_type=None, locale_type=LT_NODE, **kwargs)
 
     check_distrib_type(distrib_type)
     check_locale_type(locale_type)
+
+    if (len(shape) == 0) and (distrib_type.lower() in (DT_BLOCK, DT_SLAB)):
+        distrib_type = DT_CLONED
+        for name in ("dims", "axis", "cart_comm"):
+            kwargs.pop(name, None)
 
     if distrib_type.lower() == DT_BLOCK:
         comms_and_distrib = create_block_distribution(shape, locale_type, **kwargs)

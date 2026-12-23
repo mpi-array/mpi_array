@@ -248,23 +248,134 @@ class GndarrayTest(_unittest.TestCase):
             halo=[[1, 2], [3, 4], [4, 3], [2, 1]]
         )
 
-    def test_get_item_and_set_item(self):
+    def test_get_item(self):
         """
-        Test the :meth:`mpi_array.globale.gndarray.__getitem__`
-        and :meth:`mpi_array.globale.gndarray.__setitem__` methods
-        raise :obj:`NotImplementedError` (they used to silently do nothing
-        and return :samp:`None`), and the array is unchanged.
+        :meth:`mpi_array.globale.gndarray.__getitem__` raises :obj:`NotImplementedError`
+        (it used to silently do nothing and return :samp:`None`).
         """
         with _globale_creation.zeros((20, 20, 20), dtype="int8") as gary:
+            self.assertRaises(NotImplementedError, gary.__getitem__, (slice(1, 10), 2, 4))
+            self.assertRaises(NotImplementedError, gary.__getitem__, Ellipsis)
+
+    def test_set_item(self):
+        """
+        :meth:`mpi_array.globale.gndarray.__setitem__` with basic indices gives the elements
+        of a :obj:`numpy.ndarray` with the same assignments, halos included (without
+        an update). It raises the errors which NumPy raises. Copied to one locale, the array
+        has the same elements, so the other locales see the new elements.
+        """
+        shape = (12, 11, 13)
+        distrib_kwargs = \
+            (
+                dict(distrib_type=DT_BLOCK, locale_type=LT_NODE),
+                dict(distrib_type=DT_BLOCK, locale_type=LT_NODE, halo=((0, 1), (2, 0), (1, 1))),
+                dict(distrib_type=DT_SLAB, locale_type=LT_NODE, axis=1, halo=2),
+                dict(distrib_type=DT_BLOCK, locale_type=LT_PROCESS, halo=1),
+                dict(distrib_type=DT_BLOCK, locale_type=LT_PROCESS, dims=(0, 1, 1), halo=2),
+                dict(distrib_type=DT_CLONED, locale_type=LT_PROCESS, halo=1),
+                dict(distrib_type=DT_SINGLE_LOCALE, locale_type=LT_PROCESS, halo=1),
+            )
+        # (index, value), and some of them raise.
+        assignments = \
+            (
+                ((10, 10, 10), 1),
+                (slice(2, 10), 5),
+                ((slice(None, None, 3), Ellipsis, slice(1, None)), 7),
+                ((Ellipsis, -1), _np.arange(11) * 100),
+                ((slice(None, None, -2), 1), _np.arange(13)),
+                ((slice(8, 1, -3), slice(None), slice(2, 3)), [[[9]]]),
+                ((0, slice(9, None, -4), slice(-2, None, -5)), _np.arange(9).reshape(3, 3)),
+                ((slice(None), 0, 0), _np.ones((1, 1, 12))),
+                ((), 4),
+                (Ellipsis, 3),
+                (_np.int64(3), 2.75),
+                ((1, 1, 1), -1.9),
+                ((slice(5, 5),), 99),
+                ((slice(0, 2),), _np.ones((2, 3))),
+                ((slice(None), 0, 0), [[1] * 12]),
+                ((slice(None), 0, 0), "x"),
+                ((0, 0, 0), 2 ** 40),
+                ((12,), 1),
+                ((0, -14), 1),
+                ((0, 0, 0, 0), 1),
+                ((Ellipsis, 0, Ellipsis), 1),
+                ((1.0,), 1),
+            )
+        for kwargs in distrib_kwargs:
+            npy_ary = _np.arange(int(_np.prod(shape)), dtype="int32").reshape(shape)
+            with _globale_creation.array(npy_ary, **kwargs) as gary:
+                gary.update()
+                peer_comm = gary.locale_comms.peer_comm
+                for index, value in assignments:
+                    expected_error = None
+                    try:
+                        npy_ary[index] = value
+                    except Exception as e:
+                        expected_error = type(e)
+                    error = None
+                    try:
+                        gary[index] = value
+                    except Exception as e:
+                        error = type(e)
+                    is_ok = \
+                        (
+                            (error is expected_error)
+                            and
+                            _np.array_equal(gary.rank_view_n, npy_ary[gary.rank_globale_slice_n])
+                            and
+                            _np.array_equal(gary.rank_view_h, npy_ary[gary.rank_globale_slice_h])
+                        )
+                    gary.rank_logger.debug(
+                        "kwargs=%s, index=%r: error=%s, expected_error=%s, is_ok=%s",
+                        kwargs, index, error, expected_error, is_ok
+                    )
+                    self.assertTrue(peer_comm.allreduce(is_ok, op=_mpi.LAND))
+                with \
+                        _globale_creation.empty(
+                            shape, dtype="int32", distrib_type=DT_SINGLE_LOCALE
+                        ) as copy:
+                    _globale.copyto(copy, gary)
+                    is_ok = _np.array_equal(copy.rank_view_n, npy_ary[copy.rank_globale_slice_n])
+                    self.assertTrue(peer_comm.allreduce(is_ok, op=_mpi.LAND))
+
+    def test_set_item_not_implemented(self):
+        """
+        :meth:`mpi_array.globale.gndarray.__setitem__` raises :obj:`NotImplementedError`
+        for indices which aren't basic indices, and for a :obj:`mpi_array.globale.gndarray`
+        value. The array is unchanged.
+        """
+        with \
+                _globale_creation.zeros((20, 20, 20), dtype="int8") as gary, \
+                _globale_creation.ones((20,), dtype="int8") as gary1:
             def setitem(index, value):
                 gary[index] = value
 
-            self.assertRaises(NotImplementedError, setitem, (1, 2, 8), 22)
-            self.assertRaises(NotImplementedError, setitem, Ellipsis, 19)
-            self.assertRaises(NotImplementedError, setitem, slice(None), 101)
-            self.assertRaises(NotImplementedError, gary.__getitem__, (slice(1, 10), 2, 4))
-            self.assertRaises(NotImplementedError, gary.__getitem__, Ellipsis)
+            self.assertRaises(NotImplementedError, setitem, (None, 2), 22)
+            self.assertRaises(NotImplementedError, setitem, [1, 2], 19)
+            self.assertRaises(NotImplementedError, setitem, _np.array([1, 2]), 19)
+            self.assertRaises(NotImplementedError, setitem, (Ellipsis, gary1 > 0), 19)
+            self.assertRaises(NotImplementedError, setitem, True, 101)
+            self.assertRaises(NotImplementedError, setitem, (0, 0), gary1)
             self.assertTrue((gary == 0).all())
+
+    def test_set_item_0d(self):
+        """
+        :meth:`mpi_array.globale.gndarray.__setitem__` of a 0-d array, whose element every
+        locale has (one process of the locale writes it).
+        """
+        for locale_type in (LT_NODE, LT_PROCESS):
+            with _globale_creation.zeros((), dtype="float64", locale_type=locale_type) as gary:
+                gary[()] = 5
+                self.assertTrue((gary == 5).all())
+                gary[...] = 6.5
+                self.assertTrue((gary == 6.5).all())
+
+                def setitem(index, value):
+                    gary[index] = value
+
+                self.assertRaises(IndexError, setitem, 0, 1)
+                self.assertRaises(ValueError, setitem, (), [1, 2])
+                self.assertTrue((gary == 6.5).all())
 
     def run_doc_script(self, doc_path, script_name):
         """

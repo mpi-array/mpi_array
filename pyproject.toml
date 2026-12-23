@@ -1,0 +1,63 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mpi_array"
+dynamic = ["version"]
+description = "PGAS multi-dimensional arrays with the numpy.ndarray API, for MPI programs."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE.txt"]
+authors = [
+    { name = "Shane J. Latham", email = "mpi.array@gmail.com" },
+]
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=2.0",
+    "mpi4py>=3.1",
+    "array_split>=0.7.0",
+    "psutil>=4.3.0",
+]
+keywords = [
+    "MPI", "mpi4py", "data-parallelism", "distributed", "numpy", "ndarray",
+    "distributed-array", "distributed-ndarray", "PGAS", "scipy", "domain-decomposition",
+    "array-decomposition",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering",
+    "Topic :: System :: Distributed Computing",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Natural Language :: English",
+]
+
+[project.optional-dependencies]
+docs = ["sphinx", "sphinx_rtd_theme", "myst-parser"]
+
+[project.urls]
+Homepage = "https://github.com/mpi-array/mpi_array"
+Documentation = "https://mpi-array.readthedocs.io/en/latest/"
+Repository = "https://github.com/mpi-array/mpi_array"
+Issues = "https://github.com/mpi-array/mpi_array/issues"
+Changelog = "https://github.com/mpi-array/mpi_array/blob/dev/CHANGELOG.md"
+
+[tool.setuptools]
+script-files = ["utils/mpi_array_info.py"]
+
+[tool.setuptools.packages.find]
+include = ["mpi_array*"]
+
+[tool.setuptools.package-data]
+mpi_array = ["version.txt", "copyright.txt", "license.txt"]
+
+[tool.setuptools.dynamic]
+version = { file = "mpi_array/version.txt" }
