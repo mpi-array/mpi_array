@@ -1734,6 +1734,47 @@ class GndarrayReduceTest(_unittest.TestCase):
                         # As in NumPy, dates don't add.
                         self.assertTrue(self.raises_on_all(TypeError, gary.sum))
 
+    def test_reduction_objects(self):
+        """
+        Reductions to Python objects: with :samp:`dtype=object`, and by a ufunc
+        of :func:`numpy.frompyfunc`. An error on some tiles only is raised everywhere.
+        """
+        def add_unmarked(x, y):
+            """
+            Adds, but raises for the marker -1.
+            """
+            if (x == -1) or (y == -1):
+                raise OverflowError("Added the marker.")
+            return x + y
+
+        add_unmarked_ufunc = _np.frompyfunc(add_unmarked, 2, 1, identity=0)
+        npy_ary = _np.arange(48, dtype="int64").reshape(6, 8)
+        npy_marked = npy_ary.copy()
+        npy_marked[5, 7] = -1
+        for kwargs in (
+            dict(distrib_type=DT_BLOCK, locale_type=LT_PROCESS, halo=1),
+            dict(distrib_type=DT_CLONED, locale_type=LT_NODE),
+        ):
+            with \
+                    self.create(npy_ary, 99, **kwargs) as gary, \
+                    self.create(npy_marked, 99, **kwargs) as gary_marked:
+                for result, expected in (
+                    (gary.sum(dtype=object), npy_ary.sum(dtype=object)),
+                    (
+                        add_unmarked_ufunc.reduce(gary, axis=None),
+                        add_unmarked_ufunc.reduce(npy_ary, axis=None)
+                    ),
+                ):
+                    self.assertTrue(
+                        self.is_true_on_all((type(result) is int) and (result == expected)),
+                        "kwargs=%s" % (kwargs,)
+                    )
+                self.assertTrue(
+                    self.raises_on_all(
+                        OverflowError, lambda: add_unmarked_ufunc.reduce(gary_marked, axis=None)
+                    )
+                )
+
     def test_reduction_errors(self):
         """
         The reductions raise on all processes: :obj:`NotImplementedError` for what isn't

@@ -1233,6 +1233,9 @@ class GndarrayArrayUfuncExecutor(object):
         partial results of all the processes, in the order of their ranks. Every locale of
         a cloned array holds all the elements, so only the tiles of locale 0 count.
 
+        The processes exchange the partial results in one collective call, an allgather
+        (see :func:`mpi_array.comms.allgather_values`).
+
         The arguments are those of :meth:`numpy.ufunc.reduce`, whose :samp:`axis` is 0
         by default. Here :samp:`axis` must be :samp:`None` or name all the axes,
         and :samp:`where` must be :samp:`True`. The :samp:`out` argument can be
@@ -1317,8 +1320,9 @@ class GndarrayArrayUfuncExecutor(object):
                     partial = (self.ufunc.reduce(tile, axis=None, dtype=dtype),)
                 except Exception as e:
                     error = e
-        peer_comm = ary.locale_comms.peer_comm
-        error = agree_on_error(peer_comm, error)
+        # The processes gather the partial results, or agree on an error.
+        partials, error = \
+            _comms.allgather_values(ary.locale_comms.peer_comm, partial, error, result_dtype)
         if error is not None:
             try:
                 raise error
@@ -1330,12 +1334,8 @@ class GndarrayArrayUfuncExecutor(object):
         # compute the same bits. Their dtype is that of the result: with dtype=None, NumPy
         # would upcast small integers again. The scalar type selects it, as NumPy refuses
         # a dtype with a time unit, such as timedelta64[s], here.
-        partials = [p[0] for p in peer_comm.allgather(partial) if p is not None]
         if len(partials) > 0:
-            stack = _np.empty((len(partials),), dtype=result_dtype)
-            for i, p in enumerate(partials):
-                stack[i] = p
-            result = self.ufunc.reduce(stack, axis=0, dtype=result_dtype.type, **initial)
+            result = self.ufunc.reduce(partials, axis=0, dtype=result_dtype.type, **initial)
         else:
             # An empty array: NumPy's identity, or its error for a ufunc without one.
             result = \
