@@ -6,14 +6,14 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Introduction &mdash; mpi_array v0.1.0 documentation</title>
+  <title>Introduction &mdash; mpi_array v0.1.0-1-g2df5530 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
 
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=fa47ad08"></script>
+      <script src="../_static/documentation_options.js?v=1401c25d"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/js/theme.js"></script>
@@ -999,14 +999,17 @@ to another, which can have another distribution and dtype.</p></li>
 </section>
 <section id="installation">
 <h2>Installation<a class="headerlink" href="#installation" title="Link to this heading"></a></h2>
-<p>Install the latest release from <a class="reference external" href="https://pypi.org/project/mpi-array/">PyPI</a>:</p>
-<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>mpi_array
+<p>Install the latest release from <a class="reference external" href="https://pypi.org/project/mpi-ndarray/">PyPI</a>:</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>mpi_ndarray
 </pre></div>
 </div>
 <p>Or install the development version, from GitHub:</p>
-<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"mpi_array @ git+https://github.com/mpi-array/mpi_array.git"</span>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"mpi_ndarray @ git+https://github.com/mpi-array/mpi_array.git"</span>
 </pre></div>
 </div>
+<p>Either way, programs import the package as <code class="docutils literal notranslate"><span class="pre">mpi_array</span></code>. On PyPI, its name is
+<code class="docutils literal notranslate"><span class="pre">mpi_ndarray</span></code>. PyPI refuses <code class="docutils literal notranslate"><span class="pre">mpi_array</span></code>, as too similar to the name of another
+project, <code class="docutils literal notranslate"><span class="pre">mpiarray</span></code>.</p>
 <p>The <a class="reference external" href="https://mpi4py.readthedocs.io/">mpi4py</a> wheels use an installed MPICH or Open MPI,
 or an MPI compatible with one of them. For another MPI, build mpi4py from source first.
 The <a class="reference external" href="https://mpi4py.readthedocs.io/en/stable/install.html">mpi4py installation</a> page
