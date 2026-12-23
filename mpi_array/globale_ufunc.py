@@ -1328,13 +1328,14 @@ class GndarrayArrayUfuncExecutor(object):
 
         # Every process reduces the same partial results in the same order, so all of them
         # compute the same bits. Their dtype is that of the result: with dtype=None, NumPy
-        # would upcast small integers again.
+        # would upcast small integers again. The scalar type selects it, as NumPy refuses
+        # a dtype with a time unit, such as timedelta64[s], here.
         partials = [p[0] for p in peer_comm.allgather(partial) if p is not None]
         if len(partials) > 0:
             stack = _np.empty((len(partials),), dtype=result_dtype)
             for i, p in enumerate(partials):
                 stack[i] = p
-            result = self.ufunc.reduce(stack, axis=0, dtype=result_dtype, **initial)
+            result = self.ufunc.reduce(stack, axis=0, dtype=result_dtype.type, **initial)
         else:
             # An empty array: NumPy's identity, or its error for a ufunc without one.
             result = \

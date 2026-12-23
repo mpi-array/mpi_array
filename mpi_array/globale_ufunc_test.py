@@ -1692,6 +1692,48 @@ class GndarrayReduceTest(_unittest.TestCase):
             for reduction in (lambda x: x.sum(), lambda x: x.min(), lambda x: x.max()):
                 self.assertTrue(self.is_same_as_numpy(reduction(small), reduction(npy_small)))
 
+    def test_reduction_datetimes(self):
+        """
+        The reductions of :obj:`numpy.timedelta64` and :obj:`numpy.datetime64` arrays, which
+        used to raise :obj:`TypeError`. Their time unit stays.
+        """
+        npy_deltas = self.rng.integers(-50, 50, size=(5, 9)).astype("timedelta64[s]")
+        npy_dates = \
+            _np.datetime64("2026-01-01") + self.rng.integers(0, 365, size=(5, 9)).astype("m8[D]")
+        cases = \
+            (
+                (
+                    npy_deltas, _np.timedelta64(999, "s"),
+                    (
+                        lambda x: x.sum(),
+                        lambda x: x.min(),
+                        lambda x: x.max(initial=_np.timedelta64(60, "s")),
+                        lambda x: x.mean(),
+                        lambda x: x.any(),
+                        lambda x: _np.add.reduce(x, axis=None, keepdims=True),
+                    ),
+                ),
+                (
+                    npy_dates, _np.datetime64("1999-01-01"),
+                    (lambda x: x.min(), lambda x: _np.max(x), lambda x: x.all()),
+                ),
+            )
+        for kwargs in (
+            dict(distrib_type=DT_BLOCK, locale_type=LT_PROCESS, halo=1),
+            dict(distrib_type=DT_BLOCK, locale_type=LT_NODE),
+            dict(distrib_type=DT_CLONED, locale_type=LT_PROCESS),
+        ):
+            for npy_ary, halo_value, reductions in cases:
+                with self.create(npy_ary, halo_value, **kwargs) as gary:
+                    for reduction in reductions:
+                        self.assertTrue(
+                            self.is_same_as_numpy(reduction(gary), reduction(npy_ary)),
+                            "kwargs=%s, dtype=%s" % (kwargs, npy_ary.dtype)
+                        )
+                    if npy_ary.dtype.kind == "M":
+                        # As in NumPy, dates don't add.
+                        self.assertTrue(self.raises_on_all(TypeError, gary.sum))
+
     def test_reduction_errors(self):
         """
         The reductions raise on all processes: :obj:`NotImplementedError` for what isn't
