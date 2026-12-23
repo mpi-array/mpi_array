@@ -28,7 +28,7 @@ locale holds part of the elements.
 ## Features
 
 - **Creation as in NumPy:** `empty`, `zeros`, `ones` and `full`, their `_like` forms,
-  `array`, `asarray` and `copy`.
+  `array`, `asarray`, `copy`, `eye` and `identity`.
 - **Assignment to indices:** `a[10, 10, 10] = 1` and `a[2:10] = 5` set elements, as in
   NumPy. The indices are integers, slices and `...`. The value is a scalar, or an array
   which broadcasts to the selected elements.

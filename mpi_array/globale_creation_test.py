@@ -37,11 +37,11 @@ from .globale_creation import asarray as _asarray, asanyarray as _asanyarray
 from .globale_creation import empty as _empty, zeros as _zeros, ones as _ones, copy as _copy
 from .globale_creation import empty_like as _empty_like, zeros_like as _zeros_like
 from .globale_creation import ones_like as _ones_like, full as _full, array as _array
-from .globale_creation import full_like as _full_like
+from .globale_creation import full_like as _full_like, eye as _eye, identity as _identity
 from .globale import copyto as _copyto
 from . import locale as _locale
 from .comms import create_distribution as _create_distribution, LT_PROCESS, LT_NODE, DT_CLONED
-from .comms import DT_BLOCK, DT_SLAB
+from .comms import DT_BLOCK, DT_SLAB, DT_SINGLE_LOCALE
 from .distribution import ClonedDistribution as _ClonedDistribution
 from .indexing import IndexingExtent as _IndexingExtent
 
@@ -434,6 +434,56 @@ class GndarrayCreationTest(_unittest.TestCase):
         self.assertEqual(_np.dtype("int64"), gary1.dtype)
         gary.locale_comms.peer_comm.barrier()
         self.assertTrue((gary1 == 1).all())
+
+    def test_eye_and_identity(self):
+        """
+        :func:`mpi_array.globale_creation.eye` and :func:`mpi_array.globale_creation.identity`
+        give the arrays of NumPy, halos included, for each distribution.
+        """
+        comm = _mpi.COMM_WORLD
+        distrib_kwargs = \
+            (
+                dict(distrib_type=DT_BLOCK, locale_type=LT_NODE),
+                dict(distrib_type=DT_BLOCK, locale_type=LT_PROCESS, halo=1),
+                dict(distrib_type=DT_SLAB, locale_type=LT_PROCESS, axis=1, halo=2),
+                dict(distrib_type=DT_CLONED, locale_type=LT_NODE),
+                dict(distrib_type=DT_CLONED, locale_type=LT_PROCESS, halo=1),
+                dict(distrib_type=DT_SINGLE_LOCALE, locale_type=LT_PROCESS, halo=1),
+            )
+
+        def is_same_as_numpy(gary, expected):
+            """
+            Whether the locale array of each process, halo included, holds the elements
+            of :samp:`{expected}`, before and after an update of the halos.
+            """
+            extent = gary.lndarray_proxy.locale_extent
+            index = tuple(slice(b, e) for b, e in zip(extent.start_h, extent.stop_h))
+            is_ok = (gary.dtype == expected.dtype) and (gary.shape == expected.shape)
+            is_ok = is_ok and _np.array_equal(gary.view_h, expected[index])
+            gary.update()
+            is_ok = is_ok and _np.array_equal(gary.view_h, expected[index])
+            return comm.allreduce(bool(is_ok), op=_mpi.LAND)
+
+        cases = ((7, None, 0), (7, 9, 0), (9, 7, 2), (8, 6, -3), (5, 5, 6), (5, 5, -7), (6, 4, 3))
+        for kwargs in distrib_kwargs:
+            for n, m, k in cases:
+                for dtype in ("float64", "int16"):
+                    with _eye(n, m, k, dtype=dtype, **kwargs) as gary:
+                        self.assertTrue(
+                            is_same_as_numpy(gary, _np.eye(n, m, k, dtype=dtype)),
+                            "kwargs=%s, N=%s, M=%s, k=%s, dtype=%s" % (kwargs, n, m, k, dtype)
+                        )
+            with _identity(6, **kwargs) as gary:
+                self.assertTrue(is_same_as_numpy(gary, _np.identity(6)))
+            with _identity(5, dtype=bool, **kwargs) as gary:
+                self.assertTrue(is_same_as_numpy(gary, _np.identity(5, dtype=bool)))
+        for func in (lambda: _eye(2.5), lambda: _eye(3, k=1.5), lambda: _identity(4.0)):
+            try:
+                func()
+                raised = False
+            except TypeError:
+                raised = True
+            self.assertTrue(comm.allreduce(raised, op=_mpi.LAND))
 
     def test_like_functions_dtype(self):
         """

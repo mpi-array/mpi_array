@@ -13,8 +13,8 @@ Ones and zeros
 
    empty - Create uninitialised array.
    empty_like - Create uninitialised array same size/shape as another array.
-   eye - Return 2D array with ones on diagonal and zeros elsewhere.
-   identity - Return identity array.
+   eye - A 2-d array with ones on a diagonal and zeros elsewhere.
+   identity - The identity matrix.
    ones - Create one-initialised array.
    ones_like - Create one-initialised array same size/shape as another array.
    zeros - Create zero-initialised array.
@@ -37,6 +37,8 @@ From existing data
 """
 
 from __future__ import absolute_import
+
+import operator as _operator
 
 import numpy as _np
 
@@ -322,20 +324,64 @@ def ones_like(ary, *args, **kwargs):
     return full_like(ary, 1, *args, **kwargs)
 
 
-def eye(N, M=None, k=0, dtype=float):
+def eye(N, M=None, k=0, dtype=float, order='C', **kwargs):
     """
-    Not implemented.
-    Return a 2-D array with ones on the diagonal and zeros elsewhere.
+    Returns a 2-d array with ones on a diagonal and zeros elsewhere, as :func:`numpy.eye`
+    does. Collective over the :samp:`peer_comm`, like :func:`zeros`.
+
+    Each process writes the diagonal elements of its part of the locale array, halo
+    included. Then the processes of each locale wait for each other.
+
+    :type N: :obj:`int`
+    :param N: The number of rows.
+    :type M: :samp:`None` or :obj:`int`
+    :param M: The number of columns, :samp:`{N}` by default.
+    :type k: :obj:`int`
+    :param k: The diagonal: 0 for the main one, positive above it, negative below it.
+    :type dtype: :obj:`numpy.dtype`
+    :param dtype: The dtype of the elements.
+    :type order: :samp:`{'C', 'F'}`
+    :param order: Only :samp:`'C'` is implemented, see :func:`empty`.
+    :type kwargs: :obj:`dict`
+    :param kwargs: The distribution, as for :func:`zeros`: for
+       example :samp:`comms_and_distrib`, :samp:`distrib_type`, :samp:`locale_type`
+       and :samp:`halo`.
+    :rtype: :obj:`mpi_array.globale.gndarray`
+    :return: The :samp:`({N}, {M})` array.
+    :raises TypeError: For a size or diagonal which isn't an integer, as in NumPy.
     """
-    raise NotImplementedError()
+    N = _operator.index(N)
+    M = N if M is None else _operator.index(M)
+    k = _operator.index(k)
+    ary = zeros((N, M), dtype=dtype, order=order, **kwargs)
+    proxy = ary.lndarray_proxy
+    rows, cols = ary._rank_globale_slice(proxy.intra_partition.rank_view_partition_slice_h)
+    # The elements (i, i + k) of the part of this process.
+    start = max(rows.start, cols.start - k)
+    stop = min(rows.stop, cols.stop - k)
+    if stop > start:
+        i = _np.arange(start, stop)
+        proxy.rank_view_partition_h[i - rows.start, i + k - cols.start] = 1
+    ary.intra_locale_barrier()
+
+    return ary
 
 
-def identity(n, dtype=None):
+def identity(n, dtype=None, **kwargs):
     """
-    Not implemented.
-    Return the identity array.
+    Returns the identity matrix, a 2-d array of shape :samp:`({n}, {n})`, as
+    :func:`numpy.identity` does. Collective over the :samp:`peer_comm`, see :func:`eye`.
+
+    :type n: :obj:`int`
+    :param n: The number of rows and of columns.
+    :type dtype: :obj:`numpy.dtype`
+    :param dtype: The dtype of the elements, :obj:`numpy.float64` by default.
+    :type kwargs: :obj:`dict`
+    :param kwargs: The distribution, as for :func:`zeros`.
+    :rtype: :obj:`mpi_array.globale.gndarray`
+    :return: The array, with ones on the main diagonal and zeros elsewhere.
     """
-    raise NotImplementedError()
+    return eye(n, dtype=float if dtype is None else dtype, **kwargs)
 
 
 def copy(ary, **kwargs):

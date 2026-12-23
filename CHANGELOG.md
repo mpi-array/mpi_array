@@ -18,6 +18,8 @@ The changes in each release of `mpi_array`. The version numbers follow
   call them.
 - **`astype`:** `a.astype(dtype)` returns a copy of the array with another dtype, as in
   NumPy. The copy has the same distribution.
+- **`eye` and `identity`:** they create arrays as in NumPy, with the distribution arguments
+  of `zeros`.
 - **Distributions:** `counted_locales` gives the locales which count each element, and
   `reduced()` the distribution of a reduction along axes.
 
