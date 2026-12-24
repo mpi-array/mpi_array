@@ -247,7 +247,8 @@ The script follows four rules:
 ## Reductions along an axis
 
 The reductions are `sum`, `prod`, `min`, `max`, `mean`, `var`, `std`, `any` and `all`. They
-are methods, as in NumPy, and NumPy functions such as `numpy.sum(a)` call them.
+are methods, as in NumPy, and NumPy functions such as `numpy.sum(a)` call them. Other NumPy
+functions, such as `numpy.cumsum(a)`, raise `TypeError`.
 
 Along all the axes, as in `a.sum()`, every process gets the same NumPy scalar. Along some of
 them, as in `s = a.sum(axis=0)`, the result is a distributed array. Each locale holds the

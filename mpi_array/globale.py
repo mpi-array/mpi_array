@@ -34,6 +34,7 @@ Functions
 from __future__ import absolute_import
 
 import collections as _collections
+import math as _math
 import warnings as _warnings
 import weakref as _weakref
 import mpi4py.MPI as _mpi
@@ -59,6 +60,17 @@ __copyright__ = _copyright()
 __version__ = _version()
 
 _builtin_slice = slice
+
+#: The NumPy functions whose own implementations work on a :obj:`gndarray`, see
+#: :meth:`gndarray.__array_function__`. The reductions call the methods of the array, and
+#: :func:`numpy.ptp` its ufunc reductions. The others read its attributes.
+_ARRAY_FUNCTIONS = \
+    frozenset(
+        (
+            _np.sum, _np.prod, _np.min, _np.max, _np.amin, _np.amax, _np.mean, _np.var,
+            _np.std, _np.any, _np.all, _np.ptp, _np.shape, _np.ndim, _np.size
+        )
+    )
 
 
 class CommLogger:
@@ -885,6 +897,30 @@ class gndarray(_NDArrayOperatorsMixin):
         from . import globale_ufunc as _globale_ufunc
         return _globale_ufunc.gndarray_array_ufunc(self, *args, **kwargs)
 
+    def __array_function__(self, func, types, args, kwargs):
+        """
+        Executes a NumPy function which has :obj:`gndarray` arguments, such
+        as :samp:`numpy.sum({a})`, in the protocol of
+        `NEP 18 <https://numpy.org/neps/nep-0018-array-function-protocol.html>`_.
+
+        The reductions work: :func:`numpy.sum`, :func:`numpy.prod`, :func:`numpy.min`,
+        :func:`numpy.max` and :func:`numpy.mean`. So do :func:`numpy.var`, :func:`numpy.std`,
+        :func:`numpy.any`, :func:`numpy.all` and :func:`numpy.ptp`. Their NumPy
+        implementations call the methods of the array, or ufunc reductions.
+
+        :func:`numpy.shape`, :func:`numpy.ndim` and :func:`numpy.size` work too, as they read
+        the attributes of the array. For the other functions, it returns :obj:`NotImplemented`,
+        so NumPy raises :obj:`TypeError`. Their NumPy implementations would see the array as a
+        single object, as :func:`numpy.cumsum` and :func:`numpy.argmax` do.
+        """
+        if (
+            (func not in _ARRAY_FUNCTIONS)
+            or
+            not all(issubclass(t, (gndarray, _np.ndarray)) for t in types)
+        ):
+            return NotImplemented
+        return func._implementation(*args, **kwargs)
+
     @property
     def this_locale(self):
         """
@@ -940,6 +976,13 @@ class gndarray(_NDArrayOperatorsMixin):
         The number of dimensions of the array, :samp:`len({self}.shape)`.
         """
         return len(self.shape)
+
+    @property
+    def size(self):
+        """
+        The number of elements of the array, :samp:`math.prod({self}.shape)`.
+        """
+        return _math.prod(self.shape)
 
     @property
     def num_locales(self):

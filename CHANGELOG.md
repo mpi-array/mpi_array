@@ -22,6 +22,7 @@ The changes in each release of `mpi_array`. The version numbers follow
   of `zeros`.
 - **Distributions:** `counted_locales` gives the locales which count each element, and
   `reduced()` the distribution of a reduction along axes.
+- **`size`:** `a.size` is the number of elements, as in NumPy.
 
 ### Changed
 
@@ -34,6 +35,12 @@ The changes in each release of `mpi_array`. The version numbers follow
   where it took 70 µs. An array computes its shape once, and the library caches the dtype
   checks of the reductions.
 
+### Fixed
+
+- **Other NumPy functions**, such as `numpy.cumsum(a)` and `numpy.argmax(a)`, raise
+  `TypeError`. They used to see the array as a single object, and returned wrong results
+  without an error. `numpy.size(a)` gives the number of elements, where it gave 1.
+
 ### Known limitations
 
 - **Reading with an index** which selects more than one element, such as `a[2:10]`,
@@ -45,8 +52,9 @@ The changes in each release of `mpi_array`. The version numbers follow
 - **C order only:** `order='F'` raises `NotImplementedError`.
 - `reshape()` raises `NotImplementedError`, and accumulations such as
   `numpy.add.accumulate(a)` raise `TypeError`.
-- **Other NumPy functions**, such as `numpy.cumsum(a)` and `numpy.argmax(a)`, see the array
-  as a single object. They return wrong results, without an error.
+- **NumPy functions** other than the reductions, `numpy.shape`, `numpy.ndim` and
+  `numpy.size` raise `TypeError`, such as `numpy.cumsum(a)`. `numpy.asarray(a)` returns a
+  0-d array whose element is the `gndarray`.
 
 
 ## 0.2.0 - 2026-12-24

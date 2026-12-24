@@ -602,6 +602,45 @@ class GndarrayTest(_unittest.TestCase):
             exec(compile(code, file_name + ":" + script_name, "exec"), dict())
         return code, output.getvalue()
 
+    def test_array_function(self):
+        """
+        The NumPy functions of :meth:`mpi_array.globale.gndarray.__array_function__`. The
+        reductions, :func:`numpy.shape`, :func:`numpy.ndim` and :func:`numpy.size` give the
+        results of NumPy. The other functions raise :obj:`TypeError` on all processes.
+        """
+        npy_ary = _np.arange(6 * 8, dtype="float64").reshape(6, 8)
+        reductions = \
+            (
+                _np.sum, _np.prod, _np.min, _np.max, _np.amin, _np.amax, _np.mean, _np.var,
+                _np.std, _np.any, _np.all, _np.ptp
+            )
+        for kwargs in (
+            dict(locale_type=LT_PROCESS, distrib_type=DT_BLOCK),
+            dict(locale_type=LT_NODE, distrib_type=DT_CLONED),
+        ):
+            with _globale_creation.array(npy_ary, **kwargs) as gary:
+                self.assertEqual(48, gary.size)
+                self.assertEqual((6, 8), _np.shape(gary))
+                self.assertEqual(2, _np.ndim(gary))
+                self.assertEqual(48, _np.size(gary))
+                self.assertEqual(8, _np.size(gary, 1))
+                # The elements are integers, so the sums are exact in any order.
+                for func in reductions:
+                    self.assertEqual(func(npy_ary), func(gary), func.__name__)
+                for func in (_np.mean, _np.ptp):
+                    with func(gary, axis=0) as result:
+                        expected = func(npy_ary, axis=0)[result.rank_globale_slice_n]
+                        self.assertTrue(_np.array_equal(expected, result.rank_view_n))
+                for func in (
+                    lambda: _np.cumsum(gary),
+                    lambda: _np.argmax(gary),
+                    lambda: _np.reshape(gary, (8, 6)),
+                    lambda: _np.concatenate((gary, gary)),
+                    lambda: _np.dot(npy_ary.T, gary),
+                ):
+                    with self.assertRaises(TypeError):
+                        func()
+
     def test_readme_quick_start(self):
         """
         Runs the ``quickstart.py`` code block from :samp:`README.md`
