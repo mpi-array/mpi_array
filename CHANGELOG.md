@@ -42,6 +42,8 @@ The changes in each release of `mpi_array`. The version numbers follow
   without an error. `numpy.size(a)` gives the number of elements, where it gave 1.
 - **`numpy.asarray(a)`** and `numpy.array(a)` raise `TypeError`, where they returned a 0-d
   array whose element was the `gndarray`. Read the tile of a process with `rank_view_n`.
+- **`bool(a)`** raises `ValueError`, as NumPy does for more than one element. So
+  `if a == b:` fails, where it always ran its block: write `if (a == b).all():`.
 
 ### Known limitations
 
@@ -56,6 +58,8 @@ The changes in each release of `mpi_array`. The version numbers follow
   `numpy.add.accumulate(a)` raise `TypeError`.
 - **NumPy functions** other than the reductions, `numpy.shape`, `numpy.ndim` and
   `numpy.size` raise `TypeError`, such as `numpy.cumsum(a)` and `numpy.asarray(a)`.
+- **`bool(a)`** raises `ValueError` for a single element too, where NumPy gives its truth
+  value. Use `a.all()`.
 
 
 ## 0.2.0 - 2026-12-24

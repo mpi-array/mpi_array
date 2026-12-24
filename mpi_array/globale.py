@@ -889,6 +889,24 @@ class gndarray(_NDArrayOperatorsMixin):
                 proxy.rank_view_partition_h[part_index] = value[selection_index]
         self.intra_locale_barrier()
 
+    def __bool__(self):
+        """
+        Raises :obj:`ValueError`, as the truth value of an array is ambiguous.
+        So :samp:`if {a} == {b}:` raises it, as for a :obj:`numpy.ndarray` of more than one
+        element. Use :samp:`({a} == {b}).all()` or :samp:`({a} == {b}).any()` instead.
+
+        It raises for a single element too, where NumPy returns its truth value. All the
+        processes would need to read the element, and :samp:`bool({a})` may run on only some
+        of them. The methods :meth:`all` and :meth:`any` return the same NumPy scalar on all
+        the processes.
+
+        :raises ValueError: Always.
+        """
+        raise ValueError(
+            "The truth value of a gndarray is ambiguous. Use gndarray.any() or gndarray.all(),"
+            " which all the processes call, or gndarray.size > 0 to check that it isn't empty."
+        )
+
     def __array__(self, dtype=None, copy=None):
         """
         Raises :obj:`TypeError`, as a :obj:`gndarray` doesn't convert to

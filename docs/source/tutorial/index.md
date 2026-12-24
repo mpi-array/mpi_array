@@ -250,6 +250,9 @@ The reductions are `sum`, `prod`, `min`, `max`, `mean`, `var`, `std`, `any` and 
 are methods, as in NumPy, and NumPy functions such as `numpy.sum(a)` call them. Other NumPy
 functions, such as `numpy.cumsum(a)` and `numpy.asarray(a)`, raise `TypeError`.
 
+`if a == b:` raises `ValueError`, as in NumPy for arrays of more than one element. Write
+`if (a == b).all():` instead, and every process takes the same branch.
+
 Along all the axes, as in `a.sum()`, every process gets the same NumPy scalar. Along some of
 them, as in `s = a.sum(axis=0)`, the result is a distributed array. Each locale holds the
 reduction of its part, and the locales which differ only along the reduced axes hold copies.

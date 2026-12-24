@@ -668,6 +668,31 @@ class GndarrayTest(_unittest.TestCase):
                     expected = (2 * npy_ary)[total.rank_globale_slice_n]
                     self.assertTrue(_np.array_equal(expected, total.rank_view_n))
 
+    def test_bool(self):
+        """
+        :meth:`mpi_array.globale.gndarray.__bool__` raises :obj:`ValueError` on all processes,
+        for many elements and for one, true or false. So :samp:`if {a} == {b}:` fails, where it
+        was always true. The reductions :samp:`all` and :samp:`any` give the truth values.
+        """
+        for kwargs in (
+            dict(locale_type=LT_PROCESS, distrib_type=DT_BLOCK),
+            dict(locale_type=LT_NODE, distrib_type=DT_CLONED),
+        ):
+            with \
+                    _globale_creation.zeros((6, 8), **kwargs) as gary, \
+                    _globale_creation.full((), 2.5, locale_type=kwargs["locale_type"]) as zero_dim:
+                for ary, value in ((gary, 0.0), (zero_dim, 2.5)):
+                    with (ary == value) as is_value, (ary == 1) as is_one:
+                        for func in (
+                            lambda: bool(is_one),
+                            lambda: not is_value,
+                            lambda: 1 if is_value else 0,
+                        ):
+                            with self.assertRaises(ValueError):
+                                func()
+                        self.assertTrue(is_value.all())
+                        self.assertFalse(is_one.any())
+
     def test_readme_quick_start(self):
         """
         Runs the ``quickstart.py`` code block from :samp:`README.md`
