@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Changelog &mdash; mpi_array v0.2.0-1-gacebe84 documentation</title>
+  <title>Changelog &mdash; mpi_array v0.3.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="_static/plot_directive.css" />
@@ -14,7 +14,7 @@
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=c9ce6b1b"></script>
+      <script src="_static/documentation_options.js?v=19ed39ba"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/js/theme.js"></script>
@@ -70,6 +70,7 @@
 </li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/index.html#choosing-a-distribution">Choosing a distribution</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/index.html#example-smoothing-an-image">Example: smoothing an image</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial/index.html#reductions-along-an-axis">Reductions along an axis</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/index.html#collective-calls-and-synchronisation">Collective calls and synchronisation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/index.html#freeing-arrays">Freeing arrays</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/index.html#performance-and-memory">Performance and memory</a></li>
@@ -234,6 +235,10 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="reference/generated/mpi_array.comms.get_shared_memory_comm.html">mpi_array.comms.get_shared_memory_comm</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="reference/generated/mpi_array.comms.get_shared_memory_comm.html#mpi_array.comms.get_shared_memory_comm"><code class="docutils literal notranslate"><span class="pre">get_shared_memory_comm()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="reference/generated/mpi_array.comms.get_exchange_comm.html">mpi_array.comms.get_exchange_comm</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="reference/generated/mpi_array.comms.get_exchange_comm.html#mpi_array.comms.get_exchange_comm"><code class="docutils literal notranslate"><span class="pre">get_exchange_comm()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="reference/generated/mpi_array.comms.get_win_memory.html">mpi_array.comms.get_win_memory</a><ul>
@@ -933,19 +938,26 @@
 <p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
 <ul class="current">
 <li class="toctree-l1 current"><a class="current reference internal" href="#">Changelog</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="#id1">0.2.0 - 2026-12-24</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#id1">0.3.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#added">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#changed">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#fixed">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#known-limitations">Known limitations</a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="#id2">0.1.0 - 2026-12-23</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="#requirements">Requirements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#id2">0.2.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#id3">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#id4">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#id5">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#id6">Known limitations</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#id7">0.1.0 - 2026-12-23</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#requirements">Requirements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id8">Added</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id9">Changed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id10">Fixed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#id11">Known limitations</a></li>
 </ul>
 </li>
 </ul>
@@ -981,9 +993,75 @@
 <p>The changes in each release of <code class="docutils literal notranslate"><span class="pre">mpi_array</span></code>. The version numbers follow
 <a class="reference external" href="https://peps.python.org/pep-0440/">PEP 440</a>.</p>
 <section id="id1">
-<h2>0.2.0 - 2026-12-24<a class="headerlink" href="#id1" title="Link to this heading"></a></h2>
+<h2>0.3.0 - 2026-12-24<a class="headerlink" href="#id1" title="Link to this heading"></a></h2>
 <section id="added">
 <h3>Added<a class="headerlink" href="#added" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p><strong>Reductions along axes:</strong> <code class="docutils literal notranslate"><span class="pre">a.sum(axis=0)</span></code>, <code class="docutils literal notranslate"><span class="pre">numpy.max(a,</span> <span class="pre">axis=(0,</span> <span class="pre">2))</span></code> and
+<code class="docutils literal notranslate"><span class="pre">numpy.add.reduce(a,</span> <span class="pre">axis=1)</span></code> reduce along some of the axes. They take <code class="docutils literal notranslate"><span class="pre">keepdims</span></code>,
+<code class="docutils literal notranslate"><span class="pre">dtype</span></code>, <code class="docutils literal notranslate"><span class="pre">initial</span></code> and <code class="docutils literal notranslate"><span class="pre">out</span></code>, as in NumPy. The result is a <code class="docutils literal notranslate"><span class="pre">gndarray</span></code>. Each locale holds
+the reduction of its part, and the locales which differ only along the reduced axes hold
+copies. So <code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">-</span> <span class="pre">a.mean(axis=0)</span></code> reads only local memory.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">var</span></code> and <code class="docutils literal notranslate"><span class="pre">std</span></code>:</strong> the variance and the standard deviation, along all the axes or some
+of them, with <code class="docutils literal notranslate"><span class="pre">ddof</span></code>, as in NumPy. They are methods, and <code class="docutils literal notranslate"><span class="pre">numpy.var</span></code> and <code class="docutils literal notranslate"><span class="pre">numpy.std</span></code>
+call them.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">astype</span></code>:</strong> <code class="docutils literal notranslate"><span class="pre">a.astype(dtype)</span></code> returns a copy of the array with another dtype, as in
+NumPy. The copy has the same distribution.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">eye</span></code> and <code class="docutils literal notranslate"><span class="pre">identity</span></code>:</strong> they create arrays as in NumPy, with the distribution arguments
+of <code class="docutils literal notranslate"><span class="pre">zeros</span></code>.</p></li>
+<li><p><strong>Distributions:</strong> <code class="docutils literal notranslate"><span class="pre">counted_locales</span></code> gives the locales which count each element, and
+<code class="docutils literal notranslate"><span class="pre">reduced()</span></code> the distribution of a reduction along axes.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">size</span></code>:</strong> <code class="docutils literal notranslate"><span class="pre">a.size</span></code> is the number of elements, as in NumPy.</p></li>
+</ul>
+</section>
+<section id="changed">
+<h3>Changed<a class="headerlink" href="#changed" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">numpy.add.reduce(a)</span></code></strong> of an array of 2 or more dimensions reduces axis 0, as in
+NumPy, and returns a <code class="docutils literal notranslate"><span class="pre">gndarray</span></code>. It used to raise <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code>.</p></li>
+<li><p><strong>Broadcast inputs:</strong> some ufunc inputs have length 1 along an axis, such as a cloned
+<code class="docutils literal notranslate"><span class="pre">(1,</span> <span class="pre">n)</span></code> array. They no longer make the ufunc wait for all the locales, since each locale
+holds the elements which it reads.</p></li>
+<li><p><strong>Faster small reductions:</strong> <code class="docutils literal notranslate"><span class="pre">a.sum()</span></code> of a small array takes about 40 µs at 1 process,
+where it took 70 µs. An array computes its shape once, and the library caches the dtype
+checks of the reductions.</p></li>
+</ul>
+</section>
+<section id="fixed">
+<h3>Fixed<a class="headerlink" href="#fixed" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p><strong>Other NumPy functions</strong>, such as <code class="docutils literal notranslate"><span class="pre">numpy.cumsum(a)</span></code> and <code class="docutils literal notranslate"><span class="pre">numpy.argmax(a)</span></code>, raise
+<code class="docutils literal notranslate"><span class="pre">TypeError</span></code>. They used to see the array as a single object, and returned wrong results
+without an error. <code class="docutils literal notranslate"><span class="pre">numpy.size(a)</span></code> gives the number of elements, where it gave 1.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">numpy.asarray(a)</span></code></strong> and <code class="docutils literal notranslate"><span class="pre">numpy.array(a)</span></code> raise <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>, where they returned a 0-d
+array whose element was the <code class="docutils literal notranslate"><span class="pre">gndarray</span></code>. Read the tile of a process with <code class="docutils literal notranslate"><span class="pre">rank_view_n</span></code>.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">bool(a)</span></code></strong> raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>, as NumPy does for more than one element. So
+<code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">a</span> <span class="pre">==</span> <span class="pre">b:</span></code> fails, where it always ran its block: write <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">(a</span> <span class="pre">==</span> <span class="pre">b).all():</span></code>.</p></li>
+</ul>
+</section>
+<section id="known-limitations">
+<h3>Known limitations<a class="headerlink" href="#known-limitations" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p><strong>Reading with an index</strong> which selects more than one element, such as <code class="docutils literal notranslate"><span class="pre">a[2:10]</span></code>,
+raises <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code>. Read the tile of a process with <code class="docutils literal notranslate"><span class="pre">rank_view_n</span></code>.</p></li>
+<li><p><strong>Reductions:</strong> the <code class="docutils literal notranslate"><span class="pre">where</span></code> argument raises <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code>. So do reductions along
+an axis of objects, or by a ufunc which isn’t reorderable, such as <code class="docutils literal notranslate"><span class="pre">numpy.subtract</span></code>.</p></li>
+<li><p><strong>Assignment</strong> with lists, arrays or <code class="docutils literal notranslate"><span class="pre">None</span></code> as indices raises <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code>, and
+so does a <code class="docutils literal notranslate"><span class="pre">gndarray</span></code> value. To copy a whole array, use <code class="docutils literal notranslate"><span class="pre">copyto</span></code>.</p></li>
+<li><p><strong>C order only:</strong> <code class="docutils literal notranslate"><span class="pre">order='F'</span></code> raises <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">reshape()</span></code> raises <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code>, and accumulations such as
+<code class="docutils literal notranslate"><span class="pre">numpy.add.accumulate(a)</span></code> raise <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>.</p></li>
+<li><p><strong>NumPy functions</strong> other than the reductions, <code class="docutils literal notranslate"><span class="pre">numpy.shape</span></code>, <code class="docutils literal notranslate"><span class="pre">numpy.ndim</span></code> and
+<code class="docutils literal notranslate"><span class="pre">numpy.size</span></code> raise <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>, such as <code class="docutils literal notranslate"><span class="pre">numpy.cumsum(a)</span></code> and <code class="docutils literal notranslate"><span class="pre">numpy.asarray(a)</span></code>.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">bool(a)</span></code></strong> raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> for a single element too, where NumPy gives its truth
+value. Use <code class="docutils literal notranslate"><span class="pre">a.all()</span></code>.</p></li>
+</ul>
+</section>
+</section>
+<section id="id2">
+<h2>0.2.0 - 2026-12-24<a class="headerlink" href="#id2" title="Link to this heading"></a></h2>
+<section id="id3">
+<h3>Added<a class="headerlink" href="#id3" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p><strong>Reductions:</strong> <code class="docutils literal notranslate"><span class="pre">sum</span></code>, <code class="docutils literal notranslate"><span class="pre">prod</span></code>, <code class="docutils literal notranslate"><span class="pre">min</span></code>, <code class="docutils literal notranslate"><span class="pre">max</span></code>, <code class="docutils literal notranslate"><span class="pre">mean</span></code>, <code class="docutils literal notranslate"><span class="pre">any</span></code> and <code class="docutils literal notranslate"><span class="pre">all</span></code> reduce all the
 elements. They are methods, such as <code class="docutils literal notranslate"><span class="pre">a.sum()</span></code>, and NumPy functions, such as
@@ -998,15 +1076,15 @@ the smoothing of the example. The docs build draws them with matplotlib, which j
 <code class="docutils literal notranslate"><span class="pre">docs</span></code> extra, from the package’s own split of the arrays.</p></li>
 </ul>
 </section>
-<section id="changed">
-<h3>Changed<a class="headerlink" href="#changed" title="Link to this heading"></a></h3>
+<section id="id4">
+<h3>Changed<a class="headerlink" href="#id4" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">all()</span></code></strong> returns a <code class="docutils literal notranslate"><span class="pre">numpy.bool_</span></code>, as in NumPy. It raises <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code>
 for an <code class="docutils literal notranslate"><span class="pre">axis</span></code> which leaves some of the axes, where it used to ignore <code class="docutils literal notranslate"><span class="pre">axis</span></code>.</p></li>
 </ul>
 </section>
-<section id="fixed">
-<h3>Fixed<a class="headerlink" href="#fixed" title="Link to this heading"></a></h3>
+<section id="id5">
+<h3>Fixed<a class="headerlink" href="#id5" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p><strong>Zero-size arrays:</strong> creating a block or slab array with an axis of length 0, such as
 <code class="docutils literal notranslate"><span class="pre">zeros((0,</span> <span class="pre">4))</span></code>, raised <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>. Such arrays work in every distribution, as in
@@ -1018,8 +1096,8 @@ before mpi4py finalizes MPI. With Open MPI 5.0.8 on two nodes, <code class="docu
 when it freed them. The heap was corrupted in its hierarchical collectives (<code class="docutils literal notranslate"><span class="pre">coll/han</span></code>).</p></li>
 </ul>
 </section>
-<section id="known-limitations">
-<h3>Known limitations<a class="headerlink" href="#known-limitations" title="Link to this heading"></a></h3>
+<section id="id6">
+<h3>Known limitations<a class="headerlink" href="#id6" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p><strong>Reading with an index</strong> which selects more than one element, such as <code class="docutils literal notranslate"><span class="pre">a[2:10]</span></code>,
 raises <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code>. Read the tile of a process with <code class="docutils literal notranslate"><span class="pre">rank_view_n</span></code>.</p></li>
@@ -1032,8 +1110,8 @@ so does a <code class="docutils literal notranslate"><span class="pre">gndarray<
 </ul>
 </section>
 </section>
-<section id="id2">
-<h2>0.1.0 - 2026-12-23<a class="headerlink" href="#id2" title="Link to this heading"></a></h2>
+<section id="id7">
+<h2>0.1.0 - 2026-12-23<a class="headerlink" href="#id7" title="Link to this heading"></a></h2>
 <p>The first release on PyPI, as <a class="reference external" href="https://pypi.org/project/mpi-ndarray/">mpi_ndarray</a>. The
 source of 2017 runs on current Python, NumPy and mpi4py again. A review of that source
 found wrong results, hangs and leaks, which this release fixes.</p>
@@ -1048,8 +1126,8 @@ found wrong results, hangs and leaks, which this release fixes.</p>
 MPI.</p></li>
 </ul>
 </section>
-<section id="id3">
-<h3>Added<a class="headerlink" href="#id3" title="Link to this heading"></a></h3>
+<section id="id8">
+<h3>Added<a class="headerlink" href="#id8" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p><strong>Assignment to indices:</strong> <code class="docutils literal notranslate"><span class="pre">a[10,</span> <span class="pre">10,</span> <span class="pre">10]</span> <span class="pre">=</span> <span class="pre">1</span></code> and <code class="docutils literal notranslate"><span class="pre">a[2:10]</span> <span class="pre">=</span> <span class="pre">5</span></code> set elements, as in
 NumPy. The indices are integers, slices and <code class="docutils literal notranslate"><span class="pre">...</span></code>. All the processes pass the same index
@@ -1065,8 +1143,8 @@ the elements of <code class="docutils literal notranslate"><span class="pre">ran
 in GitHub Actions, with MPICH and Open MPI.</p></li>
 </ul>
 </section>
-<section id="id4">
-<h3>Changed<a class="headerlink" href="#id4" title="Link to this heading"></a></h3>
+<section id="id9">
+<h3>Changed<a class="headerlink" href="#id9" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p><strong>Freeing memory:</strong> when Python garbage collects an array, its memory is freed later, at
 a point which all the processes reach. Freeing it at once, a collective call, could
@@ -1091,8 +1169,8 @@ to the name of another project, <code class="docutils literal notranslate"><span
 <code class="docutils literal notranslate"><span class="pre">mpi_array</span></code>. Python 2 and Python 3 before 3.10 aren’t supported.</p></li>
 </ul>
 </section>
-<section id="id5">
-<h3>Fixed<a class="headerlink" href="#id5" title="Link to this heading"></a></h3>
+<section id="id10">
+<h3>Fixed<a class="headerlink" href="#id10" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p><strong>Wrong results:</strong></p>
 <ul>
@@ -1136,8 +1214,8 @@ hung.</p></li>
 </li>
 </ul>
 </section>
-<section id="id6">
-<h3>Known limitations<a class="headerlink" href="#id6" title="Link to this heading"></a></h3>
+<section id="id11">
+<h3>Known limitations<a class="headerlink" href="#id11" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p><strong>Reading with an index</strong>, such as <code class="docutils literal notranslate"><span class="pre">a[2:10]</span></code>, isn’t implemented: it raises
 <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code>. Read the tile of a process with <code class="docutils literal notranslate"><span class="pre">rank_view_n</span></code>.</p></li>

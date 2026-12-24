@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>mpi_array.comms &mdash; mpi_array v0.2.0-1-gacebe84 documentation</title>
+  <title>mpi_array.comms &mdash; mpi_array v0.3.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/plot_directive.css" />
@@ -13,7 +13,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=c9ce6b1b"></script>
+      <script src="../../_static/documentation_options.js?v=19ed39ba"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/js/theme.js"></script>
@@ -68,6 +68,7 @@
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#choosing-a-distribution">Choosing a distribution</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#example-smoothing-an-image">Example: smoothing an image</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#reductions-along-an-axis">Reductions along an axis</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#collective-calls-and-synchronisation">Collective calls and synchronisation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#freeing-arrays">Freeing arrays</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#performance-and-memory">Performance and memory</a></li>
@@ -232,6 +233,10 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.comms.get_shared_memory_comm.html">mpi_array.comms.get_shared_memory_comm</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.comms.get_shared_memory_comm.html#mpi_array.comms.get_shared_memory_comm"><code class="docutils literal notranslate"><span class="pre">get_shared_memory_comm()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.comms.get_exchange_comm.html">mpi_array.comms.get_exchange_comm</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.comms.get_exchange_comm.html#mpi_array.comms.get_exchange_comm"><code class="docutils literal notranslate"><span class="pre">get_exchange_comm()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.comms.get_win_memory.html">mpi_array.comms.get_win_memory</a><ul>
@@ -931,19 +936,26 @@
 <p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../changelog.html">Changelog</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.2.0 - 2026-12-24</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.3.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#added">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#changed">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#fixed">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#known-limitations">Known limitations</a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id2">0.1.0 - 2026-12-23</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id2">0.2.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id3">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id4">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id5">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id6">Known limitations</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id7">0.1.0 - 2026-12-23</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id8">Added</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id9">Changed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id10">Fixed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id11">Known limitations</a></li>
 </ul>
 </li>
 </ul>
@@ -1028,6 +1040,7 @@
 <span class="sd">   get_canonical_dims - The number of blocks along each axis of a partition.</span>
 <span class="sd">   flush_shared_memory_channels - Processes the messages between the processes of a node.</span>
 <span class="sd">   get_shared_memory_comm - The communicator of the processes of a node.</span>
+<span class="sd">   get_exchange_comm - A duplicate communicator for the messages of the library.</span>
 <span class="sd">   get_win_memory - The memory of an MPI window.</span>
 <span class="sd">   can_free_in_del - Whether MPI windows can be freed.</span>
 <span class="sd">   reshape_comms_distribution - The communicators and distribution for a new shape.</span>
@@ -1896,6 +1909,35 @@
 
 
 
+<span class="c1">#: The duplicate communicators of :func:`get_exchange_comm`, by :samp:`id` of the</span>
+<span class="c1">#: communicator (with a reference to it).</span>
+<span class="n">_exchange_comms</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">()</span>
+
+
+<div class="viewcode-block" id="get_exchange_comm">
+<a class="viewcode-back" href="../../reference/generated/mpi_array.comms.get_exchange_comm.html#mpi_array.comms.get_exchange_comm">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">get_exchange_comm</span><span class="p">(</span><span class="n">comm</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Returns a duplicate of :samp:`{comm}`, a communicator of the library, for its</span>
+<span class="sd">    point-to-point messages, such as those of reductions along axes. They can't match</span>
+<span class="sd">    other messages on :samp:`{comm}`, for example those of the program. It is created</span>
+<span class="sd">    by :samp:`{comm}.Dup()` when this is first called for :samp:`{comm}` (collective</span>
+<span class="sd">    over :samp:`{comm}`), and cached. It has the ranks of :samp:`{comm}`.</span>
+
+<span class="sd">    :type comm: :obj:`mpi4py.MPI.Comm`</span>
+<span class="sd">    :param comm: The communicator, for example the inter-locale communicator of an array.</span>
+<span class="sd">    :rtype: :obj:`mpi4py.MPI.Comm`</span>
+<span class="sd">    :return: The duplicate.</span>
+<span class="sd">    """</span>
+    <span class="n">key</span> <span class="o">=</span> <span class="nb">id</span><span class="p">(</span><span class="n">comm</span><span class="p">)</span>
+    <span class="n">entry</span> <span class="o">=</span> <span class="n">_exchange_comms</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">entry</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">entry</span> <span class="o">=</span> <span class="p">(</span><span class="n">comm</span><span class="p">,</span> <span class="n">_library_comm</span><span class="p">(</span><span class="n">comm</span><span class="o">.</span><span class="n">Dup</span><span class="p">()))</span>
+        <span class="n">_exchange_comms</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">entry</span>
+    <span class="k">return</span> <span class="n">entry</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span></div>
+
+
+
 <div class="viewcode-block" id="flush_shared_memory_channels">
 <a class="viewcode-back" href="../../reference/generated/mpi_array.comms.flush_shared_memory_channels.html#mpi_array.comms.flush_shared_memory_channels">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">flush_shared_memory_channels</span><span class="p">(</span><span class="n">comm</span><span class="p">,</span> <span class="n">sub_comm</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
@@ -2193,6 +2235,7 @@
     <span class="n">_comms_info_cache</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
     <span class="n">_shared_memory_comms</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
     <span class="n">_shared_memory_ranks</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+    <span class="n">_exchange_comms</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
     <span class="k">while</span> <span class="nb">len</span><span class="p">(</span><span class="n">_library_comms</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
         <span class="n">comm</span> <span class="o">=</span> <span class="n">_library_comms</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
         <span class="c1"># Freeing a communicator sets the object to COMM_NULL.</span>
@@ -2328,6 +2371,10 @@
 <span class="n">_NO_VALUE</span><span class="p">,</span> <span class="n">_VALUE</span><span class="p">,</span> <span class="n">_ERROR</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span>
 
 
+<span class="c1">#: The record dtype of each value dtype, for :func:`allgather_values`.</span>
+<span class="n">_record_dtypes</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">()</span>
+
+
 <div class="viewcode-block" id="allgather_values">
 <a class="viewcode-back" href="../../reference/generated/mpi_array.comms.allgather_values.html#mpi_array.comms.allgather_values">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">allgather_values</span><span class="p">(</span><span class="n">comm</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">error</span><span class="p">,</span> <span class="n">dtype</span><span class="p">):</span>
@@ -2361,7 +2408,10 @@
         <span class="n">state</span> <span class="o">=</span> <span class="n">_VALUE</span>
     <span class="k">if</span> <span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="s2">"biufcmM"</span><span class="p">:</span>
         <span class="c1"># A record of the state and the value: one MPI_Allgather, and no pickling.</span>
-        <span class="n">record_dtype</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">dtype</span><span class="p">([(</span><span class="s2">"state"</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">uint8</span><span class="p">),</span> <span class="p">(</span><span class="s2">"value"</span><span class="p">,</span> <span class="n">dtype</span><span class="p">)])</span>
+        <span class="n">record_dtype</span> <span class="o">=</span> <span class="n">_record_dtypes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">dtype</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">record_dtype</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">record_dtype</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">dtype</span><span class="p">([(</span><span class="s2">"state"</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">uint8</span><span class="p">),</span> <span class="p">(</span><span class="s2">"value"</span><span class="p">,</span> <span class="n">dtype</span><span class="p">)])</span>
+            <span class="n">_record_dtypes</span><span class="p">[</span><span class="n">dtype</span><span class="p">]</span> <span class="o">=</span> <span class="n">record_dtype</span>
         <span class="n">record</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">1</span><span class="p">,),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">record_dtype</span><span class="p">)</span>
         <span class="n">record</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">=</span> <span class="n">state</span>
         <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="n">_VALUE</span><span class="p">:</span>

@@ -1,0 +1,6 @@
+﻿mpi\_array.comms.get\_exchange\_comm
+====================================
+
+.. currentmodule:: mpi_array.comms
+
+.. autofunction:: get_exchange_comm

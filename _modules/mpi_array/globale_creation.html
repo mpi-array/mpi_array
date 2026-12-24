@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>mpi_array.globale_creation &mdash; mpi_array v0.2.0-1-gacebe84 documentation</title>
+  <title>mpi_array.globale_creation &mdash; mpi_array v0.3.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/plot_directive.css" />
@@ -13,7 +13,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=c9ce6b1b"></script>
+      <script src="../../_static/documentation_options.js?v=19ed39ba"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/js/theme.js"></script>
@@ -68,6 +68,7 @@
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#choosing-a-distribution">Choosing a distribution</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#example-smoothing-an-image">Example: smoothing an image</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#reductions-along-an-axis">Reductions along an axis</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#collective-calls-and-synchronisation">Collective calls and synchronisation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#freeing-arrays">Freeing arrays</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#performance-and-memory">Performance and memory</a></li>
@@ -232,6 +233,10 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.comms.get_shared_memory_comm.html">mpi_array.comms.get_shared_memory_comm</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.comms.get_shared_memory_comm.html#mpi_array.comms.get_shared_memory_comm"><code class="docutils literal notranslate"><span class="pre">get_shared_memory_comm()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.comms.get_exchange_comm.html">mpi_array.comms.get_exchange_comm</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.comms.get_exchange_comm.html#mpi_array.comms.get_exchange_comm"><code class="docutils literal notranslate"><span class="pre">get_exchange_comm()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.comms.get_win_memory.html">mpi_array.comms.get_win_memory</a><ul>
@@ -931,19 +936,26 @@
 <p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../changelog.html">Changelog</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.2.0 - 2026-12-24</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.3.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#added">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#changed">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#fixed">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#known-limitations">Known limitations</a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id2">0.1.0 - 2026-12-23</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id2">0.2.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id3">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id4">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id5">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id6">Known limitations</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id7">0.1.0 - 2026-12-23</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id8">Added</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id9">Changed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id10">Fixed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id11">Known limitations</a></li>
 </ul>
 </li>
 </ul>
@@ -990,8 +1002,8 @@
 
 <span class="sd">   empty - Create uninitialised array.</span>
 <span class="sd">   empty_like - Create uninitialised array same size/shape as another array.</span>
-<span class="sd">   eye - Return 2D array with ones on diagonal and zeros elsewhere.</span>
-<span class="sd">   identity - Return identity array.</span>
+<span class="sd">   eye - A 2-d array with ones on a diagonal and zeros elsewhere.</span>
+<span class="sd">   identity - The identity matrix.</span>
 <span class="sd">   ones - Create one-initialised array.</span>
 <span class="sd">   ones_like - Create one-initialised array same size/shape as another array.</span>
 <span class="sd">   zeros - Create zero-initialised array.</span>
@@ -1014,6 +1026,8 @@
 <span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">absolute_import</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">operator</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_operator</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_np</span>
 
@@ -1325,23 +1339,67 @@
 
 <div class="viewcode-block" id="eye">
 <a class="viewcode-back" href="../../reference/generated/mpi_array.globale_creation.eye.html#mpi_array.globale_creation.eye">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">eye</span><span class="p">(</span><span class="n">N</span><span class="p">,</span> <span class="n">M</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">eye</span><span class="p">(</span><span class="n">N</span><span class="p">,</span> <span class="n">M</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="s1">'C'</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
-<span class="sd">    Not implemented.</span>
-<span class="sd">    Return a 2-D array with ones on the diagonal and zeros elsewhere.</span>
+<span class="sd">    Returns a 2-d array with ones on a diagonal and zeros elsewhere, as :func:`numpy.eye`</span>
+<span class="sd">    does. Collective over the :samp:`peer_comm`, like :func:`zeros`.</span>
+
+<span class="sd">    Each process writes the diagonal elements of its part of the locale array, halo</span>
+<span class="sd">    included. Then the processes of each locale wait for each other.</span>
+
+<span class="sd">    :type N: :obj:`int`</span>
+<span class="sd">    :param N: The number of rows.</span>
+<span class="sd">    :type M: :samp:`None` or :obj:`int`</span>
+<span class="sd">    :param M: The number of columns, :samp:`{N}` by default.</span>
+<span class="sd">    :type k: :obj:`int`</span>
+<span class="sd">    :param k: The diagonal: 0 for the main one, positive above it, negative below it.</span>
+<span class="sd">    :type dtype: :obj:`numpy.dtype`</span>
+<span class="sd">    :param dtype: The dtype of the elements.</span>
+<span class="sd">    :type order: :samp:`{'C', 'F'}`</span>
+<span class="sd">    :param order: Only :samp:`'C'` is implemented, see :func:`empty`.</span>
+<span class="sd">    :type kwargs: :obj:`dict`</span>
+<span class="sd">    :param kwargs: The distribution, as for :func:`zeros`: for</span>
+<span class="sd">       example :samp:`comms_and_distrib`, :samp:`distrib_type`, :samp:`locale_type`</span>
+<span class="sd">       and :samp:`halo`.</span>
+<span class="sd">    :rtype: :obj:`mpi_array.globale.gndarray`</span>
+<span class="sd">    :return: The :samp:`({N}, {M})` array.</span>
+<span class="sd">    :raises TypeError: For a size or diagonal which isn't an integer, as in NumPy.</span>
 <span class="sd">    """</span>
-    <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">()</span></div>
+    <span class="n">N</span> <span class="o">=</span> <span class="n">_operator</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">N</span><span class="p">)</span>
+    <span class="n">M</span> <span class="o">=</span> <span class="n">N</span> <span class="k">if</span> <span class="n">M</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_operator</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">M</span><span class="p">)</span>
+    <span class="n">k</span> <span class="o">=</span> <span class="n">_operator</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">k</span><span class="p">)</span>
+    <span class="n">ary</span> <span class="o">=</span> <span class="n">zeros</span><span class="p">((</span><span class="n">N</span><span class="p">,</span> <span class="n">M</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="n">order</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+    <span class="n">proxy</span> <span class="o">=</span> <span class="n">ary</span><span class="o">.</span><span class="n">lndarray_proxy</span>
+    <span class="n">rows</span><span class="p">,</span> <span class="n">cols</span> <span class="o">=</span> <span class="n">ary</span><span class="o">.</span><span class="n">_rank_globale_slice</span><span class="p">(</span><span class="n">proxy</span><span class="o">.</span><span class="n">intra_partition</span><span class="o">.</span><span class="n">rank_view_partition_slice_h</span><span class="p">)</span>
+    <span class="c1"># The elements (i, i + k) of the part of this process.</span>
+    <span class="n">start</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">rows</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">cols</span><span class="o">.</span><span class="n">start</span> <span class="o">-</span> <span class="n">k</span><span class="p">)</span>
+    <span class="n">stop</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">rows</span><span class="o">.</span><span class="n">stop</span><span class="p">,</span> <span class="n">cols</span><span class="o">.</span><span class="n">stop</span> <span class="o">-</span> <span class="n">k</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">stop</span> <span class="o">&gt;</span> <span class="n">start</span><span class="p">:</span>
+        <span class="n">i</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">stop</span><span class="p">)</span>
+        <span class="n">proxy</span><span class="o">.</span><span class="n">rank_view_partition_h</span><span class="p">[</span><span class="n">i</span> <span class="o">-</span> <span class="n">rows</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">i</span> <span class="o">+</span> <span class="n">k</span> <span class="o">-</span> <span class="n">cols</span><span class="o">.</span><span class="n">start</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span>
+    <span class="n">ary</span><span class="o">.</span><span class="n">intra_locale_barrier</span><span class="p">()</span>
+
+    <span class="k">return</span> <span class="n">ary</span></div>
 
 
 
 <div class="viewcode-block" id="identity">
 <a class="viewcode-back" href="../../reference/generated/mpi_array.globale_creation.identity.html#mpi_array.globale_creation.identity">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">identity</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">identity</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
-<span class="sd">    Not implemented.</span>
-<span class="sd">    Return the identity array.</span>
+<span class="sd">    Returns the identity matrix, a 2-d array of shape :samp:`({n}, {n})`, as</span>
+<span class="sd">    :func:`numpy.identity` does. Collective over the :samp:`peer_comm`, see :func:`eye`.</span>
+
+<span class="sd">    :type n: :obj:`int`</span>
+<span class="sd">    :param n: The number of rows and of columns.</span>
+<span class="sd">    :type dtype: :obj:`numpy.dtype`</span>
+<span class="sd">    :param dtype: The dtype of the elements, :obj:`numpy.float64` by default.</span>
+<span class="sd">    :type kwargs: :obj:`dict`</span>
+<span class="sd">    :param kwargs: The distribution, as for :func:`zeros`.</span>
+<span class="sd">    :rtype: :obj:`mpi_array.globale.gndarray`</span>
+<span class="sd">    :return: The array, with ones on the main diagonal and zeros elsewhere.</span>
 <span class="sd">    """</span>
-    <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">()</span></div>
+    <span class="k">return</span> <span class="n">eye</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span> <span class="k">if</span> <span class="n">dtype</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">dtype</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
 
 
 

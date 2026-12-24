@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Smoothing an array with a halo &mdash; mpi_array v0.2.0-1-gacebe84 documentation</title>
+  <title>Smoothing an array with a halo &mdash; mpi_array v0.3.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/plot_directive.css" />
@@ -14,7 +14,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=c9ce6b1b"></script>
+      <script src="../_static/documentation_options.js?v=19ed39ba"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/js/theme.js"></script>
@@ -71,6 +71,7 @@
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#choosing-a-distribution">Choosing a distribution</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#example-smoothing-an-image">Example: smoothing an image</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#reductions-along-an-axis">Reductions along an axis</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#collective-calls-and-synchronisation">Collective calls and synchronisation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#freeing-arrays">Freeing arrays</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#performance-and-memory">Performance and memory</a></li>
@@ -235,6 +236,10 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../reference/generated/mpi_array.comms.get_shared_memory_comm.html">mpi_array.comms.get_shared_memory_comm</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../reference/generated/mpi_array.comms.get_shared_memory_comm.html#mpi_array.comms.get_shared_memory_comm"><code class="docutils literal notranslate"><span class="pre">get_shared_memory_comm()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../reference/generated/mpi_array.comms.get_exchange_comm.html">mpi_array.comms.get_exchange_comm</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../reference/generated/mpi_array.comms.get_exchange_comm.html#mpi_array.comms.get_exchange_comm"><code class="docutils literal notranslate"><span class="pre">get_exchange_comm()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../reference/generated/mpi_array.comms.get_win_memory.html">mpi_array.comms.get_win_memory</a><ul>
@@ -934,19 +939,26 @@
 <p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../changelog.html">Changelog</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="../changelog.html#id1">0.2.0 - 2026-12-24</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../changelog.html#id1">0.3.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../changelog.html#added">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../changelog.html#changed">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../changelog.html#fixed">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../changelog.html#known-limitations">Known limitations</a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="../changelog.html#id2">0.1.0 - 2026-12-23</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../changelog.html#id2">0.2.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../changelog.html#id3">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../changelog.html#id4">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../changelog.html#id5">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../changelog.html#id6">Known limitations</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../changelog.html#id7">0.1.0 - 2026-12-23</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#id8">Added</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#id9">Changed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#id10">Fixed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../changelog.html#id11">Known limitations</a></li>
 </ul>
 </li>
 </ul>
@@ -1250,6 +1262,35 @@ neighbour still reads as its halo.</p></li>
 tiles of <code class="docutils literal notranslate"><span class="pre">b</span></code>, then fills its halos.</p></li>
 </ul>
 </section>
+<section id="reductions-along-an-axis">
+<h2>Reductions along an axis<a class="headerlink" href="#reductions-along-an-axis" title="Link to this heading"></a></h2>
+<p>The reductions are <code class="docutils literal notranslate"><span class="pre">sum</span></code>, <code class="docutils literal notranslate"><span class="pre">prod</span></code>, <code class="docutils literal notranslate"><span class="pre">min</span></code>, <code class="docutils literal notranslate"><span class="pre">max</span></code>, <code class="docutils literal notranslate"><span class="pre">mean</span></code>, <code class="docutils literal notranslate"><span class="pre">var</span></code>, <code class="docutils literal notranslate"><span class="pre">std</span></code>, <code class="docutils literal notranslate"><span class="pre">any</span></code> and <code class="docutils literal notranslate"><span class="pre">all</span></code>. They
+are methods, as in NumPy, and NumPy functions such as <code class="docutils literal notranslate"><span class="pre">numpy.sum(a)</span></code> call them. Other NumPy
+functions, such as <code class="docutils literal notranslate"><span class="pre">numpy.cumsum(a)</span></code> and <code class="docutils literal notranslate"><span class="pre">numpy.asarray(a)</span></code>, raise <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">a</span> <span class="pre">==</span> <span class="pre">b:</span></code> raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>, as in NumPy for arrays of more than one element. Write
+<code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">(a</span> <span class="pre">==</span> <span class="pre">b).all():</span></code> instead, and every process takes the same branch.</p>
+<p>Along all the axes, as in <code class="docutils literal notranslate"><span class="pre">a.sum()</span></code>, every process gets the same NumPy scalar. Along some of
+them, as in <code class="docutils literal notranslate"><span class="pre">s</span> <span class="pre">=</span> <span class="pre">a.sum(axis=0)</span></code>, the result is a distributed array. Each locale holds the
+reduction of its part, and the locales which differ only along the reduced axes hold copies.</p>
+<figure class="align-default" id="id7">
+<img alt="The grid of 12 by 18 squares in 4 coloured blocks, labelled locale 0 to locale 3. Under it, two rows of 18 squares: the first in the colours of locales 0 and 1, the second in those of locales 2 and 3." class="plot-directive" src="../_images/figures_axis_sum.svg" />
+<figcaption>
+<p><span class="caption-text">The sum along axis 0 of the <code class="docutils literal notranslate"><span class="pre">(12,</span> <span class="pre">18)</span></code> array of the first figure,
+<code class="docutils literal notranslate"><span class="pre">s</span> <span class="pre">=</span> <span class="pre">a.sum(axis=0)</span></code>, of shape <code class="docutils literal notranslate"><span class="pre">(18,)</span></code>. Each locale holds the sums of the columns
+of its block. So locales 0 and 2 hold copies of <code class="docutils literal notranslate"><span class="pre">s[0:9]</span></code>, and locales 1 and 3
+copies of <code class="docutils literal notranslate"><span class="pre">s[9:18]</span></code>.</span><a class="headerlink" href="#id7" title="Link to this image"></a></p>
+</figcaption>
+</figure>
+<p>So the result broadcasts back against the array without copies between the locales. In
+<code class="docutils literal notranslate"><span class="pre">d</span> <span class="pre">=</span> <span class="pre">a</span> <span class="pre">-</span> <span class="pre">a.mean(axis=0)</span></code>, each locale subtracts the means of its own columns.</p>
+<p>The copies have the same bits. The first of the locales which hold the same elements
+combines their partial results, then sends the result to the others. In the figure, locale
+2 sends the sums of its columns to locale 0, which returns <code class="docutils literal notranslate"><span class="pre">s[0:9]</span></code>.</p>
+<p>The reductions take the arguments of NumPy, such as <code class="docutils literal notranslate"><span class="pre">axis</span></code>, <code class="docutils literal notranslate"><span class="pre">keepdims</span></code>, <code class="docutils literal notranslate"><span class="pre">dtype</span></code>, <code class="docutils literal notranslate"><span class="pre">initial</span></code>
+and <code class="docutils literal notranslate"><span class="pre">out</span></code>. Along an axis, they return new arrays: free them, or write into an existing array
+with <code class="docutils literal notranslate"><span class="pre">out=</span></code>, as in <code class="docutils literal notranslate"><span class="pre">a.sum(axis=0,</span> <span class="pre">out=s)</span></code>. The array of <code class="docutils literal notranslate"><span class="pre">out</span></code> can have any distribution, and
+one like <code class="docutils literal notranslate"><span class="pre">s</span></code> saves a copy.</p>
+</section>
 <section id="collective-calls-and-synchronisation">
 <h2>Collective calls and synchronisation<a class="headerlink" href="#collective-calls-and-synchronisation" title="Link to this heading"></a></h2>
 <p>All the processes of an array make its <em>collective</em> calls, in the same order. A process
@@ -1265,39 +1306,42 @@ an exception on one process aborts all of them.</p>
 <tr class="row-even"><td><p>creating an array: <code class="docutils literal notranslate"><span class="pre">empty</span></code>, <code class="docutils literal notranslate"><span class="pre">zeros</span></code>, <code class="docutils literal notranslate"><span class="pre">ones</span></code>, <code class="docutils literal notranslate"><span class="pre">full</span></code>, <code class="docutils literal notranslate"><span class="pre">array</span></code>, <code class="docutils literal notranslate"><span class="pre">copy</span></code> and the <code class="docutils literal notranslate"><span class="pre">_like</span></code> forms</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">peer_comm</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>ufuncs and operators, such as <code class="docutils literal notranslate"><span class="pre">mpia.sqrt(a)</span></code>, <code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">+</span> <span class="pre">b</span></code> and <code class="docutils literal notranslate"><span class="pre">numpy.add(a,</span> <span class="pre">b,</span> <span class="pre">out=c)</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">eye</span></code>, <code class="docutils literal notranslate"><span class="pre">identity</span></code> and <code class="docutils literal notranslate"><span class="pre">a.astype()</span></code>, which create arrays too</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">peer_comm</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">a.update()</span></code>, <code class="docutils literal notranslate"><span class="pre">a.initialise_windows()</span></code>, and reductions such as <code class="docutils literal notranslate"><span class="pre">a.sum()</span></code> and <code class="docutils literal notranslate"><span class="pre">a.all()</span></code></p></td>
+<tr class="row-even"><td><p>ufuncs and operators, such as <code class="docutils literal notranslate"><span class="pre">mpia.sqrt(a)</span></code>, <code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">+</span> <span class="pre">b</span></code> and <code class="docutils literal notranslate"><span class="pre">numpy.add(a,</span> <span class="pre">b,</span> <span class="pre">out=c)</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">peer_comm</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>reading an element, <code class="docutils literal notranslate"><span class="pre">x</span> <span class="pre">=</span> <span class="pre">a[i,</span> <span class="pre">j]</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">a.update()</span></code>, <code class="docutils literal notranslate"><span class="pre">a.initialise_windows()</span></code>, and reductions such as <code class="docutils literal notranslate"><span class="pre">a.sum(axis=0)</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">peer_comm</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">copyto(dst,</span> <span class="pre">src)</span></code> and <code class="docutils literal notranslate"><span class="pre">dst.copyfrom(src)</span></code></p></td>
+<tr class="row-even"><td><p>reading an element, <code class="docutils literal notranslate"><span class="pre">x</span> <span class="pre">=</span> <span class="pre">a[i,</span> <span class="pre">j]</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">peer_comm</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">copyto(dst,</span> <span class="pre">src)</span></code> and <code class="docutils literal notranslate"><span class="pre">dst.copyfrom(src)</span></code></p></td>
 <td><p>the <code class="docutils literal notranslate"><span class="pre">peer_comm</span></code> of <code class="docutils literal notranslate"><span class="pre">src</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">a.free()</span></code>, and the end of a <code class="docutils literal notranslate"><span class="pre">with</span></code> block</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">a.free()</span></code>, and the end of a <code class="docutils literal notranslate"><span class="pre">with</span></code> block</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">peer_comm</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">a[index]</span> <span class="pre">=</span> <span class="pre">value</span></code>, <code class="docutils literal notranslate"><span class="pre">a.fill(value)</span></code>, <code class="docutils literal notranslate"><span class="pre">a.fill_h(value)</span></code> and <code class="docutils literal notranslate"><span class="pre">a.intra_locale_barrier()</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">a[index]</span> <span class="pre">=</span> <span class="pre">value</span></code>, <code class="docutils literal notranslate"><span class="pre">a.fill(value)</span></code>, <code class="docutils literal notranslate"><span class="pre">a.fill_h(value)</span></code> and <code class="docutils literal notranslate"><span class="pre">a.intra_locale_barrier()</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">intra_locale_comm</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">a.locale_get(...)</span></code>, and the <code class="docutils literal notranslate"><span class="pre">free()</span></code> of its result</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">a.locale_get(...)</span></code>, and the <code class="docutils literal notranslate"><span class="pre">free()</span></code> of its result</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">intra_locale_comm</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">a.inter_locale_barrier()</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">a.inter_locale_barrier()</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">inter_locale_comm</span></code>; the other processes return at once</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">a.peer_rank_get(...)</span></code>, and the views such as <code class="docutils literal notranslate"><span class="pre">a.rank_view_n</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">a.peer_rank_get(...)</span></code>, and the views such as <code class="docutils literal notranslate"><span class="pre">a.rank_view_n</span></code></p></td>
 <td><p>not collective</p></td>
 </tr>
 </tbody>
 </table>
 <p>Some of these calls wait for other processes:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">update()</span></code>, <code class="docutils literal notranslate"><span class="pre">copyto()</span></code>, reading an element and the reductions, such as <code class="docutils literal notranslate"><span class="pre">a.sum()</span></code>,
-wait for all the processes.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">update()</span></code>, <code class="docutils literal notranslate"><span class="pre">copyto()</span></code>, reading an element and the reductions, such as <code class="docutils literal notranslate"><span class="pre">a.sum()</span></code> and
+<code class="docutils literal notranslate"><span class="pre">a.sum(axis=0)</span></code>, wait for all the processes.</p></li>
 <li><p>A ufunc waits for the processes of each locale before it returns. When a locale reads
 elements of another locale, the ufunc waits for all the locales too.</p></li>
 <li><p>The functions which create an array and write its elements, such as <code class="docutils literal notranslate"><span class="pre">zeros()</span></code>, wait for
@@ -1365,6 +1409,9 @@ The first call creates the MPI <em>window</em> of the array: memory which other 
 reach with RMA. It also works out which elements to copy.</p></li>
 <li><p>The first <code class="docutils literal notranslate"><span class="pre">copyto()</span></code> between two distributions works out which elements to copy. The
 package keeps the result for the later copies between them.</p></li>
+<li><p>In one node locale, the first <code class="docutils literal notranslate"><span class="pre">a.sum(axis=0)</span></code> took 5 to 6 ms, and the later ones about
+2 ms. The first call works out where the result lives. With <code class="docutils literal notranslate"><span class="pre">out=</span></code>, it took 1.5 to 1.8 ms,
+about as long as <code class="docutils literal notranslate"><span class="pre">a.sum()</span></code>.</p></li>
 </ul>
 </section>
 <section id="next-steps">

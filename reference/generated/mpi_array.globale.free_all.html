@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>mpi_array.globale.free_all &mdash; mpi_array v0.2.0-1-gacebe84 documentation</title>
+  <title>mpi_array.globale.free_all &mdash; mpi_array v0.3.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/plot_directive.css" />
@@ -14,7 +14,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=c9ce6b1b"></script>
+      <script src="../../_static/documentation_options.js?v=19ed39ba"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/js/theme.js"></script>
@@ -71,6 +71,7 @@
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#choosing-a-distribution">Choosing a distribution</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#example-smoothing-an-image">Example: smoothing an image</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#reductions-along-an-axis">Reductions along an axis</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#collective-calls-and-synchronisation">Collective calls and synchronisation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#freeing-arrays">Freeing arrays</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#performance-and-memory">Performance and memory</a></li>
@@ -235,6 +236,10 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.get_shared_memory_comm.html">mpi_array.comms.get_shared_memory_comm</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.get_shared_memory_comm.html#mpi_array.comms.get_shared_memory_comm"><code class="docutils literal notranslate"><span class="pre">get_shared_memory_comm()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.get_exchange_comm.html">mpi_array.comms.get_exchange_comm</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.get_exchange_comm.html#mpi_array.comms.get_exchange_comm"><code class="docutils literal notranslate"><span class="pre">get_exchange_comm()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.get_win_memory.html">mpi_array.comms.get_win_memory</a><ul>
@@ -934,19 +939,26 @@
 <p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../changelog.html">Changelog</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.2.0 - 2026-12-24</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.3.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#added">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#changed">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#fixed">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#known-limitations">Known limitations</a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id2">0.1.0 - 2026-12-23</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id2">0.2.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id3">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id4">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id5">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id6">Known limitations</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id7">0.1.0 - 2026-12-23</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id8">Added</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id9">Changed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id10">Fixed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id11">Known limitations</a></li>
 </ul>
 </li>
 </ul>

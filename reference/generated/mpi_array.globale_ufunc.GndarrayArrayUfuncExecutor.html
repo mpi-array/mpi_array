@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor &mdash; mpi_array v0.2.0-1-gacebe84 documentation</title>
+  <title>mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor &mdash; mpi_array v0.3.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/plot_directive.css" />
@@ -14,7 +14,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=c9ce6b1b"></script>
+      <script src="../../_static/documentation_options.js?v=19ed39ba"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/js/theme.js"></script>
@@ -71,6 +71,7 @@
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#choosing-a-distribution">Choosing a distribution</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#example-smoothing-an-image">Example: smoothing an image</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#reductions-along-an-axis">Reductions along an axis</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#collective-calls-and-synchronisation">Collective calls and synchronisation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#freeing-arrays">Freeing arrays</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#performance-and-memory">Performance and memory</a></li>
@@ -235,6 +236,10 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.get_shared_memory_comm.html">mpi_array.comms.get_shared_memory_comm</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.get_shared_memory_comm.html#mpi_array.comms.get_shared_memory_comm"><code class="docutils literal notranslate"><span class="pre">get_shared_memory_comm()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.get_exchange_comm.html">mpi_array.comms.get_exchange_comm</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.get_exchange_comm.html#mpi_array.comms.get_exchange_comm"><code class="docutils literal notranslate"><span class="pre">get_exchange_comm()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.get_win_memory.html">mpi_array.comms.get_win_memory</a><ul>
@@ -934,19 +939,26 @@
 <p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../changelog.html">Changelog</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.2.0 - 2026-12-24</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.3.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#added">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#changed">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#fixed">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#known-limitations">Known limitations</a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id2">0.1.0 - 2026-12-23</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id2">0.2.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id3">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id4">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id5">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id6">Known limitations</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id7">0.1.0 - 2026-12-23</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id8">Added</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id9">Changed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id10">Fixed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id11">Known limitations</a></li>
 </ul>
 </li>
 </ul>
@@ -1024,7 +1036,7 @@ to be executed.</p></li>
 <td><p>Not implemented.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.execute_reduce" title="mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.execute_reduce"><code class="xref py py-obj docutils literal notranslate"><span class="pre">execute_reduce</span></code></a></p></td>
-<td><p>Executes the <code class="samp docutils literal notranslate"><span class="pre">reduce</span></code> method of the ufunc along all the axes, as in <code class="samp docutils literal notranslate"><span class="pre">numpy.add.reduce(</span><em><span class="pre">a</span></em><span class="pre">,</span> <span class="pre">axis=None)</span></code>.</p></td>
+<td><p>Executes the <code class="samp docutils literal notranslate"><span class="pre">reduce</span></code> method of the ufunc, as <a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ufunc.reduce.html#numpy.ufunc.reduce" title="(in NumPy v2.5)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">numpy.ufunc.reduce()</span></code></a> does.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.execute_reduceat" title="mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.execute_reduceat"><code class="xref py py-obj docutils literal notranslate"><span class="pre">execute_reduceat</span></code></a></p></td>
 <td><p>Not implemented.</p></td>
@@ -1046,6 +1058,9 @@ to be executed.</p></li>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.need_remote_data" title="mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.need_remote_data"><code class="xref py py-obj docutils literal notranslate"><span class="pre">need_remote_data</span></code></a></p></td>
 <td><p>Returns <code class="samp docutils literal notranslate"><span class="pre">True</span></code> if any locale needs input elements from remote locales to compute its part of <code class="samp docutils literal notranslate"><em><span class="pre">gndarray_outputs</span></em></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.reduce_along_axes" title="mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.reduce_along_axes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reduce_along_axes</span></code></a></p></td>
+<td><p>Reduces <code class="samp docutils literal notranslate"><em><span class="pre">ary</span></em></code> along some of its axes, for <a class="reference internal" href="#mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.execute_reduce" title="mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.execute_reduce"><code class="xref py py-meth docutils literal notranslate"><span class="pre">execute_reduce()</span></code></a>.</p></td>
 </tr>
 </tbody>
 </table>
@@ -1176,31 +1191,38 @@ them (see <a class="reference internal" href="mpi_array.comms.agree_on_error.htm
 <dl class="py method">
 <dt class="sig sig-object py" id="mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.execute_reduce">
 <span class="sig-name descname"><span class="pre">execute_reduce</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mpi_array/globale_ufunc.html#GndarrayArrayUfuncExecutor.execute_reduce"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.execute_reduce" title="Link to this definition"></a></dt>
-<dd><p>Executes the <code class="samp docutils literal notranslate"><span class="pre">reduce</span></code> method of the ufunc along all the axes, as
-in <code class="samp docutils literal notranslate"><span class="pre">numpy.add.reduce(</span><em><span class="pre">a</span></em><span class="pre">,</span> <span class="pre">axis=None)</span></code>. Collective over the <code class="samp docutils literal notranslate"><span class="pre">peer_comm</span></code> of
-the array: every process returns the same result.</p>
-<p>Each process reduces its tile, without the halo. Then every process reduces the
-partial results of all the processes, in the order of their ranks. Every locale of
-a cloned array holds all the elements, so only the tiles of locale 0 count.</p>
-<p>The processes exchange the partial results in one collective call, an allgather
-(see <a class="reference internal" href="mpi_array.comms.allgather_values.html#mpi_array.comms.allgather_values" title="mpi_array.comms.allgather_values"><code class="xref py py-func docutils literal notranslate"><span class="pre">mpi_array.comms.allgather_values()</span></code></a>).</p>
+<dd><p>Executes the <code class="samp docutils literal notranslate"><span class="pre">reduce</span></code> method of the ufunc, as <a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ufunc.reduce.html#numpy.ufunc.reduce" title="(in NumPy v2.5)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">numpy.ufunc.reduce()</span></code></a> does.
+Collective over the <code class="samp docutils literal notranslate"><span class="pre">peer_comm</span></code> of the array, and every process waits for all
+the others.</p>
+<p>Along all the axes (<code class="samp docutils literal notranslate"><span class="pre">axis=None</span></code>), every process returns the same NumPy scalar.
+Each process reduces its tile, without the halo. Then every process reduces the
+partial results of all the processes, in the order of their ranks. The processes
+exchange them in one allgather (see <a class="reference internal" href="mpi_array.comms.allgather_values.html#mpi_array.comms.allgather_values" title="mpi_array.comms.allgather_values"><code class="xref py py-func docutils literal notranslate"><span class="pre">mpi_array.comms.allgather_values()</span></code></a>).</p>
+<p>Along some of the axes, the result is a <a class="reference internal" href="mpi_array.globale.gndarray.html#mpi_array.globale.gndarray" title="mpi_array.globale.gndarray"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mpi_array.globale.gndarray</span></code></a>.
+Each locale holds the projection of its part onto the kept axes
+(see <a class="reference internal" href="mpi_array.distribution.Distribution.html#mpi_array.distribution.Distribution.reduced" title="mpi_array.distribution.Distribution.reduced"><code class="xref py py-meth docutils literal notranslate"><span class="pre">mpi_array.distribution.Distribution.reduced()</span></code></a>). The processes of a locale
+reduce its elements, each process for its tile of the result. Then the locales which
+hold the same part of the result combine their partial results. The first of them
+reduces them, over a binomial tree of messages, and sends the result to the others.
+So all the copies have the same bits. Locales which hold the same part of the input,
+and have as many processes, exchange nothing.</p>
 <p>The arguments are those of <a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ufunc.reduce.html#numpy.ufunc.reduce" title="(in NumPy v2.5)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">numpy.ufunc.reduce()</span></code></a>, whose <code class="samp docutils literal notranslate"><span class="pre">axis</span></code> is 0
-by default. Here <code class="samp docutils literal notranslate"><span class="pre">axis</span></code> must be <code class="samp docutils literal notranslate"><span class="pre">None</span></code> or name all the axes,
-and <code class="samp docutils literal notranslate"><span class="pre">where</span></code> must be <code class="samp docutils literal notranslate"><span class="pre">True</span></code>. The <code class="samp docutils literal notranslate"><span class="pre">out</span></code> argument can be
-a <a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">numpy.ndarray</span></code></a>.</p>
+by default. As there, <code class="samp docutils literal notranslate"><span class="pre">initial</span></code> applies once to each element of the result.
+The halos don’t count, and the elements of a cloned array count once.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>NumPy scalar or <a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">numpy.ndarray</span></code></a></p>
+<dd class="field-odd"><p>NumPy scalar, <a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">numpy.ndarray</span></code></a> or <a class="reference internal" href="mpi_array.globale.gndarray.html#mpi_array.globale.gndarray" title="mpi_array.globale.gndarray"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mpi_array.globale.gndarray</span></code></a></p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The reduction, a NumPy scalar. With <code class="samp docutils literal notranslate"><span class="pre">keepdims=True</span></code>, it is an array
-of shape <code class="samp docutils literal notranslate"><span class="pre">(1,)</span> <span class="pre">*</span> <span class="pre">ndim</span></code>. It is <code class="samp docutils literal notranslate"><span class="pre">out</span></code> when given.</p>
+<dd class="field-even"><p>The reduction. Along all the axes, a NumPy scalar, or an array of
+shape <code class="samp docutils literal notranslate"><span class="pre">(1,)</span> <span class="pre">*</span> <span class="pre">ndim</span></code> with <code class="samp docutils literal notranslate"><span class="pre">keepdims=True</span></code>. Along some of them,
+a <a class="reference internal" href="mpi_array.globale.gndarray.html#mpi_array.globale.gndarray" title="mpi_array.globale.gndarray"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mpi_array.globale.gndarray</span></code></a>. It is <code class="samp docutils literal notranslate"><span class="pre">out</span></code> when given.</p>
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#NotImplementedError" title="(in Python v3.15)"><strong>NotImplementedError</strong></a> – For an <code class="samp docutils literal notranslate"><span class="pre">axis</span></code> which leaves some of the axes,
-a <code class="samp docutils literal notranslate"><span class="pre">where</span></code> other than <code class="samp docutils literal notranslate"><span class="pre">True</span></code>, or a <a class="reference internal" href="mpi_array.globale.gndarray.html#mpi_array.globale.gndarray" title="mpi_array.globale.gndarray"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mpi_array.globale.gndarray</span></code></a>
-as <code class="samp docutils literal notranslate"><span class="pre">out</span></code>. Also for a 1-d array and a ufunc which isn’t reorderable,
-such as <a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.subtract.html#numpy.subtract" title="(in NumPy v2.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">numpy.subtract</span></code></a>.</p>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#NotImplementedError" title="(in Python v3.15)"><strong>NotImplementedError</strong></a> – For a <code class="samp docutils literal notranslate"><span class="pre">where</span></code> other than <code class="samp docutils literal notranslate"><span class="pre">True</span></code>, or a ufunc
+which isn’t reorderable, such as <a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.subtract.html#numpy.subtract" title="(in NumPy v2.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">numpy.subtract</span></code></a>, along one axis.
+Along all the axes, for a <a class="reference internal" href="mpi_array.globale.gndarray.html#mpi_array.globale.gndarray" title="mpi_array.globale.gndarray"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mpi_array.globale.gndarray</span></code></a> as <code class="samp docutils literal notranslate"><span class="pre">out</span></code>. Along
+some of them, for a <a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">numpy.ndarray</span></code></a> as <code class="samp docutils literal notranslate"><span class="pre">out</span></code>, or objects as elements.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1360,6 +1382,47 @@ in order to compute ufunc for the given outputs.</p>
 <dt class="sig sig-object py" id="mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.peer_comm">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">peer_comm</span></span><a class="headerlink" href="#mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.peer_comm" title="Link to this definition"></a></dt>
 <dd><p>The peer <a class="reference external" href="https://mpi4py.readthedocs.io/en/stable/reference/mpi4py.MPI.Comm.html#mpi4py.MPI.Comm" title="(in MPI for Python v4.1)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mpi4py.MPI.Comm</span></code></a> communicator.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.reduce_along_axes">
+<span class="sig-name descname"><span class="pre">reduce_along_axes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ary</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axes</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">keepdims</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">initial</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">result_dtype</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mpi_array/globale_ufunc.html#GndarrayArrayUfuncExecutor.reduce_along_axes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.reduce_along_axes" title="Link to this definition"></a></dt>
+<dd><p>Reduces <code class="samp docutils literal notranslate"><em><span class="pre">ary</span></em></code> along some of its axes, for <a class="reference internal" href="#mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.execute_reduce" title="mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.execute_reduce"><code class="xref py py-meth docutils literal notranslate"><span class="pre">execute_reduce()</span></code></a>.
+Collective over the <code class="samp docutils literal notranslate"><span class="pre">peer_comm</span></code> of <code class="samp docutils literal notranslate"><em><span class="pre">ary</span></em></code>.</p>
+<p>The steps:</p>
+<ol class="arabic simple">
+<li><p>The checks, which raise on all the processes before any communication.</p></li>
+<li><p>The result is created, or it is <code class="samp docutils literal notranslate"><em><span class="pre">out</span></em></code> when that has the distribution and
+dtype of the result.</p></li>
+<li><p>After an intra-locale barrier, each process of a locale with elements reduces the
+elements of its tile of the result. They are in the shared memory of the locale.</p></li>
+<li><p>The groups of locales which exchange wait for an intra-locale barrier. Then the
+inter-locale processes reduce the partial results of their locales to the first
+locale. It applies <code class="samp docutils literal notranslate"><span class="pre">initial</span></code>, then sends the result to the group. In the
+other groups, each locale applies <code class="samp docutils literal notranslate"><span class="pre">initial</span></code> in step 3.</p></li>
+<li><p>The processes agree on an error (see <a class="reference internal" href="mpi_array.comms.agree_on_error.html#mpi_array.comms.agree_on_error" title="mpi_array.comms.agree_on_error"><code class="xref py py-func docutils literal notranslate"><span class="pre">mpi_array.comms.agree_on_error()</span></code></a>),
+which synchronises them. Last, the result is copied into <code class="samp docutils literal notranslate"><em><span class="pre">out</span></em></code> when
+it wasn’t computed there.</p></li>
+</ol>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>ary</strong> (<a class="reference internal" href="mpi_array.globale.gndarray.html#mpi_array.globale.gndarray" title="mpi_array.globale.gndarray"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mpi_array.globale.gndarray</span></code></a>) – The array.</p></li>
+<li><p><strong>axes</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tuple</span></code></a> of <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">int</span></code></a>) – The reduced axes, sorted, fewer than <code class="samp docutils literal notranslate"><em><span class="pre">ary</span></em><span class="pre">.ndim</span></code>.</p></li>
+<li><p><strong>keepdims</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">bool</span></code></a>) – Whether the result keeps the reduced axes, with length 1.</p></li>
+<li><p><strong>dtype</strong> (<code class="samp docutils literal notranslate"><span class="pre">None</span></code> or <a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.dtype.html#numpy.dtype" title="(in NumPy v2.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">numpy.dtype</span></code></a>) – The <code class="samp docutils literal notranslate"><span class="pre">dtype</span></code> argument of <a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ufunc.reduce.html#numpy.ufunc.reduce" title="(in NumPy v2.5)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">numpy.ufunc.reduce()</span></code></a>.</p></li>
+<li><p><strong>initial</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dict</span></code></a>) – The <code class="samp docutils literal notranslate"><span class="pre">initial</span></code> argument, when given, as a keyword argument.</p></li>
+<li><p><strong>out</strong> (<code class="samp docutils literal notranslate"><span class="pre">None</span></code> or <a class="reference internal" href="mpi_array.globale.gndarray.html#mpi_array.globale.gndarray" title="mpi_array.globale.gndarray"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mpi_array.globale.gndarray</span></code></a>) – The <code class="samp docutils literal notranslate"><span class="pre">out</span></code> argument.</p></li>
+<li><p><strong>result_dtype</strong> (<a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.dtype.html#numpy.dtype" title="(in NumPy v2.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">numpy.dtype</span></code></a>) – The dtype of the result.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="mpi_array.globale.gndarray.html#mpi_array.globale.gndarray" title="mpi_array.globale.gndarray"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mpi_array.globale.gndarray</span></code></a></p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The result, <code class="samp docutils literal notranslate"><em><span class="pre">out</span></em></code> when given.</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py property">

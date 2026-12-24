@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Index &mdash; mpi_array v0.2.0-1-gacebe84 documentation</title>
+  <title>Index &mdash; mpi_array v0.3.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="_static/plot_directive.css" />
@@ -13,7 +13,7 @@
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=c9ce6b1b"></script>
+      <script src="_static/documentation_options.js?v=19ed39ba"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/js/theme.js"></script>
@@ -68,6 +68,7 @@
 </li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/index.html#choosing-a-distribution">Choosing a distribution</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/index.html#example-smoothing-an-image">Example: smoothing an image</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial/index.html#reductions-along-an-axis">Reductions along an axis</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/index.html#collective-calls-and-synchronisation">Collective calls and synchronisation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/index.html#freeing-arrays">Freeing arrays</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/index.html#performance-and-memory">Performance and memory</a></li>
@@ -232,6 +233,10 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="reference/generated/mpi_array.comms.get_shared_memory_comm.html">mpi_array.comms.get_shared_memory_comm</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="reference/generated/mpi_array.comms.get_shared_memory_comm.html#mpi_array.comms.get_shared_memory_comm"><code class="docutils literal notranslate"><span class="pre">get_shared_memory_comm()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="reference/generated/mpi_array.comms.get_exchange_comm.html">mpi_array.comms.get_exchange_comm</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="reference/generated/mpi_array.comms.get_exchange_comm.html#mpi_array.comms.get_exchange_comm"><code class="docutils literal notranslate"><span class="pre">get_exchange_comm()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="reference/generated/mpi_array.comms.get_win_memory.html">mpi_array.comms.get_win_memory</a><ul>
@@ -931,19 +936,26 @@
 <p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="changelog.html">Changelog</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="changelog.html#id1">0.2.0 - 2026-12-24</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="changelog.html#id1">0.3.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="changelog.html#added">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="changelog.html#changed">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="changelog.html#fixed">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="changelog.html#known-limitations">Known limitations</a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="changelog.html#id2">0.1.0 - 2026-12-23</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="changelog.html#id2">0.2.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="changelog.html#id3">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="changelog.html#id4">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="changelog.html#id5">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="changelog.html#id6">Known limitations</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="changelog.html#id7">0.1.0 - 2026-12-23</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="changelog.html#id8">Added</a></li>
+<li class="toctree-l3"><a class="reference internal" href="changelog.html#id9">Changed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="changelog.html#id10">Fixed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="changelog.html#id11">Known limitations</a></li>
 </ul>
 </li>
 </ul>
@@ -1005,7 +1017,13 @@
 <h2 id="_">_</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.__array__">__array__() (mpi_array.globale.gndarray method)</a>
+</li>
+      <li><a href="reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.__array_function__">__array_function__() (mpi_array.globale.gndarray method)</a>
+</li>
       <li><a href="reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.__array_ufunc__">__array_ufunc__() (mpi_array.globale.gndarray method)</a>
+</li>
+      <li><a href="reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.__bool__">__bool__() (mpi_array.globale.gndarray method)</a>
 </li>
       <li><a href="reference/generated/mpi_array.comms.RmaWindowBuffer.html#mpi_array.comms.RmaWindowBuffer.__del__">__del__() (mpi_array.comms.RmaWindowBuffer method)</a>
 
@@ -1083,10 +1101,10 @@
 </li>
       <li><a href="reference/generated/mpi_array.comms.allgather_values.html#mpi_array.comms.allgather_values">allgather_values() (in module mpi_array.comms)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="reference/generated/mpi_array.comms.LocaleComms.html#mpi_array.comms.LocaleComms.alloc_locale_buffer">alloc_locale_buffer() (mpi_array.comms.LocaleComms method)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.any">any() (mpi_array.globale.gndarray method)</a>
 </li>
       <li><a href="reference/generated/mpi_array.unittest.arm_hang_detection.html#mpi_array.unittest.arm_hang_detection">arm_hang_detection() (in module mpi_array.unittest)</a>
@@ -1112,6 +1130,8 @@
       <li><a href="reference/generated/mpi_array.unittest.TestCase.html#mpi_array.unittest.TestCase.assertTupleEqual">assertTupleEqual() (mpi_array.unittest.TestCase method)</a>
 </li>
       <li><a href="reference/generated/mpi_array.unittest.TestCase.html#mpi_array.unittest.TestCase.assertWarnsRegex">assertWarnsRegex() (mpi_array.unittest.TestCase method)</a>
+</li>
+      <li><a href="reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.astype">astype() (mpi_array.globale.gndarray method)</a>
 </li>
   </ul></td>
 </tr></table>
@@ -1285,10 +1305,10 @@
 </li>
       <li><a href="reference/generated/mpi_array.comms.CommsAndDistribution.html#mpi_array.comms.CommsAndDistribution">CommsAndDistribution (class in mpi_array.comms)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="reference/generated/mpi_array.comms.CommsCache.html#mpi_array.comms.CommsCache">CommsCache (class in mpi_array.comms)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="reference/generated/generated/mpi_array.benchmarks.bench_creation.CommsCreateBench.html#mpi_array.benchmarks.bench_creation.CommsCreateBench">CommsCreateBench (class in mpi_array.benchmarks.bench_creation)</a>
 </li>
       <li><a href="reference/generated/mpi_array.update.MpiPairExtentUpdate.html#mpi_array.update.MpiPairExtentUpdate.conclude">conclude() (mpi_array.update.MpiPairExtentUpdate method)</a>
@@ -1322,6 +1342,8 @@
 </li>
       </ul></li>
       <li><a href="reference/generated/generated/mpi_array.benchmarks.bench_update.CopytoBench.html#mpi_array.benchmarks.bench_update.CopytoBench">CopytoBench (class in mpi_array.benchmarks.bench_update)</a>
+</li>
+      <li><a href="reference/generated/mpi_array.distribution.Distribution.html#mpi_array.distribution.Distribution.counted_locales">counted_locales (mpi_array.distribution.Distribution property)</a>
 </li>
       <li><a href="reference/generated/mpi_array.update.ProcessUpdates.html#mpi_array.update.ProcessUpdates.cpy2_updates">cpy2_updates (mpi_array.update.ProcessUpdates attribute)</a>
 </li>
@@ -1724,6 +1746,8 @@
 </li>
       </ul></li>
       <li><a href="reference/generated/mpi_array.globale_ufunc.get_dtype_and_ndim.html#mpi_array.globale_ufunc.get_dtype_and_ndim">get_dtype_and_ndim() (in module mpi_array.globale_ufunc)</a>
+</li>
+      <li><a href="reference/generated/mpi_array.comms.get_exchange_comm.html#mpi_array.comms.get_exchange_comm">get_exchange_comm() (in module mpi_array.comms)</a>
 </li>
       <li><a href="reference/generated/mpi_array.distribution.BlockPartition.html#mpi_array.distribution.BlockPartition.get_extent_for_cart_coord">get_extent_for_cart_coord() (mpi_array.distribution.BlockPartition method)</a>
 </li>
@@ -2682,12 +2706,18 @@
 </li>
       <li><a href="reference/generated/generated/mpi_array.benchmarks.benchmark.Benchmark.html#mpi_array.benchmarks.benchmark.Benchmark.redo_setup">redo_setup() (mpi_array.benchmarks.benchmark.Benchmark method)</a>
 </li>
+      <li><a href="reference/generated/mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.html#mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.reduce_along_axes">reduce_along_axes() (mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor method)</a>
+</li>
+      <li><a href="reference/generated/mpi_array.distribution.Distribution.html#mpi_array.distribution.Distribution.reduced">reduced() (mpi_array.distribution.Distribution method)</a>
+</li>
       <li><a href="reference/generated/mpi_array.update.ExtentAndRegion.html#mpi_array.update.ExtentAndRegion.region_extent">region_extent (mpi_array.update.ExtentAndRegion property)</a>
 </li>
       <li><a href="reference/generated/mpi_array.comms.DeferredFrees.html#mpi_array.comms.DeferredFrees.register">register() (mpi_array.comms.DeferredFrees method)</a>
 </li>
       <li><a href="reference/generated/mpi_array.globale.RedistributeUpdatesCache.html#mpi_array.globale.RedistributeUpdatesCache.remove_entry">remove_entry() (mpi_array.globale.RedistributeUpdatesCache method)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="reference/generated/generated/mpi_array.benchmarks.bench_creation.BlockPartitionCreateBench.html#mpi_array.benchmarks.bench_creation.BlockPartitionCreateBench.repeat">repeat (mpi_array.benchmarks.bench_creation.BlockPartitionCreateBench attribute)</a>
 
       <ul>
@@ -2706,8 +2736,6 @@
         <li><a href="reference/generated/generated/mpi_array.benchmarks.benchmark.TimeBenchmark.html#mpi_array.benchmarks.benchmark.TimeBenchmark.repeat">(mpi_array.benchmarks.benchmark.TimeBenchmark property)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="reference/generated/mpi_array.locale.LndarrayProxy.html#mpi_array.locale.LndarrayProxy.requested_intra_partition_dims">requested_intra_partition_dims (mpi_array.locale.LndarrayProxy property)</a>
 </li>
       <li><a href="reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.reshape">reshape() (mpi_array.globale.gndarray method)</a>
@@ -2846,6 +2874,8 @@
 </li>
       <li><a href="reference/generated/mpi_array.distribution.SingleLocaleDistribution.html#mpi_array.distribution.SingleLocaleDistribution">SingleLocaleDistribution (class in mpi_array.distribution)</a>
 </li>
+      <li><a href="reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.size">size (mpi_array.globale.gndarray property)</a>
+</li>
       <li><a href="reference/generated/mpi_array.indexing.HaloIndexingExtent.html#mpi_array.indexing.HaloIndexingExtent.size_h">size_h (mpi_array.indexing.HaloIndexingExtent property)</a>
 </li>
       <li><a href="reference/generated/mpi_array.indexing.HaloIndexingExtent.html#mpi_array.indexing.HaloIndexingExtent.size_n">size_n (mpi_array.indexing.HaloIndexingExtent property)</a>
@@ -2903,6 +2933,8 @@
       <li><a href="reference/generated/mpi_array.indexing.IndexingExtent.html#mpi_array.indexing.IndexingExtent.START_STR">START_STR (mpi_array.indexing.IndexingExtent attribute)</a>
 </li>
       <li><a href="reference/generated/mpi_array.unittest.TextTestResult.html#mpi_array.unittest.TextTestResult.startTest">startTest() (mpi_array.unittest.TextTestResult method)</a>
+</li>
+      <li><a href="reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.std">std() (mpi_array.globale.gndarray method)</a>
 </li>
       <li><a href="reference/generated/mpi_array.indexing.HaloIndexingExtent.html#mpi_array.indexing.HaloIndexingExtent.stop">stop (mpi_array.indexing.HaloIndexingExtent property)</a>
 </li>
@@ -3098,6 +3130,8 @@
 <h2 id="V">V</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.var">var() (mpi_array.globale.gndarray method)</a>
+</li>
       <li><a href="reference/generated/mpi_array.license.version.html#mpi_array.license.version">version() (in module mpi_array.license)</a>
 </li>
       <li><a href="reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.view_h">view_h (mpi_array.globale.gndarray property)</a>

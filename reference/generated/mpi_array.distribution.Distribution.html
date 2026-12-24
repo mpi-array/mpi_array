@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>mpi_array.distribution.Distribution &mdash; mpi_array v0.2.0-1-gacebe84 documentation</title>
+  <title>mpi_array.distribution.Distribution &mdash; mpi_array v0.3.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/plot_directive.css" />
@@ -14,7 +14,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=c9ce6b1b"></script>
+      <script src="../../_static/documentation_options.js?v=19ed39ba"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/js/theme.js"></script>
@@ -71,6 +71,7 @@
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#choosing-a-distribution">Choosing a distribution</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#example-smoothing-an-image">Example: smoothing an image</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#reductions-along-an-axis">Reductions along an axis</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#collective-calls-and-synchronisation">Collective calls and synchronisation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#freeing-arrays">Freeing arrays</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#performance-and-memory">Performance and memory</a></li>
@@ -235,6 +236,10 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.get_shared_memory_comm.html">mpi_array.comms.get_shared_memory_comm</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.get_shared_memory_comm.html#mpi_array.comms.get_shared_memory_comm"><code class="docutils literal notranslate"><span class="pre">get_shared_memory_comm()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.get_exchange_comm.html">mpi_array.comms.get_exchange_comm</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="mpi_array.comms.get_exchange_comm.html#mpi_array.comms.get_exchange_comm"><code class="docutils literal notranslate"><span class="pre">get_exchange_comm()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="mpi_array.comms.get_win_memory.html">mpi_array.comms.get_win_memory</a><ul>
@@ -934,19 +939,26 @@
 <p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../changelog.html">Changelog</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.2.0 - 2026-12-24</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.3.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#added">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#changed">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#fixed">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#known-limitations">Known limitations</a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id2">0.1.0 - 2026-12-23</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id2">0.2.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id3">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id4">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id5">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id6">Known limitations</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id7">0.1.0 - 2026-12-23</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id8">Added</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id9">Changed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id10">Fixed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id11">Known limitations</a></li>
 </ul>
 </li>
 </ul>
@@ -1039,6 +1051,9 @@ then <code class="samp docutils literal notranslate"><em><span class="pre">inter
 <tr class="row-even"><td><p><a class="reference internal" href="#mpi_array.distribution.Distribution.initialise_struct_locale_extents_halos" title="mpi_array.distribution.Distribution.initialise_struct_locale_extents_halos"><code class="xref py py-obj docutils literal notranslate"><span class="pre">initialise_struct_locale_extents_halos</span></code></a></p></td>
 <td><p>Trim locale extent halos so they don't extend beyond the <code class="samp docutils literal notranslate"><em><span class="pre">globale_extent</span></em></code> halo.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mpi_array.distribution.Distribution.reduced" title="mpi_array.distribution.Distribution.reduced"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reduced</span></code></a></p></td>
+<td><p>Returns the distribution of a reduction along <code class="samp docutils literal notranslate"><em><span class="pre">axes</span></em></code>.</p></td>
+</tr>
 </tbody>
 </table>
 <p class="rubric">Attributes</p>
@@ -1050,25 +1065,28 @@ then <code class="samp docutils literal notranslate"><em><span class="pre">inter
 <tr class="row-even"><td><p><a class="reference internal" href="#mpi_array.distribution.Distribution.LO" title="mpi_array.distribution.Distribution.LO"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LO</span></code></a></p></td>
 <td><p>The &quot;low index&quot; indices.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mpi_array.distribution.Distribution.globale_extent" title="mpi_array.distribution.Distribution.globale_extent"><code class="xref py py-obj docutils literal notranslate"><span class="pre">globale_extent</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mpi_array.distribution.Distribution.counted_locales" title="mpi_array.distribution.Distribution.counted_locales"><code class="xref py py-obj docutils literal notranslate"><span class="pre">counted_locales</span></code></a></p></td>
+<td><p>A <a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">numpy.ndarray</span></code></a> of <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">bool</span></code></a>, one for each locale, in the order of the inter-locale ranks.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mpi_array.distribution.Distribution.globale_extent" title="mpi_array.distribution.Distribution.globale_extent"><code class="xref py py-obj docutils literal notranslate"><span class="pre">globale_extent</span></code></a></p></td>
 <td><p>A <a class="reference internal" href="mpi_array.distribution.GlobaleExtent.html#mpi_array.distribution.GlobaleExtent" title="mpi_array.distribution.GlobaleExtent"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GlobaleExtent</span></code></a> specifying the globale array indexing extent.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mpi_array.distribution.Distribution.halo" title="mpi_array.distribution.Distribution.halo"><code class="xref py py-obj docutils literal notranslate"><span class="pre">halo</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mpi_array.distribution.Distribution.halo" title="mpi_array.distribution.Distribution.halo"><code class="xref py py-obj docutils literal notranslate"><span class="pre">halo</span></code></a></p></td>
 <td><p>A <code class="samp docutils literal notranslate"><span class="pre">(ndim,</span> <span class="pre">2)</span></code> shaped array of <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">int</span></code></a> indicating the halo (ghost elements) for extents.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mpi_array.distribution.Distribution.locale_extents" title="mpi_array.distribution.Distribution.locale_extents"><code class="xref py py-obj docutils literal notranslate"><span class="pre">locale_extents</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mpi_array.distribution.Distribution.locale_extents" title="mpi_array.distribution.Distribution.locale_extents"><code class="xref py py-obj docutils literal notranslate"><span class="pre">locale_extents</span></code></a></p></td>
 <td><p>Sequence of <a class="reference internal" href="mpi_array.distribution.LocaleExtent.html#mpi_array.distribution.LocaleExtent" title="mpi_array.distribution.LocaleExtent"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LocaleExtent</span></code></a> objects where <code class="samp docutils literal notranslate"><span class="pre">locale_extents[r]</span></code> is the extent assigned to locale with <code class="samp docutils literal notranslate"><span class="pre">inter_locale_comm</span></code> rank <code class="samp docutils literal notranslate"><span class="pre">r</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mpi_array.distribution.Distribution.max_locale_size_h" title="mpi_array.distribution.Distribution.max_locale_size_h"><code class="xref py py-obj docutils literal notranslate"><span class="pre">max_locale_size_h</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mpi_array.distribution.Distribution.max_locale_size_h" title="mpi_array.distribution.Distribution.max_locale_size_h"><code class="xref py py-obj docutils literal notranslate"><span class="pre">max_locale_size_h</span></code></a></p></td>
 <td><p>An <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">int</span></code></a>, the largest number of elements (including the halo) of a locale extent (calculated when first used).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mpi_array.distribution.Distribution.num_locales" title="mpi_array.distribution.Distribution.num_locales"><code class="xref py py-obj docutils literal notranslate"><span class="pre">num_locales</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mpi_array.distribution.Distribution.num_locales" title="mpi_array.distribution.Distribution.num_locales"><code class="xref py py-obj docutils literal notranslate"><span class="pre">num_locales</span></code></a></p></td>
 <td><p>An <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">int</span></code></a> specifying the number of locales in this distribution.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mpi_array.distribution.Distribution.peer_ranks_per_locale" title="mpi_array.distribution.Distribution.peer_ranks_per_locale"><code class="xref py py-obj docutils literal notranslate"><span class="pre">peer_ranks_per_locale</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mpi_array.distribution.Distribution.peer_ranks_per_locale" title="mpi_array.distribution.Distribution.peer_ranks_per_locale"><code class="xref py py-obj docutils literal notranslate"><span class="pre">peer_ranks_per_locale</span></code></a></p></td>
 <td><p>A <a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">numpy.ndarray</span></code></a> of length <a class="reference internal" href="#mpi_array.distribution.Distribution.num_locales" title="mpi_array.distribution.Distribution.num_locales"><code class="xref py py-attr docutils literal notranslate"><span class="pre">num_locales</span></code></a>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mpi_array.distribution.Distribution.struct_locale_extents" title="mpi_array.distribution.Distribution.struct_locale_extents"><code class="xref py py-obj docutils literal notranslate"><span class="pre">struct_locale_extents</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mpi_array.distribution.Distribution.struct_locale_extents" title="mpi_array.distribution.Distribution.struct_locale_extents"><code class="xref py py-obj docutils literal notranslate"><span class="pre">struct_locale_extents</span></code></a></p></td>
 <td><p>A structure <a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">numpy.ndarray</span></code></a> where <code class="samp docutils literal notranslate"><span class="pre">struct_locale_extents[r]</span></code> is the extent assigned to locale with <code class="samp docutils literal notranslate"><span class="pre">inter_locale_comm</span></code> rank <code class="samp docutils literal notranslate"><span class="pre">r</span></code>.</p></td>
 </tr>
 </tbody>
@@ -1083,6 +1101,17 @@ then <code class="samp docutils literal notranslate"><em><span class="pre">inter
 <dt class="sig sig-object py" id="mpi_array.distribution.Distribution.LO">
 <span class="sig-name descname"><span class="pre">LO</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0</span></span><a class="headerlink" href="#mpi_array.distribution.Distribution.LO" title="Link to this definition"></a></dt>
 <dd><p>The “low index” indices.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="mpi_array.distribution.Distribution.counted_locales">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">counted_locales</span></span><a class="headerlink" href="#mpi_array.distribution.Distribution.counted_locales" title="Link to this definition"></a></dt>
+<dd><p>A <a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">numpy.ndarray</span></code></a> of <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">bool</span></code></a>, one for each locale, in the order of the
+inter-locale ranks. A locale counts when it has elements, and no locale of a lower
+rank has the same extent. So each element has one counted copy. Every locale of a
+block distribution counts, but only locale 0 of a cloned distribution.</p>
+<p>Reductions and reading an element use the counted copies. Calculated when first
+used, the same on all processes.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -1258,6 +1287,35 @@ extent (calculated when first used).</p>
 of <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">int</span></code></a>. The element <code class="samp docutils literal notranslate"><span class="pre">self.peer_ranks_per_locale[r]</span></code> holds the ranks
 in <code class="samp docutils literal notranslate"><span class="pre">peer_comm</span></code> of the processes of the locale with
 extent <code class="samp docutils literal notranslate"><span class="pre">self.locale_extents[r]</span></code>.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="mpi_array.distribution.Distribution.reduced">
+<span class="sig-name descname"><span class="pre">reduced</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">axes</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">keepdims</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mpi_array/distribution.html#Distribution.reduced"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mpi_array.distribution.Distribution.reduced" title="Link to this definition"></a></dt>
+<dd><p>Returns the distribution of a reduction along <code class="samp docutils literal notranslate"><em><span class="pre">axes</span></em></code>. Each locale holds the
+projection of its extent onto the other axes. So the locales which differ only along
+<code class="samp docutils literal notranslate"><em><span class="pre">axes</span></em></code> hold copies of the same part. With <code class="samp docutils literal notranslate"><em><span class="pre">keepdims</span></em></code>, each reduced
+axis has length 1, and every locale holds its index 0.</p>
+<p>For example, reduce a <code class="samp docutils literal notranslate"><span class="pre">(12,</span> <span class="pre">18)</span></code> array on 2 by 2 locales along axis 0. The
+locales at <code class="samp docutils literal notranslate"><span class="pre">(0,</span> <span class="pre">0)</span></code> and <code class="samp docutils literal notranslate"><span class="pre">(1,</span> <span class="pre">0)</span></code> hold <code class="samp docutils literal notranslate"><span class="pre">[0:9]</span></code>, and the other two
+hold <code class="samp docutils literal notranslate"><span class="pre">[9:18]</span></code>. A locale whose extent is empty along <code class="samp docutils literal notranslate"><em><span class="pre">axes</span></em></code> only still
+holds its projection.</p>
+<p>The returned <a class="reference internal" href="#mpi_array.distribution.Distribution" title="mpi_array.distribution.Distribution"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Distribution</span></code></a> has no halo, and the inter-locale and peer ranks of
+this one. It is created when first asked for, then cached. Makes no MPI calls.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>axes</strong> (sequence of <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">int</span></code></a>) – The reduced axes, non-negative and without repeats.</p></li>
+<li><p><strong>keepdims</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">bool</span></code></a>) – Whether the reduced axes stay, with length 1.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#mpi_array.distribution.Distribution" title="mpi_array.distribution.Distribution"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Distribution</span></code></a></p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The distribution of the result.</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py property">

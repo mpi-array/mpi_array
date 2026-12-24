@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>mpi_array.globale_ufunc &mdash; mpi_array v0.2.0-1-gacebe84 documentation</title>
+  <title>mpi_array.globale_ufunc &mdash; mpi_array v0.3.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/plot_directive.css" />
@@ -13,7 +13,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=c9ce6b1b"></script>
+      <script src="../../_static/documentation_options.js?v=19ed39ba"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/js/theme.js"></script>
@@ -68,6 +68,7 @@
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#choosing-a-distribution">Choosing a distribution</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#example-smoothing-an-image">Example: smoothing an image</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#reductions-along-an-axis">Reductions along an axis</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#collective-calls-and-synchronisation">Collective calls and synchronisation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#freeing-arrays">Freeing arrays</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#performance-and-memory">Performance and memory</a></li>
@@ -232,6 +233,10 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.comms.get_shared_memory_comm.html">mpi_array.comms.get_shared_memory_comm</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.comms.get_shared_memory_comm.html#mpi_array.comms.get_shared_memory_comm"><code class="docutils literal notranslate"><span class="pre">get_shared_memory_comm()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.comms.get_exchange_comm.html">mpi_array.comms.get_exchange_comm</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.comms.get_exchange_comm.html#mpi_array.comms.get_exchange_comm"><code class="docutils literal notranslate"><span class="pre">get_exchange_comm()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.comms.get_win_memory.html">mpi_array.comms.get_win_memory</a><ul>
@@ -931,19 +936,26 @@
 <p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../changelog.html">Changelog</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.2.0 - 2026-12-24</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.3.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#added">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#changed">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#fixed">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#known-limitations">Known limitations</a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id2">0.1.0 - 2026-12-23</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id2">0.2.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id3">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id4">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id5">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id6">Known limitations</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id7">0.1.0 - 2026-12-23</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id8">Added</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id9">Changed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id10">Fixed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id11">Known limitations</a></li>
 </ul>
 </li>
 </ul>
@@ -1019,6 +1031,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">absolute_import</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_sys</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">weakref</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_weakref</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">numpy.lib.array_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">normalize_axis_tuple</span> <span class="k">as</span> <span class="n">_normalize_axis_tuple</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">mpi4py.MPI</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_mpi</span>
@@ -1662,6 +1675,269 @@
 
 
 
+<span class="c1">#: The tags of the messages of reductions along axes, on the communicator</span>
+<span class="c1">#: of :func:`mpi_array.comms.get_exchange_comm`.</span>
+<span class="n">_REDUCE_TAG</span><span class="p">,</span> <span class="n">_BCAST_TAG</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">_AxisReduction</span><span class="p">(</span><span class="nb">object</span><span class="p">):</span>
+
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    How the locales of a distribution reduce along some of the axes. The result has the</span>
+<span class="sd">    distribution :meth:`mpi_array.distribution.Distribution.reduced`. The locales with the</span>
+<span class="sd">    same part of the result form a group. The group exchanges nothing when its locales hold</span>
+<span class="sd">    the same part of the input, and have as many processes. Each locale then reduces its own</span>
+<span class="sd">    elements, and computes the same bits.</span>
+
+<span class="sd">    Otherwise, the counted locales with elements reduce their partial results to the first</span>
+<span class="sd">    of them (see :attr:`mpi_array.distribution.Distribution.counted_locales`). It sends the</span>
+<span class="sd">    result to the group. So all the copies have the same bits. The processes of a locale</span>
+<span class="sd">    split its part of the result between them, which sets the order of a sum.</span>
+
+<span class="sd">    The attributes describe the group of one locale. Makes no MPI calls.</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">distribution</span><span class="p">,</span> <span class="n">axes</span><span class="p">,</span> <span class="n">keepdims</span><span class="p">,</span> <span class="n">inter_locale_rank</span><span class="p">,</span> <span class="n">locale_sizes</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Initialise.</span>
+
+<span class="sd">        :type distribution: :obj:`mpi_array.distribution.Distribution`</span>
+<span class="sd">        :param distribution: The distribution of the input.</span>
+<span class="sd">        :type axes: :obj:`tuple` of :obj:`int`</span>
+<span class="sd">        :param axes: The reduced axes, sorted.</span>
+<span class="sd">        :type keepdims: :obj:`bool`</span>
+<span class="sd">        :param keepdims: Whether the result keeps the reduced axes, with length 1.</span>
+<span class="sd">        :type inter_locale_rank: :obj:`int`</span>
+<span class="sd">        :param inter_locale_rank: The locale whose group the attributes describe.</span>
+<span class="sd">        :type locale_sizes: sequence of :obj:`int`</span>
+<span class="sd">        :param locale_sizes: The number of processes of each locale.</span>
+<span class="sd">        :raises NotImplementedError: When parts of the result overlap without being the</span>
+<span class="sd">           same, which a grid of locales never gives.</span>
+<span class="sd">        """</span>
+        <span class="n">res_distrib</span> <span class="o">=</span> <span class="n">distribution</span><span class="o">.</span><span class="n">reduced</span><span class="p">(</span><span class="n">axes</span><span class="p">,</span> <span class="n">keepdims</span><span class="p">)</span>
+        <span class="n">ndim</span> <span class="o">=</span> <span class="n">distribution</span><span class="o">.</span><span class="n">globale_extent</span><span class="o">.</span><span class="n">ndim</span>
+        <span class="n">res_ndim</span> <span class="o">=</span> <span class="n">res_distrib</span><span class="o">.</span><span class="n">globale_extent</span><span class="o">.</span><span class="n">ndim</span>
+        <span class="n">s</span> <span class="o">=</span> <span class="n">distribution</span><span class="o">.</span><span class="n">struct_locale_extents</span>
+        <span class="n">res_s</span> <span class="o">=</span> <span class="n">res_distrib</span><span class="o">.</span><span class="n">struct_locale_extents</span>
+        <span class="n">num_locales</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
+        <span class="n">start</span> <span class="o">=</span> <span class="n">s</span><span class="p">[</span><span class="n">LocaleExtent</span><span class="o">.</span><span class="n">START_N_STR</span><span class="p">]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">num_locales</span><span class="p">,</span> <span class="n">ndim</span><span class="p">)</span>
+        <span class="n">stop</span> <span class="o">=</span> <span class="n">s</span><span class="p">[</span><span class="n">LocaleExtent</span><span class="o">.</span><span class="n">STOP_N_STR</span><span class="p">]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">num_locales</span><span class="p">,</span> <span class="n">ndim</span><span class="p">)</span>
+        <span class="n">res_extents</span> <span class="o">=</span> \
+            <span class="n">_np</span><span class="o">.</span><span class="n">hstack</span><span class="p">(</span>
+                <span class="p">(</span>
+                    <span class="n">res_s</span><span class="p">[</span><span class="n">LocaleExtent</span><span class="o">.</span><span class="n">START_N_STR</span><span class="p">]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">num_locales</span><span class="p">,</span> <span class="n">res_ndim</span><span class="p">),</span>
+                    <span class="n">res_s</span><span class="p">[</span><span class="n">LocaleExtent</span><span class="o">.</span><span class="n">STOP_N_STR</span><span class="p">]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">num_locales</span><span class="p">,</span> <span class="n">res_ndim</span><span class="p">)</span>
+                <span class="p">)</span>
+            <span class="p">)</span>
+        <span class="n">has_part</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">res_extents</span><span class="p">[:,</span> <span class="n">res_ndim</span><span class="p">:]</span> <span class="o">&gt;</span> <span class="n">res_extents</span><span class="p">[:,</span> <span class="p">:</span><span class="n">res_ndim</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">has_elements</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">stop</span> <span class="o">&gt;</span> <span class="n">start</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">counted</span> <span class="o">=</span> <span class="n">distribution</span><span class="o">.</span><span class="n">counted_locales</span> <span class="o">&amp;</span> <span class="n">has_part</span>
+
+        <span class="c1"># The parts of the result are the same or don't overlap: their volumes add up to</span>
+        <span class="c1"># that of the result.</span>
+        <span class="n">parts</span> <span class="o">=</span> <span class="n">res_extents</span><span class="p">[</span><span class="n">has_part</span><span class="p">]</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">parts</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">parts</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="n">volume</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="n">parts</span><span class="p">[:,</span> <span class="n">res_ndim</span><span class="p">:]</span> <span class="o">-</span> <span class="n">parts</span><span class="p">[:,</span> <span class="p">:</span><span class="n">res_ndim</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)))</span>
+        <span class="k">if</span> <span class="n">volume</span> <span class="o">!=</span> <span class="nb">int</span><span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="n">res_distrib</span><span class="o">.</span><span class="n">globale_extent</span><span class="o">.</span><span class="n">shape_n</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
+                <span class="s2">"A reduction along axes </span><span class="si">%s</span><span class="s2"> is not implemented for this distribution: the"</span>
+                <span class="s2">" parts of the result which its locales would hold overlap."</span> <span class="o">%</span> <span class="p">(</span><span class="n">axes</span><span class="p">,)</span>
+            <span class="p">)</span>
+
+        <span class="c1"># The group of each locale, by its part of the result. For each group: the number</span>
+        <span class="c1"># of different input parts and locale sizes, and of counted members.</span>
+        <span class="n">group</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">res_extents</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">return_inverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">num_locales</span><span class="p">)</span>
+        <span class="n">input_part</span> <span class="o">=</span> \
+            <span class="n">_np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">hstack</span><span class="p">((</span><span class="n">start</span><span class="p">,</span> <span class="n">stop</span><span class="p">)),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">return_inverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">input_part</span> <span class="o">=</span> <span class="n">input_part</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">num_locales</span><span class="p">)</span>
+        <span class="n">num_groups</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">group</span><span class="p">))</span> <span class="o">+</span> <span class="mi">1</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">num_values</span><span class="p">(</span><span class="n">values</span><span class="p">):</span>
+<span class="w">            </span><span class="sd">"""</span>
+<span class="sd">            The number of different values in each group, of the locales with a part.</span>
+<span class="sd">            """</span>
+            <span class="n">pairs</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">stack</span><span class="p">((</span><span class="n">group</span><span class="p">[</span><span class="n">has_part</span><span class="p">],</span> <span class="n">values</span><span class="p">[</span><span class="n">has_part</span><span class="p">]),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">_np</span><span class="o">.</span><span class="n">bincount</span><span class="p">(</span><span class="n">pairs</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">minlength</span><span class="o">=</span><span class="n">num_groups</span><span class="p">)</span>
+
+        <span class="n">num_input_parts</span> <span class="o">=</span> <span class="n">num_values</span><span class="p">(</span><span class="n">input_part</span><span class="p">)</span>
+        <span class="n">num_sizes</span> <span class="o">=</span> <span class="n">num_values</span><span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">locale_sizes</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s2">"int64"</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">num_locales</span><span class="p">))</span>
+        <span class="n">num_counted</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">bincount</span><span class="p">(</span><span class="n">group</span><span class="p">[</span><span class="n">counted</span><span class="p">],</span> <span class="n">minlength</span><span class="o">=</span><span class="n">num_groups</span><span class="p">)</span>
+        <span class="n">exchanges</span> <span class="o">=</span> <span class="p">((</span><span class="n">num_input_parts</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">)</span> <span class="o">|</span> <span class="p">(</span><span class="n">num_sizes</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">))</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">num_counted</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span>
+
+        <span class="n">me</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">inter_locale_rank</span><span class="p">)</span>
+        <span class="n">my_group</span> <span class="o">=</span> <span class="n">group</span><span class="p">[</span><span class="n">me</span><span class="p">]</span>
+        <span class="n">in_my_group</span> <span class="o">=</span> <span class="n">has_part</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">group</span> <span class="o">==</span> <span class="n">my_group</span><span class="p">)</span>
+
+        <span class="c1">#: The distribution of the result.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">distribution</span> <span class="o">=</span> <span class="n">res_distrib</span>
+        <span class="c1">#: The axes which the result keeps.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">kept</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">a</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">ndim</span><span class="p">)</span> <span class="k">if</span> <span class="n">a</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">axes</span><span class="p">)</span>
+        <span class="c1">#: Whether any group exchanges partial results, the same on all processes.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">any_exchange</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">exchanges</span><span class="p">))</span>
+        <span class="c1">#: Whether the locale holds a part of the result.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">has_part</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">has_part</span><span class="p">[</span><span class="n">me</span><span class="p">])</span>
+        <span class="c1">#: Whether the group exchanges partial results.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">exchanges</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_part</span> <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="n">exchanges</span><span class="p">[</span><span class="n">my_group</span><span class="p">])</span>
+        <span class="c1">#: Whether the locale reduces its own elements.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">reduces</span> <span class="o">=</span> \
+            <span class="bp">self</span><span class="o">.</span><span class="n">has_part</span> <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="n">has_elements</span><span class="p">[</span><span class="n">me</span><span class="p">])</span> <span class="ow">and</span> <span class="p">((</span><span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">exchanges</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">bool</span><span class="p">(</span><span class="n">counted</span><span class="p">[</span><span class="n">me</span><span class="p">]))</span>
+        <span class="c1">#: Whether no locale of the group has elements: the result is the identity</span>
+        <span class="c1">#: (or :samp:`initial`).</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fills</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_part</span> <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="n">num_counted</span><span class="p">[</span><span class="n">my_group</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span>
+        <span class="c1">#: The inter-locale ranks of the locales of the group, and of those which reduce.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">members</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">in_my_group</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">contributors</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">in_my_group</span> <span class="o">&amp;</span> <span class="n">counted</span><span class="p">)</span>
+
+
+<span class="c1">#: The :obj:`_AxisReduction` objects, cached by distribution, then by axes, keepdims and</span>
+<span class="c1">#: inter-locale rank. A distribution never changes.</span>
+<span class="n">_axis_reductions</span> <span class="o">=</span> <span class="n">_weakref</span><span class="o">.</span><span class="n">WeakKeyDictionary</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_get_axis_reduction</span><span class="p">(</span><span class="n">ary</span><span class="p">,</span> <span class="n">axes</span><span class="p">,</span> <span class="n">keepdims</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Returns the :obj:`_AxisReduction` of the locale of this process, for a reduction</span>
+<span class="sd">    of :samp:`{ary}` along :samp:`{axes}`. It is created when first asked for.</span>
+<span class="sd">    """</span>
+    <span class="n">distribution</span> <span class="o">=</span> <span class="n">ary</span><span class="o">.</span><span class="n">distribution</span>
+    <span class="n">reductions</span> <span class="o">=</span> <span class="n">_axis_reductions</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">distribution</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">reductions</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">reductions</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">()</span>
+        <span class="n">_axis_reductions</span><span class="p">[</span><span class="n">distribution</span><span class="p">]</span> <span class="o">=</span> <span class="n">reductions</span>
+    <span class="n">inter_locale_rank</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">ary</span><span class="o">.</span><span class="n">this_locale</span><span class="o">.</span><span class="n">inter_locale_rank</span><span class="p">)</span>
+    <span class="n">key</span> <span class="o">=</span> <span class="p">(</span><span class="n">axes</span><span class="p">,</span> <span class="nb">bool</span><span class="p">(</span><span class="n">keepdims</span><span class="p">),</span> <span class="n">inter_locale_rank</span><span class="p">)</span>
+    <span class="n">reduction</span> <span class="o">=</span> <span class="n">reductions</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">reduction</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">peer_ranks_per_locale</span> <span class="o">=</span> <span class="n">ary</span><span class="o">.</span><span class="n">locale_comms</span><span class="o">.</span><span class="n">peer_ranks_per_locale</span>
+        <span class="n">locale_sizes</span> <span class="o">=</span> <span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">peer_ranks_per_locale</span><span class="p">[</span><span class="n">i</span><span class="p">])</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">peer_ranks_per_locale</span><span class="p">))]</span>
+        <span class="n">reduction</span> <span class="o">=</span> \
+            <span class="n">_AxisReduction</span><span class="p">(</span><span class="n">distribution</span><span class="p">,</span> <span class="n">axes</span><span class="p">,</span> <span class="n">keepdims</span><span class="p">,</span> <span class="n">inter_locale_rank</span><span class="p">,</span> <span class="n">locale_sizes</span><span class="p">)</span>
+        <span class="n">reductions</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">reduction</span>
+    <span class="k">return</span> <span class="n">reduction</span>
+
+
+<span class="c1">#: The results of the probe reductions of :func:`_probe_reduce`, by probe, ufunc, dtype of</span>
+<span class="c1">#: the input and dtype argument.</span>
+<span class="n">_reduce_probes</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_probe_reduce</span><span class="p">(</span><span class="n">probe</span><span class="p">,</span> <span class="n">ufunc</span><span class="p">,</span> <span class="n">in_dtype</span><span class="p">,</span> <span class="n">dtype</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Returns the result of a reduction of a small array of zeros, cached when it succeeds.</span>
+
+<span class="sd">    The :samp:`"dtype"` probe reduces one element. It returns the dtype of the result, or raises</span>
+<span class="sd">    NumPy's error for a dtype without a loop. The :samp:`"reorderable"` probe reduces</span>
+<span class="sd">    a 2-d array along both axes. NumPy raises :obj:`ValueError` there for a ufunc which</span>
+<span class="sd">    isn't reorderable, such as :obj:`numpy.subtract`.</span>
+<span class="sd">    """</span>
+    <span class="n">key</span> <span class="o">=</span> <span class="p">(</span><span class="n">probe</span><span class="p">,</span> <span class="n">ufunc</span><span class="p">,</span> <span class="n">in_dtype</span><span class="p">,</span> <span class="n">dtype</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_reduce_probes</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+    <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
+        <span class="k">pass</span>
+    <span class="k">except</span> <span class="ne">TypeError</span><span class="p">:</span>
+        <span class="c1"># An unhashable dtype argument isn't cached.</span>
+        <span class="n">key</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">probe</span> <span class="o">==</span> <span class="s2">"dtype"</span><span class="p">:</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="n">ufunc</span><span class="o">.</span><span class="n">reduce</span><span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">1</span><span class="p">,),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">in_dtype</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">)</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">dtype</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">generic</span><span class="p">)</span> <span class="k">else</span> <span class="n">_np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="nb">object</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">ufunc</span><span class="o">.</span><span class="n">reduce</span><span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">in_dtype</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">)</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="k">if</span> <span class="n">key</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">_reduce_probes</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">1024</span><span class="p">:</span>
+            <span class="c1"># Ufuncs from numpy.frompyfunc are new objects, which shouldn't accumulate.</span>
+            <span class="n">_reduce_probes</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+        <span class="n">_reduce_probes</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">result</span>
+    <span class="k">return</span> <span class="n">result</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_as_bytes</span><span class="p">(</span><span class="n">ary</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Returns the C-contiguous :samp:`{ary}` as a 1-d array of bytes, a view, for messages of</span>
+<span class="sd">    any dtype.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">_np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ary</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">uint8</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_tree_reduce</span><span class="p">(</span><span class="n">comm</span><span class="p">,</span> <span class="n">ranks</span><span class="p">,</span> <span class="n">acc</span><span class="p">,</span> <span class="n">ufunc</span><span class="p">,</span> <span class="n">error</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Reduces the arrays :samp:`{acc}` of the processes of :samp:`{ranks}` to the first of them,</span>
+<span class="sd">    over a binomial tree. Each process combines its array with those it receives, the lower</span>
+<span class="sd">    ranks first: :samp:`{ufunc}({acc}, received, out={acc})`. So the result doesn't depend on</span>
+<span class="sd">    the timing. Collective over :samp:`{ranks}`.</span>
+
+<span class="sd">    An error of the ufunc is recorded: the process still sends its array, so the others</span>
+<span class="sd">    don't wait for ever.</span>
+
+<span class="sd">    :type comm: :obj:`mpi4py.MPI.Comm`</span>
+<span class="sd">    :param comm: The communicator of the messages.</span>
+<span class="sd">    :type ranks: :obj:`numpy.ndarray`</span>
+<span class="sd">    :param ranks: The ranks of the processes in :samp:`{comm}`, sorted.</span>
+<span class="sd">    :type acc: :obj:`numpy.ndarray`</span>
+<span class="sd">    :param acc: The C-contiguous array of this process, the result on the first process.</span>
+<span class="sd">    :type ufunc: :obj:`numpy.ufunc`</span>
+<span class="sd">    :param ufunc: The ufunc which combines two arrays.</span>
+<span class="sd">    :type error: :samp:`None` or :obj:`Exception`</span>
+<span class="sd">    :param error: The error of this process so far.</span>
+<span class="sd">    :rtype: :samp:`None` or :obj:`Exception`</span>
+<span class="sd">    :return: The error of this process.</span>
+<span class="sd">    """</span>
+    <span class="n">num</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">ranks</span><span class="p">)</span>
+    <span class="n">index</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">ranks</span><span class="p">,</span> <span class="n">comm</span><span class="o">.</span><span class="n">rank</span><span class="p">))</span>
+    <span class="n">received</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">step</span> <span class="o">=</span> <span class="mi">1</span>
+    <span class="k">while</span> <span class="n">step</span> <span class="o">&lt;</span> <span class="n">num</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">index</span> <span class="o">%</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">step</span><span class="p">)</span> <span class="o">==</span> <span class="n">step</span><span class="p">:</span>
+            <span class="n">comm</span><span class="o">.</span><span class="n">Send</span><span class="p">([</span><span class="n">_as_bytes</span><span class="p">(</span><span class="n">acc</span><span class="p">),</span> <span class="n">_mpi</span><span class="o">.</span><span class="n">BYTE</span><span class="p">],</span> <span class="n">dest</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">ranks</span><span class="p">[</span><span class="n">index</span> <span class="o">-</span> <span class="n">step</span><span class="p">]),</span> <span class="n">tag</span><span class="o">=</span><span class="n">_REDUCE_TAG</span><span class="p">)</span>
+            <span class="k">break</span>
+        <span class="k">if</span> <span class="n">index</span> <span class="o">+</span> <span class="n">step</span> <span class="o">&lt;</span> <span class="n">num</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">received</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">received</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">acc</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">acc</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+            <span class="n">comm</span><span class="o">.</span><span class="n">Recv</span><span class="p">(</span>
+                <span class="p">[</span><span class="n">_as_bytes</span><span class="p">(</span><span class="n">received</span><span class="p">),</span> <span class="n">_mpi</span><span class="o">.</span><span class="n">BYTE</span><span class="p">],</span>
+                <span class="n">source</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">ranks</span><span class="p">[</span><span class="n">index</span> <span class="o">+</span> <span class="n">step</span><span class="p">]),</span>
+                <span class="n">tag</span><span class="o">=</span><span class="n">_REDUCE_TAG</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">error</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">ufunc</span><span class="p">(</span><span class="n">acc</span><span class="p">,</span> <span class="n">received</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">acc</span><span class="p">)</span>
+                <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                    <span class="n">error</span> <span class="o">=</span> <span class="n">e</span>
+        <span class="n">step</span> <span class="o">*=</span> <span class="mi">2</span>
+    <span class="k">return</span> <span class="n">error</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_tree_bcast</span><span class="p">(</span><span class="n">comm</span><span class="p">,</span> <span class="n">ranks</span><span class="p">,</span> <span class="n">root_index</span><span class="p">,</span> <span class="n">acc</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Sends the array :samp:`{acc}` of the process :samp:`{ranks}[{root_index}]` to the other</span>
+<span class="sd">    processes of :samp:`{ranks}`, over a binomial tree. They receive it into</span>
+<span class="sd">    their :samp:`{acc}`. Collective over :samp:`{ranks}`.</span>
+
+<span class="sd">    :type comm: :obj:`mpi4py.MPI.Comm`</span>
+<span class="sd">    :param comm: The communicator of the messages.</span>
+<span class="sd">    :type ranks: :obj:`numpy.ndarray`</span>
+<span class="sd">    :param ranks: The ranks of the processes in :samp:`{comm}`, sorted.</span>
+<span class="sd">    :type root_index: :obj:`int`</span>
+<span class="sd">    :param root_index: The index in :samp:`{ranks}` of the process which sends.</span>
+<span class="sd">    :type acc: :obj:`numpy.ndarray`</span>
+<span class="sd">    :param acc: A C-contiguous array of the same shape and dtype on all the processes.</span>
+<span class="sd">    """</span>
+    <span class="n">num</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">ranks</span><span class="p">)</span>
+    <span class="n">relative</span> <span class="o">=</span> <span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">ranks</span><span class="p">,</span> <span class="n">comm</span><span class="o">.</span><span class="n">rank</span><span class="p">))</span> <span class="o">-</span> <span class="n">root_index</span><span class="p">)</span> <span class="o">%</span> <span class="n">num</span>
+    <span class="n">step</span> <span class="o">=</span> <span class="mi">1</span>
+    <span class="k">while</span> <span class="n">step</span> <span class="o">&lt;</span> <span class="n">num</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">relative</span> <span class="o">&lt;</span> <span class="n">step</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">relative</span> <span class="o">+</span> <span class="n">step</span> <span class="o">&lt;</span> <span class="n">num</span><span class="p">:</span>
+                <span class="n">dest</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">ranks</span><span class="p">[(</span><span class="n">relative</span> <span class="o">+</span> <span class="n">step</span> <span class="o">+</span> <span class="n">root_index</span><span class="p">)</span> <span class="o">%</span> <span class="n">num</span><span class="p">])</span>
+                <span class="n">comm</span><span class="o">.</span><span class="n">Send</span><span class="p">([</span><span class="n">_as_bytes</span><span class="p">(</span><span class="n">acc</span><span class="p">),</span> <span class="n">_mpi</span><span class="o">.</span><span class="n">BYTE</span><span class="p">],</span> <span class="n">dest</span><span class="o">=</span><span class="n">dest</span><span class="p">,</span> <span class="n">tag</span><span class="o">=</span><span class="n">_BCAST_TAG</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">relative</span> <span class="o">&lt;</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">step</span><span class="p">:</span>
+            <span class="n">source</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">ranks</span><span class="p">[(</span><span class="n">relative</span> <span class="o">-</span> <span class="n">step</span> <span class="o">+</span> <span class="n">root_index</span><span class="p">)</span> <span class="o">%</span> <span class="n">num</span><span class="p">])</span>
+            <span class="n">comm</span><span class="o">.</span><span class="n">Recv</span><span class="p">([</span><span class="n">_as_bytes</span><span class="p">(</span><span class="n">acc</span><span class="p">),</span> <span class="n">_mpi</span><span class="o">.</span><span class="n">BYTE</span><span class="p">],</span> <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span> <span class="n">tag</span><span class="o">=</span><span class="n">_BCAST_TAG</span><span class="p">)</span>
+        <span class="n">step</span> <span class="o">*=</span> <span class="mi">2</span>
+
+
 <div class="viewcode-block" id="GndarrayArrayUfuncExecutor">
 <a class="viewcode-back" href="../../reference/generated/mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.html#mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">GndarrayArrayUfuncExecutor</span><span class="p">(</span><span class="nb">object</span><span class="p">):</span>
@@ -2092,25 +2368,25 @@
                     <span class="n">inp_s_ext</span> <span class="o">=</span> \
                         <span class="n">inp_gndary</span><span class="o">.</span><span class="n">distribution</span><span class="o">.</span><span class="n">struct_locale_extents</span><span class="p">[</span><span class="n">_np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">translated_ranks</span><span class="p">)]</span>
 
-                    <span class="c1"># Now check that the output locale extent is contained</span>
-                    <span class="c1"># within the input locale extent.</span>
-                    <span class="c1"># Dimension of input can be smaller than the output</span>
-                    <span class="c1"># because of broadcasting rules.</span>
-                    <span class="n">need_remote</span> <span class="o">=</span> <span class="kc">True</span>
+                    <span class="c1"># Now check that the input locale extent contains the elements which</span>
+                    <span class="c1"># the output locale extent needs. The input can have fewer axes than</span>
+                    <span class="c1"># the output, as it broadcasts. Along an axis of length 1, every locale</span>
+                    <span class="c1"># needs the element [0:1] (see calc_matching_locale_slices).</span>
                     <span class="n">not_out_empty</span> <span class="o">=</span> \
                         <span class="n">_np</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="n">out_s_ext</span><span class="p">[</span><span class="n">STOP_STR</span><span class="p">]</span> <span class="o">-</span> <span class="n">out_s_ext</span><span class="p">[</span><span class="n">START_STR</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span>
 
                     <span class="n">ndim</span> <span class="o">=</span> <span class="n">inp_gndary</span><span class="o">.</span><span class="n">ndim</span>
+                    <span class="n">is_broadcast_axis</span> <span class="o">=</span> <span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">inp_gndary</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">)</span>
+                    <span class="n">need_start</span> <span class="o">=</span> \
+                        <span class="n">_np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">is_broadcast_axis</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">out_s_ext</span><span class="p">[</span><span class="n">START_STR</span><span class="p">][:,</span> <span class="o">-</span><span class="n">ndim</span><span class="p">:])</span>
+                    <span class="n">need_stop</span> <span class="o">=</span> \
+                        <span class="n">_np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">is_broadcast_axis</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">out_s_ext</span><span class="p">[</span><span class="n">STOP_STR</span><span class="p">][:,</span> <span class="o">-</span><span class="n">ndim</span><span class="p">:])</span>
 
                     <span class="n">beyond_out_extent</span> <span class="o">=</span> \
-                        <span class="n">_np</span><span class="o">.</span><span class="n">logical_or</span><span class="o">.</span><span class="n">reduce</span><span class="p">(</span>
-                            <span class="p">(</span><span class="n">out_s_ext</span><span class="p">[</span><span class="n">START_STR</span><span class="p">][:,</span> <span class="o">-</span><span class="n">ndim</span><span class="p">:]</span> <span class="o">&lt;</span> <span class="n">inp_s_ext</span><span class="p">[</span><span class="n">START_STR</span><span class="p">])</span>
+                        <span class="n">_np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span>
+                            <span class="p">(</span><span class="n">need_start</span> <span class="o">&lt;</span> <span class="n">inp_s_ext</span><span class="p">[</span><span class="n">START_STR</span><span class="p">])</span>
                             <span class="o">|</span>
-                            <span class="p">(</span><span class="n">out_s_ext</span><span class="p">[</span><span class="n">STOP_STR</span><span class="p">][:,</span> <span class="o">-</span><span class="n">ndim</span><span class="p">:]</span> <span class="o">&lt;=</span> <span class="n">inp_s_ext</span><span class="p">[</span><span class="n">START_STR</span><span class="p">])</span>
-                            <span class="o">|</span>
-                            <span class="p">(</span><span class="n">out_s_ext</span><span class="p">[</span><span class="n">START_STR</span><span class="p">][:,</span> <span class="o">-</span><span class="n">ndim</span><span class="p">:]</span> <span class="o">&gt;=</span> <span class="n">inp_s_ext</span><span class="p">[</span><span class="n">STOP_STR</span><span class="p">])</span>
-                            <span class="o">|</span>
-                            <span class="p">(</span><span class="n">out_s_ext</span><span class="p">[</span><span class="n">STOP_STR</span><span class="p">][:,</span> <span class="o">-</span><span class="n">ndim</span><span class="p">:]</span> <span class="o">&gt;</span> <span class="n">inp_s_ext</span><span class="p">[</span><span class="n">STOP_STR</span><span class="p">]),</span>
+                            <span class="p">(</span><span class="n">need_stop</span> <span class="o">&gt;</span> <span class="n">inp_s_ext</span><span class="p">[</span><span class="n">STOP_STR</span><span class="p">]),</span>
                             <span class="n">axis</span><span class="o">=</span><span class="mi">1</span>
                         <span class="p">)</span>
 
@@ -2263,29 +2539,36 @@
 <a class="viewcode-back" href="../../reference/generated/mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.html#mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.execute_reduce">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">execute_reduce</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Executes the :samp:`reduce` method of the ufunc along all the axes, as</span>
-<span class="sd">        in :samp:`numpy.add.reduce({a}, axis=None)`. Collective over the :samp:`peer_comm` of</span>
-<span class="sd">        the array: every process returns the same result.</span>
+<span class="sd">        Executes the :samp:`reduce` method of the ufunc, as :meth:`numpy.ufunc.reduce` does.</span>
+<span class="sd">        Collective over the :samp:`peer_comm` of the array, and every process waits for all</span>
+<span class="sd">        the others.</span>
 
+<span class="sd">        Along all the axes (:samp:`axis=None`), every process returns the same NumPy scalar.</span>
 <span class="sd">        Each process reduces its tile, without the halo. Then every process reduces the</span>
-<span class="sd">        partial results of all the processes, in the order of their ranks. Every locale of</span>
-<span class="sd">        a cloned array holds all the elements, so only the tiles of locale 0 count.</span>
+<span class="sd">        partial results of all the processes, in the order of their ranks. The processes</span>
+<span class="sd">        exchange them in one allgather (see :func:`mpi_array.comms.allgather_values`).</span>
 
-<span class="sd">        The processes exchange the partial results in one collective call, an allgather</span>
-<span class="sd">        (see :func:`mpi_array.comms.allgather_values`).</span>
+<span class="sd">        Along some of the axes, the result is a :obj:`mpi_array.globale.gndarray`.</span>
+<span class="sd">        Each locale holds the projection of its part onto the kept axes</span>
+<span class="sd">        (see :meth:`mpi_array.distribution.Distribution.reduced`). The processes of a locale</span>
+<span class="sd">        reduce its elements, each process for its tile of the result. Then the locales which</span>
+<span class="sd">        hold the same part of the result combine their partial results. The first of them</span>
+<span class="sd">        reduces them, over a binomial tree of messages, and sends the result to the others.</span>
+<span class="sd">        So all the copies have the same bits. Locales which hold the same part of the input,</span>
+<span class="sd">        and have as many processes, exchange nothing.</span>
 
 <span class="sd">        The arguments are those of :meth:`numpy.ufunc.reduce`, whose :samp:`axis` is 0</span>
-<span class="sd">        by default. Here :samp:`axis` must be :samp:`None` or name all the axes,</span>
-<span class="sd">        and :samp:`where` must be :samp:`True`. The :samp:`out` argument can be</span>
-<span class="sd">        a :obj:`numpy.ndarray`.</span>
+<span class="sd">        by default. As there, :samp:`initial` applies once to each element of the result.</span>
+<span class="sd">        The halos don't count, and the elements of a cloned array count once.</span>
 
-<span class="sd">        :rtype: NumPy scalar or :obj:`numpy.ndarray`</span>
-<span class="sd">        :return: The reduction, a NumPy scalar. With :samp:`keepdims=True`, it is an array</span>
-<span class="sd">           of shape :samp:`(1,) * ndim`. It is :samp:`out` when given.</span>
-<span class="sd">        :raises NotImplementedError: For an :samp:`axis` which leaves some of the axes,</span>
-<span class="sd">           a :samp:`where` other than :samp:`True`, or a :obj:`mpi_array.globale.gndarray`</span>
-<span class="sd">           as :samp:`out`. Also for a 1-d array and a ufunc which isn't reorderable,</span>
-<span class="sd">           such as :obj:`numpy.subtract`.</span>
+<span class="sd">        :rtype: NumPy scalar, :obj:`numpy.ndarray` or :obj:`mpi_array.globale.gndarray`</span>
+<span class="sd">        :return: The reduction. Along all the axes, a NumPy scalar, or an array of</span>
+<span class="sd">           shape :samp:`(1,) * ndim` with :samp:`keepdims=True`. Along some of them,</span>
+<span class="sd">           a :obj:`mpi_array.globale.gndarray`. It is :samp:`out` when given.</span>
+<span class="sd">        :raises NotImplementedError: For a :samp:`where` other than :samp:`True`, or a ufunc</span>
+<span class="sd">           which isn't reorderable, such as :obj:`numpy.subtract`, along one axis.</span>
+<span class="sd">           Along all the axes, for a :obj:`mpi_array.globale.gndarray` as :samp:`out`. Along</span>
+<span class="sd">           some of them, for a :obj:`numpy.ndarray` as :samp:`out`, or objects as elements.</span>
 <span class="sd">        """</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">.globale</span><span class="w"> </span><span class="kn">import</span> <span class="n">gndarray</span> <span class="k">as</span> <span class="n">_gndarray</span>
 
@@ -2294,10 +2577,10 @@
         <span class="n">out</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"out"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
             <span class="n">out</span> <span class="o">=</span> <span class="n">out</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="k">if</span> <span class="p">(</span><span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">ary</span><span class="p">,</span> <span class="n">_gndarray</span><span class="p">))</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">_gndarray</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">ary</span><span class="p">,</span> <span class="n">_gndarray</span><span class="p">):</span>
             <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
-                <span class="s2">"A reduction into a gndarray out argument is not implemented: pass a"</span>
-                <span class="s2">" numpy.ndarray as out, or no out."</span>
+                <span class="s2">"A reduction of a </span><span class="si">%s</span><span class="s2"> into a gndarray out argument is not implemented."</span>
+                <span class="o">%</span> <span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">ary</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,)</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"where"</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">True</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"The where argument of reductions is not implemented."</span><span class="p">)</span>
@@ -2316,10 +2599,19 @@
         <span class="c1"># The checks raise the errors of NumPy, on all the processes.</span>
         <span class="n">ndim</span> <span class="o">=</span> <span class="n">ary</span><span class="o">.</span><span class="n">ndim</span>
         <span class="n">axes</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="n">ndim</span><span class="p">))</span> <span class="k">if</span> <span class="n">axis</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_normalize_axis_tuple</span><span class="p">(</span><span class="n">axis</span><span class="p">,</span> <span class="n">ndim</span><span class="p">)</span>
+        <span class="c1"># A one-element reduction gives the dtype of the result, or NumPy's error for a</span>
+        <span class="c1"># dtype without a loop.</span>
+        <span class="n">result_dtype</span> <span class="o">=</span> <span class="n">_probe_reduce</span><span class="p">(</span><span class="s2">"dtype"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">ufunc</span><span class="p">,</span> <span class="n">ary</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">dtype</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">axes</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">ndim</span><span class="p">:</span>
+            <span class="k">return</span> \
+                <span class="bp">self</span><span class="o">.</span><span class="n">reduce_along_axes</span><span class="p">(</span>
+                    <span class="n">ary</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">axes</span><span class="p">)),</span> <span class="n">keepdims</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">initial</span><span class="p">,</span> <span class="n">out</span><span class="p">,</span> <span class="n">result_dtype</span>
+                <span class="p">)</span>
+
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">_gndarray</span><span class="p">):</span>
             <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
-                <span class="s2">"A reduction along some of the axes (axis=</span><span class="si">%r</span><span class="s2"> of a </span><span class="si">%d</span><span class="s2">-d array) is not"</span>
-                <span class="s2">" implemented: reduce along all of them, with axis=None."</span> <span class="o">%</span> <span class="p">(</span><span class="n">axis</span><span class="p">,</span> <span class="n">ndim</span><span class="p">)</span>
+                <span class="s2">"A reduction along all the axes into a gndarray out argument is not"</span>
+                <span class="s2">" implemented: pass a numpy.ndarray as out, or no out."</span>
             <span class="p">)</span>
         <span class="n">out_ndim</span> <span class="o">=</span> <span class="n">ndim</span> <span class="k">if</span> <span class="n">keepdims</span> <span class="k">else</span> <span class="mi">0</span>
         <span class="k">if</span> <span class="p">(</span><span class="n">out</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="n">out_ndim</span><span class="p">):</span>
@@ -2332,15 +2624,11 @@
                 <span class="s2">"output parameter for reduction operation </span><span class="si">%s</span><span class="s2"> has the shape </span><span class="si">%s</span><span class="s2">, not </span><span class="si">%s</span><span class="s2">"</span>
                 <span class="o">%</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ufunc</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span> <span class="n">out</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span><span class="p">,)</span> <span class="o">*</span> <span class="n">out_ndim</span><span class="p">)</span>
             <span class="p">)</span>
-        <span class="c1"># A one-element reduction gives the dtype of the result, or NumPy's error for a</span>
-        <span class="c1"># dtype without a loop.</span>
-        <span class="n">probe</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ufunc</span><span class="o">.</span><span class="n">reduce</span><span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">1</span><span class="p">,),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">ary</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">)</span>
-        <span class="n">result_dtype</span> <span class="o">=</span> <span class="n">probe</span><span class="o">.</span><span class="n">dtype</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">probe</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">generic</span><span class="p">)</span> <span class="k">else</span> <span class="n">_np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="nb">object</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">ndim</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
             <span class="c1"># Partial results need a reorderable ufunc. NumPy raises ValueError for one which</span>
             <span class="c1"># isn't, on more than one axis. Of a 1-d array, it computes a left fold.</span>
             <span class="k">try</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">ufunc</span><span class="o">.</span><span class="n">reduce</span><span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">ary</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">)</span>
+                <span class="n">_probe_reduce</span><span class="p">(</span><span class="s2">"reorderable"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">ufunc</span><span class="p">,</span> <span class="n">ary</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">dtype</span><span class="p">)</span>
             <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
                 <span class="k">if</span> <span class="n">ndim</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
                     <span class="k">raise</span>
@@ -2382,6 +2670,185 @@
             <span class="n">result</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">full</span><span class="p">((</span><span class="mi">1</span><span class="p">,)</span> <span class="o">*</span> <span class="n">ndim</span><span class="p">,</span> <span class="n">result</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">result_dtype</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">out</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">_np</span><span class="o">.</span><span class="n">copyto</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">result</span><span class="p">,</span> <span class="n">casting</span><span class="o">=</span><span class="s2">"unsafe"</span><span class="p">)</span>
+            <span class="n">result</span> <span class="o">=</span> <span class="n">out</span>
+        <span class="k">return</span> <span class="n">result</span></div>
+
+
+<div class="viewcode-block" id="GndarrayArrayUfuncExecutor.reduce_along_axes">
+<a class="viewcode-back" href="../../reference/generated/mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.html#mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.reduce_along_axes">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">reduce_along_axes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ary</span><span class="p">,</span> <span class="n">axes</span><span class="p">,</span> <span class="n">keepdims</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">initial</span><span class="p">,</span> <span class="n">out</span><span class="p">,</span> <span class="n">result_dtype</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Reduces :samp:`{ary}` along some of its axes, for :meth:`execute_reduce`.</span>
+<span class="sd">        Collective over the :samp:`peer_comm` of :samp:`{ary}`.</span>
+
+<span class="sd">        The steps:</span>
+
+<span class="sd">        1. The checks, which raise on all the processes before any communication.</span>
+<span class="sd">        2. The result is created, or it is :samp:`{out}` when that has the distribution and</span>
+<span class="sd">           dtype of the result.</span>
+<span class="sd">        3. After an intra-locale barrier, each process of a locale with elements reduces the</span>
+<span class="sd">           elements of its tile of the result. They are in the shared memory of the locale.</span>
+<span class="sd">        4. The groups of locales which exchange wait for an intra-locale barrier. Then the</span>
+<span class="sd">           inter-locale processes reduce the partial results of their locales to the first</span>
+<span class="sd">           locale. It applies :samp:`initial`, then sends the result to the group. In the</span>
+<span class="sd">           other groups, each locale applies :samp:`initial` in step 3.</span>
+<span class="sd">        5. The processes agree on an error (see :func:`mpi_array.comms.agree_on_error`),</span>
+<span class="sd">           which synchronises them. Last, the result is copied into :samp:`{out}` when</span>
+<span class="sd">           it wasn't computed there.</span>
+
+<span class="sd">        :type ary: :obj:`mpi_array.globale.gndarray`</span>
+<span class="sd">        :param ary: The array.</span>
+<span class="sd">        :type axes: :obj:`tuple` of :obj:`int`</span>
+<span class="sd">        :param axes: The reduced axes, sorted, fewer than :samp:`{ary}.ndim`.</span>
+<span class="sd">        :type keepdims: :obj:`bool`</span>
+<span class="sd">        :param keepdims: Whether the result keeps the reduced axes, with length 1.</span>
+<span class="sd">        :type dtype: :samp:`None` or :obj:`numpy.dtype`</span>
+<span class="sd">        :param dtype: The :samp:`dtype` argument of :meth:`numpy.ufunc.reduce`.</span>
+<span class="sd">        :type initial: :obj:`dict`</span>
+<span class="sd">        :param initial: The :samp:`initial` argument, when given, as a keyword argument.</span>
+<span class="sd">        :type out: :samp:`None` or :obj:`mpi_array.globale.gndarray`</span>
+<span class="sd">        :param out: The :samp:`out` argument.</span>
+<span class="sd">        :type result_dtype: :obj:`numpy.dtype`</span>
+<span class="sd">        :param result_dtype: The dtype of the result.</span>
+<span class="sd">        :rtype: :obj:`mpi_array.globale.gndarray`</span>
+<span class="sd">        :return: The result, :samp:`{out}` when given.</span>
+<span class="sd">        """</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">.globale</span><span class="w"> </span><span class="kn">import</span> <span class="n">gndarray</span> <span class="k">as</span> <span class="n">_gndarray</span><span class="p">,</span> <span class="n">copyto</span> <span class="k">as</span> <span class="n">_copyto</span>
+
+        <span class="n">ufunc</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ufunc</span>
+        <span class="n">name</span> <span class="o">=</span> <span class="n">ufunc</span><span class="o">.</span><span class="vm">__name__</span>
+        <span class="n">ndim</span> <span class="o">=</span> <span class="n">ary</span><span class="o">.</span><span class="n">ndim</span>
+        <span class="n">shape</span> <span class="o">=</span> <span class="n">ary</span><span class="o">.</span><span class="n">shape</span>
+        <span class="k">if</span> <span class="n">ary</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">hasobject</span> <span class="ow">or</span> <span class="n">result_dtype</span><span class="o">.</span><span class="n">hasobject</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
+                <span class="s2">"A reduction along some of the axes is not implemented for objects: the"</span>
+                <span class="s2">" processes of a locale share its memory."</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">axes</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="c1"># NumPy raises ValueError for a ufunc which isn't reorderable, along several axes.</span>
+            <span class="c1"># Along one, it computes a left fold, which partial results can't give.</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">_probe_reduce</span><span class="p">(</span><span class="s2">"reorderable"</span><span class="p">,</span> <span class="n">ufunc</span><span class="p">,</span> <span class="n">ary</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">dtype</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+                <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">axes</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+                    <span class="k">raise</span>
+                <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
+                    <span class="s2">"The reduction along an axis by </span><span class="si">%s</span><span class="s2">, which isn't reorderable, is not"</span>
+                    <span class="s2">" implemented."</span> <span class="o">%</span> <span class="p">(</span><span class="n">name</span><span class="p">,)</span>
+                <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+        <span class="k">if</span> <span class="n">keepdims</span><span class="p">:</span>
+            <span class="n">res_shape</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="mi">1</span> <span class="k">if</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">axes</span> <span class="k">else</span> <span class="n">n</span> <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">shape</span><span class="p">))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">res_shape</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">n</span> <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">shape</span><span class="p">)</span> <span class="k">if</span> <span class="n">a</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">axes</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">out</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">_gndarray</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
+                    <span class="s2">"A reduction along some of the axes into a </span><span class="si">%s</span><span class="s2"> out argument is not"</span>
+                    <span class="s2">" implemented: pass a gndarray as out, or no out."</span> <span class="o">%</span> <span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">out</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,)</span>
+                <span class="p">)</span>
+            <span class="k">if</span> <span class="n">out</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">res_shape</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="s2">"output parameter for reduction operation </span><span class="si">%s</span><span class="s2"> has the wrong number of"</span>
+                    <span class="s2">" dimensions: Found </span><span class="si">%d</span><span class="s2"> but expected </span><span class="si">%d</span><span class="s2">"</span> <span class="o">%</span> <span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">out</span><span class="o">.</span><span class="n">ndim</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">res_shape</span><span class="p">))</span>
+                <span class="p">)</span>
+            <span class="k">if</span> <span class="n">out</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="n">res_shape</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="s2">"output parameter for reduction operation </span><span class="si">%s</span><span class="s2"> has the shape </span><span class="si">%s</span><span class="s2">, not </span><span class="si">%s</span><span class="s2">"</span>
+                    <span class="o">%</span> <span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">out</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">res_shape</span><span class="p">)</span>
+                <span class="p">)</span>
+        <span class="c1"># The value of an empty reduction: the identity, or initial, cast to the dtype of</span>
+        <span class="c1"># the result as NumPy casts it. NumPy raises ValueError for a reduced axis of</span>
+        <span class="c1"># length 0 when there is neither.</span>
+        <span class="n">empty_value</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">initial</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">prod</span><span class="p">([</span><span class="n">shape</span><span class="p">[</span><span class="n">a</span><span class="p">]</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">axes</span><span class="p">]))</span> <span class="o">==</span> <span class="mi">0</span><span class="p">):</span>
+            <span class="n">empty_value</span> <span class="o">=</span> \
+                <span class="n">ufunc</span><span class="o">.</span><span class="n">reduce</span><span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">0</span><span class="p">,),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">ary</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">,</span> <span class="o">**</span><span class="n">initial</span><span class="p">)</span>
+        <span class="n">reduction</span> <span class="o">=</span> <span class="n">_get_axis_reduction</span><span class="p">(</span><span class="n">ary</span><span class="p">,</span> <span class="n">axes</span><span class="p">,</span> <span class="n">keepdims</span><span class="p">)</span>
+        <span class="n">locale_comms</span> <span class="o">=</span> <span class="n">ary</span><span class="o">.</span><span class="n">locale_comms</span>
+
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="p">(</span><span class="n">out</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="ow">and</span>
+            <span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">distribution</span> <span class="ow">is</span> <span class="n">reduction</span><span class="o">.</span><span class="n">distribution</span><span class="p">)</span>
+            <span class="ow">and</span>
+            <span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">locale_comms</span> <span class="ow">is</span> <span class="n">locale_comms</span><span class="p">)</span>
+            <span class="ow">and</span>
+            <span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">dtype</span> <span class="o">==</span> <span class="n">result_dtype</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="n">result</span> <span class="o">=</span> <span class="n">out</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">result</span> <span class="o">=</span> \
+                <span class="n">_globale_creation</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span>
+                    <span class="n">dtype</span><span class="o">=</span><span class="n">result_dtype</span><span class="p">,</span>
+                    <span class="n">comms_and_distrib</span><span class="o">=</span><span class="n">_comms</span><span class="o">.</span><span class="n">CommsAndDistribution</span><span class="p">(</span>
+                        <span class="n">locale_comms</span><span class="p">,</span>
+                        <span class="n">reduction</span><span class="o">.</span><span class="n">distribution</span><span class="p">,</span>
+                        <span class="n">ary</span><span class="o">.</span><span class="n">this_locale</span>
+                    <span class="p">)</span>
+                <span class="p">)</span>
+
+        <span class="c1"># All the processes of the locale have written their tiles of the input.</span>
+        <span class="n">ary</span><span class="o">.</span><span class="n">intra_locale_barrier</span><span class="p">()</span>
+        <span class="n">error</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">res_tile</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">rank_view_n</span>
+        <span class="k">if</span> <span class="n">res_tile</span><span class="o">.</span><span class="n">size</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">reduction</span><span class="o">.</span><span class="n">reduces</span><span class="p">:</span>
+                    <span class="n">res_slice</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">lndarray_proxy</span><span class="o">.</span><span class="n">rank_view_slice_n</span>
+                    <span class="n">in_slice</span> <span class="o">=</span> <span class="p">[</span><span class="nb">slice</span><span class="p">(</span><span class="kc">None</span><span class="p">)]</span> <span class="o">*</span> <span class="n">ndim</span>
+                    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">a</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">reduction</span><span class="o">.</span><span class="n">kept</span><span class="p">):</span>
+                        <span class="n">in_slice</span><span class="p">[</span><span class="n">a</span><span class="p">]</span> <span class="o">=</span> <span class="n">res_slice</span><span class="p">[</span><span class="n">a</span> <span class="k">if</span> <span class="n">keepdims</span> <span class="k">else</span> <span class="n">i</span><span class="p">]</span>
+                    <span class="c1"># The first locale of a group which exchanges applies initial.</span>
+                    <span class="n">kwargs</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">()</span> <span class="k">if</span> <span class="n">reduction</span><span class="o">.</span><span class="n">exchanges</span> <span class="k">else</span> <span class="n">initial</span>
+                    <span class="n">ufunc</span><span class="o">.</span><span class="n">reduce</span><span class="p">(</span>
+                        <span class="n">ary</span><span class="o">.</span><span class="n">view_n</span><span class="p">[</span><span class="nb">tuple</span><span class="p">(</span><span class="n">in_slice</span><span class="p">)],</span>
+                        <span class="n">axis</span><span class="o">=</span><span class="n">axes</span><span class="p">,</span>
+                        <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">,</span>
+                        <span class="n">keepdims</span><span class="o">=</span><span class="n">keepdims</span><span class="p">,</span>
+                        <span class="n">out</span><span class="o">=</span><span class="n">res_tile</span><span class="p">,</span>
+                        <span class="o">**</span><span class="n">kwargs</span>
+                    <span class="p">)</span>
+                <span class="k">elif</span> <span class="n">reduction</span><span class="o">.</span><span class="n">fills</span><span class="p">:</span>
+                    <span class="n">res_tile</span><span class="p">[</span><span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="n">empty_value</span>
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                <span class="n">error</span> <span class="o">=</span> <span class="n">e</span>
+
+        <span class="k">if</span> <span class="n">reduction</span><span class="o">.</span><span class="n">any_exchange</span> <span class="ow">and</span> <span class="n">locale_comms</span><span class="o">.</span><span class="n">have_valid_inter_locale_comm</span><span class="p">:</span>
+            <span class="c1"># Collective over the inter-locale processes, when first called.</span>
+            <span class="n">comm</span> <span class="o">=</span> <span class="n">_comms</span><span class="o">.</span><span class="n">get_exchange_comm</span><span class="p">(</span><span class="n">locale_comms</span><span class="o">.</span><span class="n">inter_locale_comm</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">reduction</span><span class="o">.</span><span class="n">exchanges</span><span class="p">:</span>
+            <span class="c1"># The inter-locale process reads the tiles of the other processes of the locale.</span>
+            <span class="n">result</span><span class="o">.</span><span class="n">intra_locale_barrier</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">locale_comms</span><span class="o">.</span><span class="n">have_valid_inter_locale_comm</span><span class="p">:</span>
+                <span class="n">acc</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">lndarray_proxy</span><span class="o">.</span><span class="n">lndarray</span>
+                <span class="n">contributors</span> <span class="o">=</span> <span class="n">reduction</span><span class="o">.</span><span class="n">contributors</span>
+                <span class="k">if</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">contributors</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">comm</span><span class="o">.</span><span class="n">rank</span> <span class="ow">in</span> <span class="n">contributors</span><span class="p">):</span>
+                    <span class="n">error</span> <span class="o">=</span> <span class="n">_tree_reduce</span><span class="p">(</span><span class="n">comm</span><span class="p">,</span> <span class="n">contributors</span><span class="p">,</span> <span class="n">acc</span><span class="p">,</span> <span class="n">ufunc</span><span class="p">,</span> <span class="n">error</span><span class="p">)</span>
+                <span class="n">root</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">contributors</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+                <span class="k">if</span> <span class="p">(</span><span class="n">comm</span><span class="o">.</span><span class="n">rank</span> <span class="o">==</span> <span class="n">root</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">initial</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">error</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">):</span>
+                    <span class="k">try</span><span class="p">:</span>
+                        <span class="n">ufunc</span><span class="p">(</span><span class="n">acc</span><span class="p">,</span> <span class="n">empty_value</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">acc</span><span class="p">)</span>
+                    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                        <span class="n">error</span> <span class="o">=</span> <span class="n">e</span>
+                <span class="n">members</span> <span class="o">=</span> <span class="n">reduction</span><span class="o">.</span><span class="n">members</span>
+                <span class="n">_tree_bcast</span><span class="p">(</span><span class="n">comm</span><span class="p">,</span> <span class="n">members</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">members</span><span class="p">,</span> <span class="n">root</span><span class="p">)),</span> <span class="n">acc</span><span class="p">)</span>
+
+        <span class="c1"># In place of a barrier, the processes agree on an error. After it, every process of</span>
+        <span class="c1"># a locale can read the result.</span>
+        <span class="n">error</span> <span class="o">=</span> <span class="n">agree_on_error</span><span class="p">(</span><span class="n">locale_comms</span><span class="o">.</span><span class="n">peer_comm</span><span class="p">,</span> <span class="n">error</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">error</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">result</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">out</span><span class="p">:</span>
+                <span class="n">result</span><span class="o">.</span><span class="n">free</span><span class="p">()</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">error</span>
+            <span class="k">finally</span><span class="p">:</span>
+                <span class="c1"># The frame shouldn't reference its own exception (a reference cycle).</span>
+                <span class="n">error</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">out</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">result</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">out</span><span class="p">):</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">_copyto</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">result</span><span class="p">,</span> <span class="n">casting</span><span class="o">=</span><span class="s2">"unsafe"</span><span class="p">)</span>
+            <span class="k">finally</span><span class="p">:</span>
+                <span class="n">result</span><span class="o">.</span><span class="n">free</span><span class="p">()</span>
             <span class="n">result</span> <span class="o">=</span> <span class="n">out</span>
         <span class="k">return</span> <span class="n">result</span></div>
 

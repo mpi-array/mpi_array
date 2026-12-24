@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>mpi_array.globale &mdash; mpi_array v0.2.0-1-gacebe84 documentation</title>
+  <title>mpi_array.globale &mdash; mpi_array v0.3.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/plot_directive.css" />
@@ -13,7 +13,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=c9ce6b1b"></script>
+      <script src="../../_static/documentation_options.js?v=19ed39ba"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/js/theme.js"></script>
@@ -68,6 +68,7 @@
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#choosing-a-distribution">Choosing a distribution</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#example-smoothing-an-image">Example: smoothing an image</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#reductions-along-an-axis">Reductions along an axis</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#collective-calls-and-synchronisation">Collective calls and synchronisation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#freeing-arrays">Freeing arrays</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../tutorial/index.html#performance-and-memory">Performance and memory</a></li>
@@ -232,6 +233,10 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.comms.get_shared_memory_comm.html">mpi_array.comms.get_shared_memory_comm</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.comms.get_shared_memory_comm.html#mpi_array.comms.get_shared_memory_comm"><code class="docutils literal notranslate"><span class="pre">get_shared_memory_comm()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.comms.get_exchange_comm.html">mpi_array.comms.get_exchange_comm</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../reference/generated/mpi_array.comms.get_exchange_comm.html#mpi_array.comms.get_exchange_comm"><code class="docutils literal notranslate"><span class="pre">get_exchange_comm()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../../reference/generated/mpi_array.comms.get_win_memory.html">mpi_array.comms.get_win_memory</a><ul>
@@ -931,19 +936,26 @@
 <p class="caption" role="heading"><span class="caption-text">Changelog</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../changelog.html">Changelog</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.2.0 - 2026-12-24</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id1">0.3.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#added">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#changed">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#fixed">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#known-limitations">Known limitations</a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id2">0.1.0 - 2026-12-23</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id2">0.2.0 - 2026-12-24</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id3">Added</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id4">Changed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id5">Fixed</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id6">Known limitations</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../changelog.html#id7">0.1.0 - 2026-12-23</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#requirements">Requirements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id8">Added</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id9">Changed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id10">Fixed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../changelog.html#id11">Known limitations</a></li>
 </ul>
 </li>
 </ul>
@@ -1011,11 +1023,13 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">absolute_import</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_collections</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">math</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_math</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_warnings</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">weakref</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_weakref</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">mpi4py.MPI</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_mpi</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">numpy.lib.mixins</span><span class="w"> </span><span class="kn">import</span> <span class="n">NDArrayOperatorsMixin</span> <span class="k">as</span> <span class="n">_NDArrayOperatorsMixin</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">numpy.lib.array_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">normalize_axis_tuple</span> <span class="k">as</span> <span class="n">_normalize_axis_tuple</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.license</span><span class="w"> </span><span class="kn">import</span> <span class="n">license</span> <span class="k">as</span> <span class="n">_license</span><span class="p">,</span> <span class="n">copyright</span> <span class="k">as</span> <span class="n">_copyright</span><span class="p">,</span> <span class="n">version</span> <span class="k">as</span> <span class="n">_version</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.update</span><span class="w"> </span><span class="kn">import</span> <span class="n">MpiUpdatesForRedistribute</span> <span class="k">as</span> <span class="n">_MpiUpdatesForRedistribute</span>
@@ -1025,7 +1039,6 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">.locale</span><span class="w"> </span><span class="kn">import</span> <span class="n">win_lndarray</span> <span class="k">as</span> <span class="n">_win_lndarray</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.comms</span><span class="w"> </span><span class="kn">import</span> <span class="n">agree_on_error</span> <span class="k">as</span> <span class="n">_agree_on_error</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.distribution</span><span class="w"> </span><span class="kn">import</span> <span class="n">LocaleExtent</span> <span class="k">as</span> <span class="n">_LocaleExtent</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.distribution</span><span class="w"> </span><span class="kn">import</span> <span class="n">ClonedDistribution</span> <span class="k">as</span> <span class="n">_ClonedDistribution</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.indexing</span><span class="w"> </span><span class="kn">import</span> <span class="n">HaloIndexingExtent</span> <span class="k">as</span> <span class="n">_HaloIndexingExtent</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.indexing</span><span class="w"> </span><span class="kn">import</span> <span class="n">normalize_basic_index</span> <span class="k">as</span> <span class="n">_normalize_basic_index</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.indexing</span><span class="w"> </span><span class="kn">import</span> <span class="n">intersect_selection</span> <span class="k">as</span> <span class="n">_intersect_selection</span>
@@ -1036,6 +1049,17 @@
 <span class="n">__version__</span> <span class="o">=</span> <span class="n">_version</span><span class="p">()</span>
 
 <span class="n">_builtin_slice</span> <span class="o">=</span> <span class="nb">slice</span>
+
+<span class="c1">#: The NumPy functions whose own implementations work on a :obj:`gndarray`, see</span>
+<span class="c1">#: :meth:`gndarray.__array_function__`. The reductions call the methods of the array, and</span>
+<span class="c1">#: :func:`numpy.ptp` its ufunc reductions. The others read its attributes.</span>
+<span class="n">_ARRAY_FUNCTIONS</span> <span class="o">=</span> \
+    <span class="nb">frozenset</span><span class="p">(</span>
+        <span class="p">(</span>
+            <span class="n">_np</span><span class="o">.</span><span class="n">sum</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">prod</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">min</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">max</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">amin</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">amax</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">var</span><span class="p">,</span>
+            <span class="n">_np</span><span class="o">.</span><span class="n">std</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">any</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">all</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">ptp</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">ndim</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">size</span>
+        <span class="p">)</span>
+    <span class="p">)</span>
 
 
 <div class="viewcode-block" id="CommLogger">
@@ -1748,6 +1772,9 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_rma_window_buffer</span> <span class="o">=</span> <span class="n">rma_window_buffer</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_lndarray_proxy</span> <span class="o">=</span> <span class="n">lndarray_proxy</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_halo_updater</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="c1"># The distribution never changes: its shape and counted tiles are calculated once.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_shape</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_is_counted</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="n">lndarray_proxy</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="c1"># The views of the locale array keep this array, which frees the memory, alive.</span>
             <span class="n">lndarray_proxy</span><span class="o">.</span><span class="n">set_memory_owner</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
@@ -1928,6 +1955,53 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">intra_locale_barrier</span><span class="p">()</span></div>
 
 
+<div class="viewcode-block" id="gndarray.__bool__">
+<a class="viewcode-back" href="../../reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.__bool__">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__bool__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Raises :obj:`ValueError`, as the truth value of an array is ambiguous.</span>
+<span class="sd">        So :samp:`if {a} == {b}:` raises it, as for a :obj:`numpy.ndarray` of more than one</span>
+<span class="sd">        element. Use :samp:`({a} == {b}).all()` or :samp:`({a} == {b}).any()` instead.</span>
+
+<span class="sd">        It raises for a single element too, where NumPy returns its truth value. All the</span>
+<span class="sd">        processes would need to read the element, and :samp:`bool({a})` may run on only some</span>
+<span class="sd">        of them. The methods :meth:`all` and :meth:`any` return the same NumPy scalar on all</span>
+<span class="sd">        the processes.</span>
+
+<span class="sd">        :raises ValueError: Always.</span>
+<span class="sd">        """</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"The truth value of a gndarray is ambiguous. Use gndarray.any() or gndarray.all(),"</span>
+            <span class="s2">" which all the processes call, or gndarray.size &gt; 0 to check that it isn't empty."</span>
+        <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="gndarray.__array__">
+<a class="viewcode-back" href="../../reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.__array__">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">__array__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Raises :obj:`TypeError`, as a :obj:`gndarray` doesn't convert to</span>
+<span class="sd">        a :obj:`numpy.ndarray`. So :samp:`numpy.asarray({a})` and :samp:`numpy.array({a})`</span>
+<span class="sd">        raise it. Otherwise, NumPy would see the array as a single object, and return a 0-d</span>
+<span class="sd">        array which holds it.</span>
+
+<span class="sd">        A :obj:`numpy.ndarray` is in the memory of one process, and a :obj:`gndarray` spans</span>
+<span class="sd">        the memory of all its processes. Read the tile of this process with :attr:`rank_view_n`,</span>
+<span class="sd">        or a region of the array with :meth:`locale_get`.</span>
+
+<span class="sd">        :type dtype: :obj:`numpy.dtype`</span>
+<span class="sd">        :param dtype: Ignored.</span>
+<span class="sd">        :type copy: :obj:`bool`</span>
+<span class="sd">        :param copy: Ignored.</span>
+<span class="sd">        :raises TypeError: Always.</span>
+<span class="sd">        """</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
+            <span class="s2">"A gndarray doesn't convert to a numpy.ndarray, as it spans the memory of all its"</span>
+            <span class="s2">" processes. Read the tile of this process with gndarray.rank_view_n, or a region"</span>
+            <span class="s2">" with gndarray.locale_get."</span>
+        <span class="p">)</span></div>
+
+
 <div class="viewcode-block" id="gndarray.__array_ufunc__">
 <a class="viewcode-back" href="../../reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.__array_ufunc__">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">__array_ufunc__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
@@ -1937,6 +2011,36 @@
 <span class="sd">        """</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">globale_ufunc</span> <span class="k">as</span> <span class="n">_globale_ufunc</span>
         <span class="k">return</span> <span class="n">_globale_ufunc</span><span class="o">.</span><span class="n">gndarray_array_ufunc</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="gndarray.__array_function__">
+<a class="viewcode-back" href="../../reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.__array_function__">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">__array_function__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">func</span><span class="p">,</span> <span class="n">types</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Executes a NumPy function which has :obj:`gndarray` arguments, such</span>
+<span class="sd">        as :samp:`numpy.sum({a})`, in the protocol of</span>
+<span class="sd">        `NEP 18 &lt;https://numpy.org/neps/nep-0018-array-function-protocol.html&gt;`_.</span>
+
+<span class="sd">        The reductions work: :func:`numpy.sum`, :func:`numpy.prod`, :func:`numpy.min`,</span>
+<span class="sd">        :func:`numpy.max` and :func:`numpy.mean`. So do :func:`numpy.var`, :func:`numpy.std`,</span>
+<span class="sd">        :func:`numpy.any`, :func:`numpy.all` and :func:`numpy.ptp`. Their NumPy</span>
+<span class="sd">        implementations call the methods of the array, or ufunc reductions.</span>
+
+<span class="sd">        :func:`numpy.shape`, :func:`numpy.ndim` and :func:`numpy.size` work too, as they read</span>
+<span class="sd">        the attributes of the array. For the other functions, it returns :obj:`NotImplemented`,</span>
+<span class="sd">        so NumPy raises :obj:`TypeError`. Their NumPy implementations would see the array as a</span>
+<span class="sd">        single object, as :func:`numpy.cumsum` and :func:`numpy.argmax` do.</span>
+
+<span class="sd">        :func:`numpy.asarray` and :func:`numpy.array` don't call this method, but</span>
+<span class="sd">        :meth:`__array__`, which raises :obj:`TypeError` too.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="p">(</span><span class="n">func</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_ARRAY_FUNCTIONS</span><span class="p">)</span>
+            <span class="ow">or</span>
+            <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="nb">issubclass</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="p">(</span><span class="n">gndarray</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">))</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">types</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="k">return</span> <span class="bp">NotImplemented</span>
+        <span class="k">return</span> <span class="n">func</span><span class="o">.</span><span class="n">_implementation</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
 
 
     <span class="nd">@property</span>
@@ -1996,6 +2100,13 @@
         <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
 
     <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">size</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        The number of elements of the array, :samp:`math.prod({self}.shape)`.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="n">_math</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+
+    <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">num_locales</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        The number of locales over which the array is distributed.</span>
@@ -2007,7 +2118,12 @@
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        The globale shape of the array, a :obj:`tuple` of :obj:`int`.</span>
 <span class="sd">        """</span>
-        <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_comms_and_distrib</span><span class="o">.</span><span class="n">distribution</span><span class="o">.</span><span class="n">globale_extent</span><span class="o">.</span><span class="n">shape_n</span><span class="p">)</span>
+        <span class="n">shape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_shape</span>
+        <span class="k">if</span> <span class="n">shape</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">shape</span> <span class="o">=</span> \
+                <span class="nb">tuple</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_comms_and_distrib</span><span class="o">.</span><span class="n">distribution</span><span class="o">.</span><span class="n">globale_extent</span><span class="o">.</span><span class="n">shape_n</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_shape</span> <span class="o">=</span> <span class="n">shape</span>
+        <span class="k">return</span> <span class="n">shape</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">dtype</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
@@ -2087,18 +2203,23 @@
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Whether the tile of this process, :attr:`rank_view_n`, holds the counted copy of its</span>
 <span class="sd">        elements. Reductions and reading an element use the counted copies, and each element</span>
-<span class="sd">        has one. Every locale of a cloned array holds all the elements, so only the tiles of</span>
-<span class="sd">        locale 0 count. All the processes of a locale see the element of a 0-d array, so</span>
-<span class="sd">        only one of them counts it. Not collective.</span>
+<span class="sd">        has one. The tiles of the counted locales count</span>
+<span class="sd">        (see :attr:`mpi_array.distribution.Distribution.counted_locales`): for example,</span>
+<span class="sd">        only locale 0 of a cloned array. All the processes of a locale see the element of a</span>
+<span class="sd">        0-d array, so only one of them counts it. Not collective. Calculated when first used.</span>
 <span class="sd">        """</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lndarray_proxy</span><span class="o">.</span><span class="n">locale_extent</span><span class="o">.</span><span class="n">size_n</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">return</span> <span class="kc">False</span>
-        <span class="n">is_locale_0</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">this_locale</span><span class="o">.</span><span class="n">inter_locale_rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">is_locale_0</span> <span class="ow">and</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">locale_comms</span><span class="o">.</span><span class="n">intra_locale_comm</span><span class="o">.</span><span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">distribution</span><span class="p">,</span> <span class="n">_ClonedDistribution</span><span class="p">):</span>
-            <span class="k">return</span> <span class="n">is_locale_0</span>
-        <span class="k">return</span> <span class="kc">True</span>
+        <span class="n">is_counted</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_counted</span>
+        <span class="k">if</span> <span class="n">is_counted</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lndarray_proxy</span><span class="o">.</span><span class="n">locale_extent</span><span class="o">.</span><span class="n">size_n</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="n">is_counted</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">elif</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">distribution</span><span class="o">.</span><span class="n">counted_locales</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">this_locale</span><span class="o">.</span><span class="n">inter_locale_rank</span><span class="p">]:</span>
+                <span class="n">is_counted</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="n">is_counted</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">locale_comms</span><span class="o">.</span><span class="n">intra_locale_comm</span><span class="o">.</span><span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">is_counted</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_is_counted</span> <span class="o">=</span> <span class="n">is_counted</span>
+        <span class="k">return</span> <span class="n">is_counted</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_rank_globale_slice</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">locale_slice</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
@@ -2300,13 +2421,20 @@
     <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Returns the sum of the elements, as :meth:`numpy.ndarray.sum`</span>
-<span class="sd">        and :samp:`numpy.sum({a})` do. Collective over the :samp:`peer_comm`: all the</span>
-<span class="sd">        processes return the same NumPy scalar.</span>
+<span class="sd">        and :samp:`numpy.sum({a})` do. Collective over the :samp:`peer_comm`.</span>
 
-<span class="sd">        The :samp:`{axis}` must be :samp:`None` or name all the axes, and :samp:`{where}`</span>
-<span class="sd">        must be :samp:`True`. The other arguments are those of :meth:`numpy.ndarray.sum`.</span>
-<span class="sd">        See :meth:`mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.execute_reduce` for</span>
-<span class="sd">        the errors.</span>
+<span class="sd">        Along all the axes (:samp:`{axis}` is :samp:`None`), all the processes return the</span>
+<span class="sd">        same NumPy scalar. Along some of them, as in :samp:`{a}.sum(axis=0)`, the result is</span>
+<span class="sd">        a :obj:`gndarray`. Each locale holds the sum of its part. The locales which differ</span>
+<span class="sd">        only along the reduced axes hold copies</span>
+<span class="sd">        (see :meth:`mpi_array.distribution.Distribution.reduced`). So the result</span>
+<span class="sd">        broadcasts back against the array with no fetch, as in :samp:`{a} - {a}.sum(axis=0)`.</span>
+
+<span class="sd">        The :samp:`{where}` must be :samp:`True`. The other arguments are those</span>
+<span class="sd">        of :meth:`numpy.ndarray.sum`. Along some of the axes, :samp:`{out}` can be</span>
+<span class="sd">        a :obj:`gndarray` of any distribution. See</span>
+<span class="sd">        :meth:`mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.execute_reduce` for the</span>
+<span class="sd">        errors.</span>
 <span class="sd">        """</span>
         <span class="k">return</span> \
             <span class="bp">self</span><span class="o">.</span><span class="n">_reduce</span><span class="p">(</span>
@@ -2322,8 +2450,9 @@
     <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Returns the product of the elements, as :meth:`numpy.ndarray.prod`</span>
-<span class="sd">        and :samp:`numpy.prod({a})` do. Collective over the :samp:`peer_comm`: all the</span>
-<span class="sd">        processes return the same NumPy scalar. See :meth:`sum` for the arguments.</span>
+<span class="sd">        and :samp:`numpy.prod({a})` do. Collective over the :samp:`peer_comm`: a NumPy scalar</span>
+<span class="sd">        along all the axes, a :obj:`gndarray` along some of them. See :meth:`sum` for the</span>
+<span class="sd">        arguments.</span>
 <span class="sd">        """</span>
         <span class="k">return</span> \
             <span class="bp">self</span><span class="o">.</span><span class="n">_reduce</span><span class="p">(</span>
@@ -2337,11 +2466,12 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">min</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">initial</span><span class="o">=</span><span class="n">_np</span><span class="o">.</span><span class="n">_NoValue</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Returns the smallest element, as :meth:`numpy.ndarray.min`</span>
-<span class="sd">        and :samp:`numpy.min({a})` do. Collective over the :samp:`peer_comm`: all the</span>
-<span class="sd">        processes return the same NumPy scalar. See :meth:`sum` for the arguments.</span>
+<span class="sd">        and :samp:`numpy.min({a})` do. Collective over the :samp:`peer_comm`: a NumPy scalar</span>
+<span class="sd">        along all the axes, a :obj:`gndarray` along some of them. See :meth:`sum` for the</span>
+<span class="sd">        arguments.</span>
 
-<span class="sd">        As in NumPy, a NaN element gives NaN. An empty array raises :obj:`ValueError`,</span>
-<span class="sd">        unless :samp:`{initial}` is given.</span>
+<span class="sd">        As in NumPy, a NaN element gives NaN. A reduced axis of length 0 raises</span>
+<span class="sd">        :obj:`ValueError`, unless :samp:`{initial}` is given.</span>
 <span class="sd">        """</span>
         <span class="k">return</span> \
             <span class="bp">self</span><span class="o">.</span><span class="n">_reduce</span><span class="p">(</span>
@@ -2354,11 +2484,12 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">max</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">initial</span><span class="o">=</span><span class="n">_np</span><span class="o">.</span><span class="n">_NoValue</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Returns the largest element, as :meth:`numpy.ndarray.max`</span>
-<span class="sd">        and :samp:`numpy.max({a})` do. Collective over the :samp:`peer_comm`: all the</span>
-<span class="sd">        processes return the same NumPy scalar. See :meth:`sum` for the arguments.</span>
+<span class="sd">        and :samp:`numpy.max({a})` do. Collective over the :samp:`peer_comm`: a NumPy scalar</span>
+<span class="sd">        along all the axes, a :obj:`gndarray` along some of them. See :meth:`sum` for the</span>
+<span class="sd">        arguments.</span>
 
-<span class="sd">        As in NumPy, a NaN element gives NaN. An empty array raises :obj:`ValueError`,</span>
-<span class="sd">        unless :samp:`{initial}` is given.</span>
+<span class="sd">        As in NumPy, a NaN element gives NaN. A reduced axis of length 0 raises</span>
+<span class="sd">        :obj:`ValueError`, unless :samp:`{initial}` is given.</span>
 <span class="sd">        """</span>
         <span class="k">return</span> \
             <span class="bp">self</span><span class="o">.</span><span class="n">_reduce</span><span class="p">(</span>
@@ -2371,12 +2502,13 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">mean</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Returns the mean of the elements, as :meth:`numpy.ndarray.mean`</span>
-<span class="sd">        and :samp:`numpy.mean({a})` do. Collective over the :samp:`peer_comm`: all the</span>
-<span class="sd">        processes return the same NumPy scalar. See :meth:`sum` for the arguments.</span>
+<span class="sd">        and :samp:`numpy.mean({a})` do. Collective over the :samp:`peer_comm`: a NumPy scalar</span>
+<span class="sd">        along all the axes, a :obj:`gndarray` along some of them. See :meth:`sum` for the</span>
+<span class="sd">        arguments.</span>
 
 <span class="sd">        As in NumPy, the mean of integers or booleans is a :obj:`numpy.float64`.</span>
 <span class="sd">        A :obj:`numpy.float16` mean is computed with a :obj:`numpy.float32` sum. The mean of</span>
-<span class="sd">        an empty array is NaN, with a :obj:`RuntimeWarning`.</span>
+<span class="sd">        no elements is NaN, with a :obj:`RuntimeWarning`.</span>
 <span class="sd">        """</span>
         <span class="c1"># As numpy._core._methods._mean.</span>
         <span class="n">is_float16_result</span> <span class="o">=</span> <span class="kc">False</span>
@@ -2387,10 +2519,21 @@
                 <span class="n">dtype</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="s2">"f4"</span><span class="p">)</span>
                 <span class="n">is_float16_result</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="n">total</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="n">axis</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">out</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="n">keepdims</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="n">where</span><span class="p">)</span>
-        <span class="n">count</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">))</span>
+        <span class="n">shape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span>
+        <span class="n">axes</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">shape</span><span class="p">)))</span> <span class="k">if</span> <span class="n">axis</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_normalize_axis_tuple</span><span class="p">(</span><span class="n">axis</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">shape</span><span class="p">))</span>
+        <span class="n">count</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">prod</span><span class="p">([</span><span class="n">shape</span><span class="p">[</span><span class="n">a</span><span class="p">]</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">axes</span><span class="p">]))</span>
         <span class="k">if</span> <span class="n">count</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="n">_warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="s2">"Mean of empty slice."</span><span class="p">,</span> <span class="ne">RuntimeWarning</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">total</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">total</span><span class="p">,</span> <span class="n">gndarray</span><span class="p">):</span>
+            <span class="c1"># Each copy of a part computes the same bits.</span>
+            <span class="n">_np</span><span class="o">.</span><span class="n">true_divide</span><span class="p">(</span><span class="n">total</span><span class="p">,</span> <span class="n">count</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">total</span><span class="p">,</span> <span class="n">casting</span><span class="o">=</span><span class="s2">"unsafe"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">is_float16_result</span> <span class="ow">and</span> <span class="p">(</span><span class="n">out</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">):</span>
+                <span class="n">total_float32</span> <span class="o">=</span> <span class="n">total</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">total</span> <span class="o">=</span> <span class="n">total_float32</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+                <span class="k">finally</span><span class="p">:</span>
+                    <span class="n">total_float32</span><span class="o">.</span><span class="n">free</span><span class="p">()</span>
+        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">total</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
             <span class="n">total</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">true_divide</span><span class="p">(</span><span class="n">total</span><span class="p">,</span> <span class="n">count</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">total</span><span class="p">,</span> <span class="n">casting</span><span class="o">=</span><span class="s2">"unsafe"</span><span class="p">,</span> <span class="n">subok</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">is_float16_result</span> <span class="ow">and</span> <span class="p">(</span><span class="n">out</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">):</span>
                 <span class="n">total</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">type</span><span class="p">(</span><span class="n">total</span><span class="p">)</span>
@@ -2404,13 +2547,109 @@
         <span class="k">return</span> <span class="n">total</span></div>
 
 
+<div class="viewcode-block" id="gndarray.var">
+<a class="viewcode-back" href="../../reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.var">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">var</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">ddof</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">mean</span><span class="o">=</span><span class="n">_np</span><span class="o">.</span><span class="n">_NoValue</span><span class="p">,</span> <span class="n">correction</span><span class="o">=</span><span class="n">_np</span><span class="o">.</span><span class="n">_NoValue</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Returns the variance of the elements, as :meth:`numpy.ndarray.var`</span>
+<span class="sd">        and :samp:`numpy.var({a})` do. Collective over the :samp:`peer_comm`: a NumPy scalar</span>
+<span class="sd">        along all the axes, a :obj:`gndarray` along some of them. See :meth:`sum` for the</span>
+<span class="sd">        arguments.</span>
+
+<span class="sd">        As in NumPy, it is the sum of the squared deviations from the mean, divided</span>
+<span class="sd">        by :samp:`count - {ddof}`. The count is the number of the reduced elements. The variance</span>
+<span class="sd">        of integers or booleans is a :obj:`numpy.float64`. A complex variance is real,</span>
+<span class="sd">        computed with :obj:`numpy.absolute`: its last bits can differ from NumPy's.</span>
+<span class="sd">        With :samp:`{ddof}` at least the count, it is NaN or infinite, with</span>
+<span class="sd">        a :obj:`RuntimeWarning`.</span>
+
+<span class="sd">        :raises NotImplementedError: For a :samp:`{where}` other than :samp:`True`, or</span>
+<span class="sd">           a :samp:`{mean}`.</span>
+<span class="sd">        :raises ValueError: For both :samp:`{ddof}` and :samp:`{correction}`, as in NumPy.</span>
+<span class="sd">        """</span>
+        <span class="c1"># As numpy._core._methods._var.</span>
+        <span class="k">if</span> <span class="n">where</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">True</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"The where argument of var and std is not implemented."</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">mean</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">_np</span><span class="o">.</span><span class="n">_NoValue</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"The mean argument of var and std is not implemented."</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">correction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">_np</span><span class="o">.</span><span class="n">_NoValue</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">ddof</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"ddof and correction can't be provided simultaneously."</span><span class="p">)</span>
+            <span class="n">ddof</span> <span class="o">=</span> <span class="n">correction</span>
+        <span class="n">shape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span>
+        <span class="n">axes</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">shape</span><span class="p">)))</span> <span class="k">if</span> <span class="n">axis</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_normalize_axis_tuple</span><span class="p">(</span><span class="n">axis</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">shape</span><span class="p">))</span>
+        <span class="n">count</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">prod</span><span class="p">([</span><span class="n">shape</span><span class="p">[</span><span class="n">a</span><span class="p">]</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">axes</span><span class="p">]))</span>
+        <span class="k">if</span> <span class="n">ddof</span> <span class="o">&gt;=</span> <span class="n">count</span><span class="p">:</span>
+            <span class="n">_warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="s2">"Degrees of freedom &lt;= 0 for slice"</span><span class="p">,</span> <span class="ne">RuntimeWarning</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">dtype</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">issubclass</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">type</span><span class="p">,</span> <span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">integer</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">bool_</span><span class="p">)):</span>
+            <span class="n">dtype</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="s2">"f8"</span><span class="p">)</span>
+
+        <span class="c1"># The mean, with the reduced axes kept, broadcasts against the array.</span>
+        <span class="n">mean</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="n">axis</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">mean</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">true_divide</span><span class="p">(</span><span class="n">mean</span><span class="p">,</span> <span class="n">count</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">mean</span><span class="p">,</span> <span class="n">casting</span><span class="o">=</span><span class="s2">"unsafe"</span><span class="p">)</span>
+            <span class="n">deviations</span> <span class="o">=</span> <span class="bp">self</span> <span class="o">-</span> <span class="n">mean</span>
+        <span class="k">finally</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mean</span><span class="p">,</span> <span class="n">gndarray</span><span class="p">):</span>
+                <span class="n">mean</span><span class="o">.</span><span class="n">free</span><span class="p">()</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">type</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">complexfloating</span><span class="p">):</span>
+                <span class="n">squares</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">absolute</span><span class="p">(</span><span class="n">deviations</span><span class="p">)</span>
+                <span class="n">deviations</span><span class="o">.</span><span class="n">free</span><span class="p">()</span>
+                <span class="n">deviations</span> <span class="o">=</span> <span class="n">squares</span>
+            <span class="n">_np</span><span class="o">.</span><span class="n">multiply</span><span class="p">(</span><span class="n">deviations</span><span class="p">,</span> <span class="n">deviations</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">deviations</span><span class="p">)</span>
+            <span class="n">variance</span> <span class="o">=</span> \
+                <span class="n">deviations</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="n">axis</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">out</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="n">keepdims</span><span class="p">)</span>
+        <span class="k">finally</span><span class="p">:</span>
+            <span class="n">deviations</span><span class="o">.</span><span class="n">free</span><span class="p">()</span>
+
+        <span class="n">divisor</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">count</span> <span class="o">-</span> <span class="n">ddof</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">variance</span><span class="p">,</span> <span class="p">(</span><span class="n">gndarray</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)):</span>
+            <span class="n">variance</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">true_divide</span><span class="p">(</span><span class="n">variance</span><span class="p">,</span> <span class="n">divisor</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">variance</span><span class="p">,</span> <span class="n">casting</span><span class="o">=</span><span class="s2">"unsafe"</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">variance</span><span class="p">,</span> <span class="s2">"dtype"</span><span class="p">):</span>
+            <span class="n">variance</span> <span class="o">=</span> <span class="n">variance</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">type</span><span class="p">(</span><span class="n">variance</span> <span class="o">/</span> <span class="n">divisor</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">variance</span> <span class="o">=</span> <span class="n">variance</span> <span class="o">/</span> <span class="n">divisor</span>
+        <span class="k">return</span> <span class="n">variance</span></div>
+
+
+<div class="viewcode-block" id="gndarray.std">
+<a class="viewcode-back" href="../../reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.std">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">std</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">ddof</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">mean</span><span class="o">=</span><span class="n">_np</span><span class="o">.</span><span class="n">_NoValue</span><span class="p">,</span> <span class="n">correction</span><span class="o">=</span><span class="n">_np</span><span class="o">.</span><span class="n">_NoValue</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Returns the standard deviation of the elements, as :meth:`numpy.ndarray.std`</span>
+<span class="sd">        and :samp:`numpy.std({a})` do: the square root of the variance. Collective over</span>
+<span class="sd">        the :samp:`peer_comm`: a NumPy scalar along all the axes, a :obj:`gndarray` along</span>
+<span class="sd">        some of them. See :meth:`var` for the arguments and errors.</span>
+<span class="sd">        """</span>
+        <span class="n">variance</span> <span class="o">=</span> \
+            <span class="bp">self</span><span class="o">.</span><span class="n">var</span><span class="p">(</span>
+                <span class="n">axis</span><span class="o">=</span><span class="n">axis</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">out</span><span class="p">,</span> <span class="n">ddof</span><span class="o">=</span><span class="n">ddof</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="n">keepdims</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="n">where</span><span class="p">,</span>
+                <span class="n">mean</span><span class="o">=</span><span class="n">mean</span><span class="p">,</span> <span class="n">correction</span><span class="o">=</span><span class="n">correction</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">variance</span><span class="p">,</span> <span class="p">(</span><span class="n">gndarray</span><span class="p">,</span> <span class="n">_np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)):</span>
+            <span class="n">deviation</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">variance</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">variance</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">variance</span><span class="p">,</span> <span class="s2">"dtype"</span><span class="p">):</span>
+            <span class="n">deviation</span> <span class="o">=</span> <span class="n">variance</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">type</span><span class="p">(</span><span class="n">_np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">variance</span><span class="p">))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">deviation</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">variance</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">deviation</span></div>
+
+
 <div class="viewcode-block" id="gndarray.any">
 <a class="viewcode-back" href="../../reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.any">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">any</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Returns whether any element is true, as :meth:`numpy.ndarray.any`</span>
-<span class="sd">        and :samp:`numpy.any({a})` do. Collective over the :samp:`peer_comm`: all the</span>
-<span class="sd">        processes return the same :obj:`numpy.bool_`. See :meth:`sum` for the arguments.</span>
+<span class="sd">        and :samp:`numpy.any({a})` do. Collective over the :samp:`peer_comm`:</span>
+<span class="sd">        a :obj:`numpy.bool_` along all the axes, a :obj:`gndarray` along some of them.</span>
+<span class="sd">        See :meth:`sum` for the arguments.</span>
 <span class="sd">        """</span>
         <span class="k">return</span> \
             <span class="bp">self</span><span class="o">.</span><span class="n">_reduce</span><span class="p">(</span>
@@ -2423,8 +2662,9 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">all</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Returns whether all the elements are true, as :meth:`numpy.ndarray.all`</span>
-<span class="sd">        and :samp:`numpy.all({a})` do. Collective over the :samp:`peer_comm`: all the</span>
-<span class="sd">        processes return the same :obj:`numpy.bool_`. See :meth:`sum` for the arguments.</span>
+<span class="sd">        and :samp:`numpy.all({a})` do. Collective over the :samp:`peer_comm`:</span>
+<span class="sd">        a :obj:`numpy.bool_` along all the axes, a :obj:`gndarray` along some of them.</span>
+<span class="sd">        See :meth:`sum` for the arguments.</span>
 <span class="sd">        """</span>
         <span class="k">return</span> \
             <span class="bp">self</span><span class="o">.</span><span class="n">_reduce</span><span class="p">(</span>
@@ -2475,6 +2715,53 @@
         <span class="n">ary_out</span> <span class="o">=</span> <span class="n">_globale_creation</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="n">order</span><span class="p">)</span>
         <span class="n">ary_out</span><span class="o">.</span><span class="n">lndarray_proxy</span><span class="o">.</span><span class="n">rank_view_partition_h</span><span class="p">[</span><span class="o">...</span><span class="p">]</span> <span class="o">=</span> \
             <span class="bp">self</span><span class="o">.</span><span class="n">lndarray_proxy</span><span class="o">.</span><span class="n">rank_view_partition_h</span><span class="p">[</span><span class="o">...</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">intra_locale_barrier</span><span class="p">()</span>
+
+        <span class="k">return</span> <span class="n">ary_out</span></div>
+
+
+<div class="viewcode-block" id="gndarray.astype">
+<a class="viewcode-back" href="../../reference/generated/mpi_array.globale.gndarray.html#mpi_array.globale.gndarray.astype">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">astype</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="s1">'K'</span><span class="p">,</span> <span class="n">casting</span><span class="o">=</span><span class="s1">'unsafe'</span><span class="p">,</span> <span class="n">subok</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Returns a copy of the array with the elements cast to :samp:`{dtype}`, as</span>
+<span class="sd">        :meth:`numpy.ndarray.astype` does. The copy has the same distribution, and its halos</span>
+<span class="sd">        hold the cast elements of the halos. Collective over the :samp:`peer_comm`: it creates</span>
+<span class="sd">        an array (see :func:`mpi_array.globale_creation.empty_like`).</span>
+
+<span class="sd">        :type dtype: :obj:`numpy.dtype`</span>
+<span class="sd">        :param dtype: The dtype of the copy.</span>
+<span class="sd">        :type order: :samp:`{'C', 'K', 'A'}`</span>
+<span class="sd">        :param order: Only C order is implemented, see :func:`mpi_array.locale.check_order`.</span>
+<span class="sd">        :type casting: :obj:`str`</span>
+<span class="sd">        :param casting: The casts which are allowed, as for :func:`numpy.can_cast`. The default</span>
+<span class="sd">           allows any cast.</span>
+<span class="sd">        :type subok: :obj:`bool`</span>
+<span class="sd">        :param subok: Ignored, the copy is a :obj:`gndarray`.</span>
+<span class="sd">        :type copy: :obj:`bool`</span>
+<span class="sd">        :param copy: With :samp:`False`, returns the array itself when it already has</span>
+<span class="sd">           the :samp:`{dtype}`.</span>
+<span class="sd">        :rtype: :obj:`gndarray`</span>
+<span class="sd">        :return: The copy.</span>
+<span class="sd">        :raises TypeError: On all processes, for a cast which :samp:`{casting}` doesn't allow.</span>
+<span class="sd">        """</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">globale_creation</span> <span class="k">as</span> <span class="n">_globale_creation</span>
+
+        <span class="n">dtype</span> <span class="o">=</span> <span class="n">_np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span><span class="ow">not</span> <span class="n">copy</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">dtype</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">):</span>
+            <span class="k">return</span> <span class="bp">self</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">_np</span><span class="o">.</span><span class="n">can_cast</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">casting</span><span class="o">=</span><span class="n">casting</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
+                <span class="s2">"Cannot cast array data from </span><span class="si">%r</span><span class="s2"> to </span><span class="si">%r</span><span class="s2"> according to the rule </span><span class="si">%r</span><span class="s2">"</span>
+                <span class="o">%</span>
+                <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">casting</span><span class="p">)</span>
+            <span class="p">)</span>
+        <span class="n">ary_out</span> <span class="o">=</span> <span class="n">_globale_creation</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="n">order</span><span class="p">)</span>
+        <span class="n">_np</span><span class="o">.</span><span class="n">copyto</span><span class="p">(</span>
+            <span class="n">ary_out</span><span class="o">.</span><span class="n">lndarray_proxy</span><span class="o">.</span><span class="n">rank_view_partition_h</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">lndarray_proxy</span><span class="o">.</span><span class="n">rank_view_partition_h</span><span class="p">,</span>
+            <span class="n">casting</span><span class="o">=</span><span class="s2">"unsafe"</span>
+        <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">intra_locale_barrier</span><span class="p">()</span>
 
         <span class="k">return</span> <span class="n">ary_out</span></div>
