@@ -4,7 +4,7 @@ The changes in each release of `mpi_array`. The version numbers follow
 [PEP 440](https://peps.python.org/pep-0440/).
 
 
-## Unreleased
+## 0.3.0 - 2026-12-24
 
 ### Added
 
