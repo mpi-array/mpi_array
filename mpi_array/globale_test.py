@@ -524,6 +524,48 @@ class GndarrayTest(_unittest.TestCase):
                 self.assertRaises(ValueError, setitem, (), [1, 2])
                 self.assertTrue((gary == 6.5).all())
 
+    def test_astype(self):
+        """
+        :meth:`mpi_array.globale.gndarray.astype` gives a copy with the dtype, distribution
+        and halos of :meth:`numpy.ndarray.astype`. A cast which :samp:`casting` doesn't allow
+        raises :obj:`TypeError` on all processes.
+        """
+        world = _mpi.COMM_WORLD
+        npy_ary = _np.linspace(-3.0, 3.0, 9 * 7).reshape(9, 7)
+        for kwargs in (
+            dict(distrib_type=DT_BLOCK, locale_type=LT_NODE, halo=1),
+            dict(distrib_type=DT_BLOCK, locale_type=LT_PROCESS, halo=((1, 0), (0, 2))),
+            dict(distrib_type=DT_CLONED, locale_type=LT_PROCESS),
+            dict(distrib_type=DT_SINGLE_LOCALE, locale_type=LT_NODE, halo=1),
+        ):
+            with _globale_creation.array(npy_ary, **kwargs) as gary:
+                gary.update()
+                casts = (("int16", "unsafe"), ("float32", "same_kind"), ("c16", "safe"))
+                for dtype, casting in casts:
+                    with gary.astype(dtype, casting=casting) as cast:
+                        self.assertEqual(_np.dtype(dtype), cast.dtype)
+                        self.assertTrue(cast.distribution is gary.distribution)
+                        # The halos are cast too, as for each element of the locale array.
+                        expected = gary.view_h.astype(dtype)
+                        self.assertTrue(
+                            world.allreduce(bool(_np.array_equal(cast.view_h, expected)), _mpi.LAND)
+                        )
+                for casting in ("safe", "same_kind", "no"):
+                    try:
+                        gary.astype("int32", casting=casting)
+                        raised = False
+                    except TypeError:
+                        raised = True
+                    self.assertTrue(world.allreduce(raised, op=_mpi.LAND))
+                self.assertTrue(gary.astype("float64", copy=False) is gary)
+                with gary.astype("float64") as same:
+                    self.assertFalse(same is gary)
+                    self.assertTrue((same == gary).all())
+
+        with _globale_creation.full((), 2.75, locale_type=LT_NODE) as zero_dim:
+            with zero_dim.astype("int8") as cast:
+                self.assertEqual(_np.int8(2), cast[()])
+
     def run_doc_script(self, doc_path, script_name):
         """
         Runs the script of a Markdown page of the source tree: the first fenced code block
@@ -559,6 +601,97 @@ class GndarrayTest(_unittest.TestCase):
         with _contextlib.redirect_stdout(output):
             exec(compile(code, file_name + ":" + script_name, "exec"), dict())
         return code, output.getvalue()
+
+    def test_array_function(self):
+        """
+        The NumPy functions of :meth:`mpi_array.globale.gndarray.__array_function__`. The
+        reductions, :func:`numpy.shape`, :func:`numpy.ndim` and :func:`numpy.size` give the
+        results of NumPy. The other functions raise :obj:`TypeError` on all processes.
+        """
+        npy_ary = _np.arange(6 * 8, dtype="float64").reshape(6, 8)
+        reductions = \
+            (
+                _np.sum, _np.prod, _np.min, _np.max, _np.amin, _np.amax, _np.mean, _np.var,
+                _np.std, _np.any, _np.all, _np.ptp
+            )
+        for kwargs in (
+            dict(locale_type=LT_PROCESS, distrib_type=DT_BLOCK),
+            dict(locale_type=LT_NODE, distrib_type=DT_CLONED),
+        ):
+            with _globale_creation.array(npy_ary, **kwargs) as gary:
+                self.assertEqual(48, gary.size)
+                self.assertEqual((6, 8), _np.shape(gary))
+                self.assertEqual(2, _np.ndim(gary))
+                self.assertEqual(48, _np.size(gary))
+                self.assertEqual(8, _np.size(gary, 1))
+                # The elements are integers, so the sums are exact in any order.
+                for func in reductions:
+                    self.assertEqual(func(npy_ary), func(gary), func.__name__)
+                for func in (_np.mean, _np.ptp):
+                    with func(gary, axis=0) as result:
+                        expected = func(npy_ary, axis=0)[result.rank_globale_slice_n]
+                        self.assertTrue(_np.array_equal(expected, result.rank_view_n))
+                for func in (
+                    lambda: _np.cumsum(gary),
+                    lambda: _np.argmax(gary),
+                    lambda: _np.reshape(gary, (8, 6)),
+                    lambda: _np.concatenate((gary, gary)),
+                    lambda: _np.dot(npy_ary.T, gary),
+                ):
+                    with self.assertRaises(TypeError):
+                        func()
+
+    def test_array_conversion(self):
+        """
+        :meth:`mpi_array.globale.gndarray.__array__` raises :obj:`TypeError` on all processes,
+        so NumPy doesn't convert a :obj:`mpi_array.globale.gndarray` to a :obj:`numpy.ndarray`.
+        The ufuncs still work with a :obj:`numpy.ndarray` input, as they don't convert the array.
+        """
+        npy_ary = _np.arange(6 * 8, dtype="float64").reshape(6, 8)
+        for kwargs in (
+            dict(locale_type=LT_PROCESS, distrib_type=DT_BLOCK),
+            dict(locale_type=LT_NODE, distrib_type=DT_CLONED),
+        ):
+            with _globale_creation.array(npy_ary, **kwargs) as gary:
+                for func in (
+                    lambda: _np.asarray(gary),
+                    lambda: _np.asarray(gary, dtype="float64"),
+                    lambda: _np.asanyarray(gary),
+                    lambda: _np.array(gary, copy=True),
+                    lambda: _np.array([gary, gary]),
+                    lambda: npy_ary.copy().__setitem__(Ellipsis, gary),
+                ):
+                    with self.assertRaises(TypeError):
+                        func()
+                self.assertTrue(_globale_creation.asarray(gary) is gary)
+                with npy_ary + gary as total:
+                    expected = (2 * npy_ary)[total.rank_globale_slice_n]
+                    self.assertTrue(_np.array_equal(expected, total.rank_view_n))
+
+    def test_bool(self):
+        """
+        :meth:`mpi_array.globale.gndarray.__bool__` raises :obj:`ValueError` on all processes,
+        for many elements and for one, true or false. So :samp:`if {a} == {b}:` fails, where it
+        was always true. The reductions :samp:`all` and :samp:`any` give the truth values.
+        """
+        for kwargs in (
+            dict(locale_type=LT_PROCESS, distrib_type=DT_BLOCK),
+            dict(locale_type=LT_NODE, distrib_type=DT_CLONED),
+        ):
+            with \
+                    _globale_creation.zeros((6, 8), **kwargs) as gary, \
+                    _globale_creation.full((), 2.5, locale_type=kwargs["locale_type"]) as zero_dim:
+                for ary, value in ((gary, 0.0), (zero_dim, 2.5)):
+                    with (ary == value) as is_value, (ary == 1) as is_one:
+                        for func in (
+                            lambda: bool(is_one),
+                            lambda: not is_value,
+                            lambda: 1 if is_value else 0,
+                        ):
+                            with self.assertRaises(ValueError):
+                                func()
+                        self.assertTrue(is_value.all())
+                        self.assertFalse(is_one.any())
 
     def test_readme_quick_start(self):
         """

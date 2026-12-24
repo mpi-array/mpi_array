@@ -656,6 +656,8 @@ class Distribution(object):
 
         self._locale_extents = None
         self._max_locale_size_h = None
+        self._counted_locales = None
+        self._reduced_distributions = dict()
 
     def create_struct_locale_extents(self, num_locales, ndim):
         """
@@ -1015,6 +1017,87 @@ class Distribution(object):
                 max_locale_size_h = int(_np.max(_np.prod(shapes_h, axis=-1)))
             self._max_locale_size_h = max_locale_size_h
         return self._max_locale_size_h
+
+    @property
+    def counted_locales(self):
+        """
+        A :obj:`numpy.ndarray` of :obj:`bool`, one for each locale, in the order of the
+        inter-locale ranks. A locale counts when it has elements, and no locale of a lower
+        rank has the same extent. So each element has one counted copy. Every locale of a
+        block distribution counts, but only locale 0 of a cloned distribution.
+
+        Reductions and reading an element use the counted copies. Calculated when first
+        used, the same on all processes.
+        """
+        if self._counted_locales is None:
+            s = self._struct_locale_extents
+            num_locales = len(s)
+            counted = _np.zeros((num_locales,), dtype="bool")
+            if num_locales > 0:
+                start = s[self._locale_extent_type.START_N_STR].reshape(num_locales, -1)
+                stop = s[self._locale_extent_type.STOP_N_STR].reshape(num_locales, -1)
+                # The first locale of each extent, for an extent of several locales.
+                first = _np.unique(_np.hstack((start, stop)), axis=0, return_index=True)[1]
+                counted[first] = True
+                # A 0-d extent has no axis, and one element.
+                counted &= _np.all(stop > start, axis=1)
+            self._counted_locales = counted
+        return self._counted_locales
+
+    def reduced(self, axes, keepdims=False):
+        """
+        Returns the distribution of a reduction along :samp:`{axes}`. Each locale holds the
+        projection of its extent onto the other axes. So the locales which differ only along
+        :samp:`{axes}` hold copies of the same part. With :samp:`{keepdims}`, each reduced
+        axis has length 1, and every locale holds its index 0.
+
+        For example, reduce a :samp:`(12, 18)` array on 2 by 2 locales along axis 0. The
+        locales at :samp:`(0, 0)` and :samp:`(1, 0)` hold :samp:`[0:9]`, and the other two
+        hold :samp:`[9:18]`. A locale whose extent is empty along :samp:`{axes}` only still
+        holds its projection.
+
+        The returned :obj:`Distribution` has no halo, and the inter-locale and peer ranks of
+        this one. It is created when first asked for, then cached. Makes no MPI calls.
+
+        :type axes: sequence of :obj:`int`
+        :param axes: The reduced axes, non-negative and without repeats.
+        :type keepdims: :obj:`bool`
+        :param keepdims: Whether the reduced axes stay, with length 1.
+        :rtype: :obj:`Distribution`
+        :return: The distribution of the result.
+        """
+        axes = tuple(sorted(int(a) for a in axes))
+        key = (axes, bool(keepdims))
+        distrib = self._reduced_distributions.get(key, None)
+        if distrib is None:
+            s = self._struct_locale_extents
+            num_locales = len(s)
+            ndim = self._globale_extent.ndim
+            start = s[self._locale_extent_type.START_N_STR].reshape(num_locales, ndim).copy()
+            stop = s[self._locale_extent_type.STOP_N_STR].reshape(num_locales, ndim).copy()
+            shape = _np.array(self._globale_extent.shape_n, dtype="int64").reshape(ndim)
+            if keepdims:
+                start[:, list(axes)] = 0
+                stop[:, list(axes)] = 1
+                shape[list(axes)] = 1
+            else:
+                kept = [a for a in range(ndim) if a not in axes]
+                start = start[:, kept]
+                stop = stop[:, kept]
+                shape = shape[kept]
+            struct_dtype = LocaleExtent.get_struct_dtype_from_ndim(LocaleExtent, len(shape))
+            locale_extents = _np.zeros((num_locales,), dtype=struct_dtype)
+            locale_extents[LocaleExtent.START_N_STR] = start
+            locale_extents[LocaleExtent.STOP_N_STR] = stop
+            distrib = \
+                Distribution(
+                    globale_extent=tuple(int(n) for n in shape),
+                    locale_extents=locale_extents,
+                    inter_locale_rank_to_peer_rank=self._inter_locale_rank_to_peer_rank
+                )
+            distrib.peer_ranks_per_locale = self.peer_ranks_per_locale
+            self._reduced_distributions[key] = distrib
+        return distrib
 
     @property
     def peer_ranks_per_locale(self):

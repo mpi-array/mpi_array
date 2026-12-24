@@ -4,6 +4,64 @@ The changes in each release of `mpi_array`. The version numbers follow
 [PEP 440](https://peps.python.org/pep-0440/).
 
 
+## 0.3.0 - 2026-12-24
+
+### Added
+
+- **Reductions along axes:** `a.sum(axis=0)`, `numpy.max(a, axis=(0, 2))` and
+  `numpy.add.reduce(a, axis=1)` reduce along some of the axes. They take `keepdims`,
+  `dtype`, `initial` and `out`, as in NumPy. The result is a `gndarray`. Each locale holds
+  the reduction of its part, and the locales which differ only along the reduced axes hold
+  copies. So `a - a.mean(axis=0)` reads only local memory.
+- **`var` and `std`:** the variance and the standard deviation, along all the axes or some
+  of them, with `ddof`, as in NumPy. They are methods, and `numpy.var` and `numpy.std`
+  call them.
+- **`astype`:** `a.astype(dtype)` returns a copy of the array with another dtype, as in
+  NumPy. The copy has the same distribution.
+- **`eye` and `identity`:** they create arrays as in NumPy, with the distribution arguments
+  of `zeros`.
+- **Distributions:** `counted_locales` gives the locales which count each element, and
+  `reduced()` the distribution of a reduction along axes.
+- **`size`:** `a.size` is the number of elements, as in NumPy.
+
+### Changed
+
+- **`numpy.add.reduce(a)`** of an array of 2 or more dimensions reduces axis 0, as in
+  NumPy, and returns a `gndarray`. It used to raise `NotImplementedError`.
+- **Broadcast inputs:** some ufunc inputs have length 1 along an axis, such as a cloned
+  `(1, n)` array. They no longer make the ufunc wait for all the locales, since each locale
+  holds the elements which it reads.
+- **Faster small reductions:** `a.sum()` of a small array takes about 40 µs at 1 process,
+  where it took 70 µs. An array computes its shape once, and the library caches the dtype
+  checks of the reductions.
+
+### Fixed
+
+- **Other NumPy functions**, such as `numpy.cumsum(a)` and `numpy.argmax(a)`, raise
+  `TypeError`. They used to see the array as a single object, and returned wrong results
+  without an error. `numpy.size(a)` gives the number of elements, where it gave 1.
+- **`numpy.asarray(a)`** and `numpy.array(a)` raise `TypeError`, where they returned a 0-d
+  array whose element was the `gndarray`. Read the tile of a process with `rank_view_n`.
+- **`bool(a)`** raises `ValueError`, as NumPy does for more than one element. So
+  `if a == b:` fails, where it always ran its block: write `if (a == b).all():`.
+
+### Known limitations
+
+- **Reading with an index** which selects more than one element, such as `a[2:10]`,
+  raises `NotImplementedError`. Read the tile of a process with `rank_view_n`.
+- **Reductions:** the `where` argument raises `NotImplementedError`. So do reductions along
+  an axis of objects, or by a ufunc which isn't reorderable, such as `numpy.subtract`.
+- **Assignment** with lists, arrays or `None` as indices raises `NotImplementedError`, and
+  so does a `gndarray` value. To copy a whole array, use `copyto`.
+- **C order only:** `order='F'` raises `NotImplementedError`.
+- `reshape()` raises `NotImplementedError`, and accumulations such as
+  `numpy.add.accumulate(a)` raise `TypeError`.
+- **NumPy functions** other than the reductions, `numpy.shape`, `numpy.ndim` and
+  `numpy.size` raise `TypeError`, such as `numpy.cumsum(a)` and `numpy.asarray(a)`.
+- **`bool(a)`** raises `ValueError` for a single element too, where NumPy gives its truth
+  value. Use `a.all()`.
+
+
 ## 0.2.0 - 2026-12-24
 
 ### Added

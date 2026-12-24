@@ -28,7 +28,7 @@ locale holds part of the elements.
 ## Features
 
 - **Creation as in NumPy:** `empty`, `zeros`, `ones` and `full`, their `_like` forms,
-  `array`, `asarray` and `copy`.
+  `array`, `asarray`, `copy`, `eye` and `identity`.
 - **Assignment to indices:** `a[10, 10, 10] = 1` and `a[2:10] = 5` set elements, as in
   NumPy. The indices are integers, slices and `...`. The value is a scalar, or an array
   which broadcasts to the selected elements.
@@ -44,13 +44,16 @@ locale holds part of the elements.
   The `update()` method refreshes the halos from the neighbouring locales.
 - **Copies between distributions:** `copyto(dst, src)` copies the elements of one array
   to another, which can have another distribution and dtype.
-- **Reductions:** `sum`, `prod`, `min`, `max`, `mean`, `any` and `all` reduce all the
-  elements. They are methods, such as `a.sum()`, and NumPy functions, such as
-  `numpy.max(a)`. Every process gets the same NumPy scalar.
+- **Reductions:** `sum`, `prod`, `min`, `max`, `mean`, `var`, `std`, `any` and `all`
+  reduce all the elements, or some of the axes. They are methods, such as `a.sum()`, and
+  NumPy functions, such as `numpy.max(a, axis=0)`. Over all the axes, every process gets
+  the same NumPy scalar. Over some of them, the result is an array whose locales hold the
+  reductions of their parts.
 
 Reading with an index which selects more than one element, such as `a[2:10]`, isn't
-implemented yet: it raises `NotImplementedError`. So do reductions along an axis, such
-as `a.sum(axis=0)`. The arrays are C order (row-major) only.
+implemented yet: it raises `NotImplementedError`. The arrays are C order (row-major) only.
+NumPy functions other than the reductions, such as `numpy.cumsum` and `numpy.asarray`,
+raise `TypeError`.
 
 
 ## Installation

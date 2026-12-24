@@ -34,11 +34,13 @@ Functions
 from __future__ import absolute_import
 
 import collections as _collections
+import math as _math
 import warnings as _warnings
 import weakref as _weakref
 import mpi4py.MPI as _mpi
 import numpy as _np
 from numpy.lib.mixins import NDArrayOperatorsMixin as _NDArrayOperatorsMixin
+from numpy.lib.array_utils import normalize_axis_tuple as _normalize_axis_tuple
 
 from .license import license as _license, copyright as _copyright, version as _version
 from .update import MpiUpdatesForRedistribute as _MpiUpdatesForRedistribute
@@ -48,7 +50,6 @@ from .update import RmaUpdateExecutor as _RmaUpdateExecutor
 from .locale import win_lndarray as _win_lndarray
 from .comms import agree_on_error as _agree_on_error
 from .distribution import LocaleExtent as _LocaleExtent
-from .distribution import ClonedDistribution as _ClonedDistribution
 from .indexing import HaloIndexingExtent as _HaloIndexingExtent
 from .indexing import normalize_basic_index as _normalize_basic_index
 from .indexing import intersect_selection as _intersect_selection
@@ -59,6 +60,17 @@ __copyright__ = _copyright()
 __version__ = _version()
 
 _builtin_slice = slice
+
+#: The NumPy functions whose own implementations work on a :obj:`gndarray`, see
+#: :meth:`gndarray.__array_function__`. The reductions call the methods of the array, and
+#: :func:`numpy.ptp` its ufunc reductions. The others read its attributes.
+_ARRAY_FUNCTIONS = \
+    frozenset(
+        (
+            _np.sum, _np.prod, _np.min, _np.max, _np.amin, _np.amax, _np.mean, _np.var,
+            _np.std, _np.any, _np.all, _np.ptp, _np.shape, _np.ndim, _np.size
+        )
+    )
 
 
 class CommLogger:
@@ -712,6 +724,9 @@ class gndarray(_NDArrayOperatorsMixin):
         self._rma_window_buffer = rma_window_buffer
         self._lndarray_proxy = lndarray_proxy
         self._halo_updater = None
+        # The distribution never changes: its shape and counted tiles are calculated once.
+        self._shape = None
+        self._is_counted = None
         if lndarray_proxy is not None:
             # The views of the locale array keep this array, which frees the memory, alive.
             lndarray_proxy.set_memory_owner(self)
@@ -874,6 +889,47 @@ class gndarray(_NDArrayOperatorsMixin):
                 proxy.rank_view_partition_h[part_index] = value[selection_index]
         self.intra_locale_barrier()
 
+    def __bool__(self):
+        """
+        Raises :obj:`ValueError`, as the truth value of an array is ambiguous.
+        So :samp:`if {a} == {b}:` raises it, as for a :obj:`numpy.ndarray` of more than one
+        element. Use :samp:`({a} == {b}).all()` or :samp:`({a} == {b}).any()` instead.
+
+        It raises for a single element too, where NumPy returns its truth value. All the
+        processes would need to read the element, and :samp:`bool({a})` may run on only some
+        of them. The methods :meth:`all` and :meth:`any` return the same NumPy scalar on all
+        the processes.
+
+        :raises ValueError: Always.
+        """
+        raise ValueError(
+            "The truth value of a gndarray is ambiguous. Use gndarray.any() or gndarray.all(),"
+            " which all the processes call, or gndarray.size > 0 to check that it isn't empty."
+        )
+
+    def __array__(self, dtype=None, copy=None):
+        """
+        Raises :obj:`TypeError`, as a :obj:`gndarray` doesn't convert to
+        a :obj:`numpy.ndarray`. So :samp:`numpy.asarray({a})` and :samp:`numpy.array({a})`
+        raise it. Otherwise, NumPy would see the array as a single object, and return a 0-d
+        array which holds it.
+
+        A :obj:`numpy.ndarray` is in the memory of one process, and a :obj:`gndarray` spans
+        the memory of all its processes. Read the tile of this process with :attr:`rank_view_n`,
+        or a region of the array with :meth:`locale_get`.
+
+        :type dtype: :obj:`numpy.dtype`
+        :param dtype: Ignored.
+        :type copy: :obj:`bool`
+        :param copy: Ignored.
+        :raises TypeError: Always.
+        """
+        raise TypeError(
+            "A gndarray doesn't convert to a numpy.ndarray, as it spans the memory of all its"
+            " processes. Read the tile of this process with gndarray.rank_view_n, or a region"
+            " with gndarray.locale_get."
+        )
+
     def __array_ufunc__(self, *args, **kwargs):
         """
         Executes a :obj:`numpy.ufunc` which has :obj:`gndarray` arguments (inputs or outputs),
@@ -881,6 +937,33 @@ class gndarray(_NDArrayOperatorsMixin):
         """
         from . import globale_ufunc as _globale_ufunc
         return _globale_ufunc.gndarray_array_ufunc(self, *args, **kwargs)
+
+    def __array_function__(self, func, types, args, kwargs):
+        """
+        Executes a NumPy function which has :obj:`gndarray` arguments, such
+        as :samp:`numpy.sum({a})`, in the protocol of
+        `NEP 18 <https://numpy.org/neps/nep-0018-array-function-protocol.html>`_.
+
+        The reductions work: :func:`numpy.sum`, :func:`numpy.prod`, :func:`numpy.min`,
+        :func:`numpy.max` and :func:`numpy.mean`. So do :func:`numpy.var`, :func:`numpy.std`,
+        :func:`numpy.any`, :func:`numpy.all` and :func:`numpy.ptp`. Their NumPy
+        implementations call the methods of the array, or ufunc reductions.
+
+        :func:`numpy.shape`, :func:`numpy.ndim` and :func:`numpy.size` work too, as they read
+        the attributes of the array. For the other functions, it returns :obj:`NotImplemented`,
+        so NumPy raises :obj:`TypeError`. Their NumPy implementations would see the array as a
+        single object, as :func:`numpy.cumsum` and :func:`numpy.argmax` do.
+
+        :func:`numpy.asarray` and :func:`numpy.array` don't call this method, but
+        :meth:`__array__`, which raises :obj:`TypeError` too.
+        """
+        if (
+            (func not in _ARRAY_FUNCTIONS)
+            or
+            not all(issubclass(t, (gndarray, _np.ndarray)) for t in types)
+        ):
+            return NotImplemented
+        return func._implementation(*args, **kwargs)
 
     @property
     def this_locale(self):
@@ -939,6 +1022,13 @@ class gndarray(_NDArrayOperatorsMixin):
         return len(self.shape)
 
     @property
+    def size(self):
+        """
+        The number of elements of the array, :samp:`math.prod({self}.shape)`.
+        """
+        return _math.prod(self.shape)
+
+    @property
     def num_locales(self):
         """
         The number of locales over which the array is distributed.
@@ -950,7 +1040,12 @@ class gndarray(_NDArrayOperatorsMixin):
         """
         The globale shape of the array, a :obj:`tuple` of :obj:`int`.
         """
-        return tuple(int(s) for s in self._comms_and_distrib.distribution.globale_extent.shape_n)
+        shape = self._shape
+        if shape is None:
+            shape = \
+                tuple(int(n) for n in self._comms_and_distrib.distribution.globale_extent.shape_n)
+            self._shape = shape
+        return shape
 
     @property
     def dtype(self):
@@ -1030,18 +1125,23 @@ class gndarray(_NDArrayOperatorsMixin):
         """
         Whether the tile of this process, :attr:`rank_view_n`, holds the counted copy of its
         elements. Reductions and reading an element use the counted copies, and each element
-        has one. Every locale of a cloned array holds all the elements, so only the tiles of
-        locale 0 count. All the processes of a locale see the element of a 0-d array, so
-        only one of them counts it. Not collective.
+        has one. The tiles of the counted locales count
+        (see :attr:`mpi_array.distribution.Distribution.counted_locales`): for example,
+        only locale 0 of a cloned array. All the processes of a locale see the element of a
+        0-d array, so only one of them counts it. Not collective. Calculated when first used.
         """
-        if self._lndarray_proxy.locale_extent.size_n <= 0:
-            return False
-        is_locale_0 = (self.this_locale.inter_locale_rank == 0)
-        if self.ndim == 0:
-            return is_locale_0 and (self.locale_comms.intra_locale_comm.rank == 0)
-        if isinstance(self.distribution, _ClonedDistribution):
-            return is_locale_0
-        return True
+        is_counted = self._is_counted
+        if is_counted is None:
+            if self._lndarray_proxy.locale_extent.size_n <= 0:
+                is_counted = False
+            elif not self.distribution.counted_locales[self.this_locale.inter_locale_rank]:
+                is_counted = False
+            elif self.ndim == 0:
+                is_counted = (self.locale_comms.intra_locale_comm.rank == 0)
+            else:
+                is_counted = True
+            self._is_counted = is_counted
+        return is_counted
 
     def _rank_globale_slice(self, locale_slice):
         """
@@ -1223,13 +1323,20 @@ class gndarray(_NDArrayOperatorsMixin):
     ):
         """
         Returns the sum of the elements, as :meth:`numpy.ndarray.sum`
-        and :samp:`numpy.sum({a})` do. Collective over the :samp:`peer_comm`: all the
-        processes return the same NumPy scalar.
+        and :samp:`numpy.sum({a})` do. Collective over the :samp:`peer_comm`.
 
-        The :samp:`{axis}` must be :samp:`None` or name all the axes, and :samp:`{where}`
-        must be :samp:`True`. The other arguments are those of :meth:`numpy.ndarray.sum`.
-        See :meth:`mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.execute_reduce` for
-        the errors.
+        Along all the axes (:samp:`{axis}` is :samp:`None`), all the processes return the
+        same NumPy scalar. Along some of them, as in :samp:`{a}.sum(axis=0)`, the result is
+        a :obj:`gndarray`. Each locale holds the sum of its part. The locales which differ
+        only along the reduced axes hold copies
+        (see :meth:`mpi_array.distribution.Distribution.reduced`). So the result
+        broadcasts back against the array with no fetch, as in :samp:`{a} - {a}.sum(axis=0)`.
+
+        The :samp:`{where}` must be :samp:`True`. The other arguments are those
+        of :meth:`numpy.ndarray.sum`. Along some of the axes, :samp:`{out}` can be
+        a :obj:`gndarray` of any distribution. See
+        :meth:`mpi_array.globale_ufunc.GndarrayArrayUfuncExecutor.execute_reduce` for the
+        errors.
         """
         return \
             self._reduce(
@@ -1242,8 +1349,9 @@ class gndarray(_NDArrayOperatorsMixin):
     ):
         """
         Returns the product of the elements, as :meth:`numpy.ndarray.prod`
-        and :samp:`numpy.prod({a})` do. Collective over the :samp:`peer_comm`: all the
-        processes return the same NumPy scalar. See :meth:`sum` for the arguments.
+        and :samp:`numpy.prod({a})` do. Collective over the :samp:`peer_comm`: a NumPy scalar
+        along all the axes, a :obj:`gndarray` along some of them. See :meth:`sum` for the
+        arguments.
         """
         return \
             self._reduce(
@@ -1254,11 +1362,12 @@ class gndarray(_NDArrayOperatorsMixin):
     def min(self, axis=None, out=None, keepdims=False, initial=_np._NoValue, where=True):
         """
         Returns the smallest element, as :meth:`numpy.ndarray.min`
-        and :samp:`numpy.min({a})` do. Collective over the :samp:`peer_comm`: all the
-        processes return the same NumPy scalar. See :meth:`sum` for the arguments.
+        and :samp:`numpy.min({a})` do. Collective over the :samp:`peer_comm`: a NumPy scalar
+        along all the axes, a :obj:`gndarray` along some of them. See :meth:`sum` for the
+        arguments.
 
-        As in NumPy, a NaN element gives NaN. An empty array raises :obj:`ValueError`,
-        unless :samp:`{initial}` is given.
+        As in NumPy, a NaN element gives NaN. A reduced axis of length 0 raises
+        :obj:`ValueError`, unless :samp:`{initial}` is given.
         """
         return \
             self._reduce(
@@ -1268,11 +1377,12 @@ class gndarray(_NDArrayOperatorsMixin):
     def max(self, axis=None, out=None, keepdims=False, initial=_np._NoValue, where=True):
         """
         Returns the largest element, as :meth:`numpy.ndarray.max`
-        and :samp:`numpy.max({a})` do. Collective over the :samp:`peer_comm`: all the
-        processes return the same NumPy scalar. See :meth:`sum` for the arguments.
+        and :samp:`numpy.max({a})` do. Collective over the :samp:`peer_comm`: a NumPy scalar
+        along all the axes, a :obj:`gndarray` along some of them. See :meth:`sum` for the
+        arguments.
 
-        As in NumPy, a NaN element gives NaN. An empty array raises :obj:`ValueError`,
-        unless :samp:`{initial}` is given.
+        As in NumPy, a NaN element gives NaN. A reduced axis of length 0 raises
+        :obj:`ValueError`, unless :samp:`{initial}` is given.
         """
         return \
             self._reduce(
@@ -1282,12 +1392,13 @@ class gndarray(_NDArrayOperatorsMixin):
     def mean(self, axis=None, dtype=None, out=None, keepdims=False, *, where=True):
         """
         Returns the mean of the elements, as :meth:`numpy.ndarray.mean`
-        and :samp:`numpy.mean({a})` do. Collective over the :samp:`peer_comm`: all the
-        processes return the same NumPy scalar. See :meth:`sum` for the arguments.
+        and :samp:`numpy.mean({a})` do. Collective over the :samp:`peer_comm`: a NumPy scalar
+        along all the axes, a :obj:`gndarray` along some of them. See :meth:`sum` for the
+        arguments.
 
         As in NumPy, the mean of integers or booleans is a :obj:`numpy.float64`.
         A :obj:`numpy.float16` mean is computed with a :obj:`numpy.float32` sum. The mean of
-        an empty array is NaN, with a :obj:`RuntimeWarning`.
+        no elements is NaN, with a :obj:`RuntimeWarning`.
         """
         # As numpy._core._methods._mean.
         is_float16_result = False
@@ -1298,10 +1409,21 @@ class gndarray(_NDArrayOperatorsMixin):
                 dtype = _np.dtype("f4")
                 is_float16_result = True
         total = self.sum(axis=axis, dtype=dtype, out=out, keepdims=keepdims, where=where)
-        count = int(_np.prod(self.shape))
+        shape = self.shape
+        axes = tuple(range(len(shape))) if axis is None else _normalize_axis_tuple(axis, len(shape))
+        count = int(_np.prod([shape[a] for a in axes]))
         if count == 0:
             _warnings.warn("Mean of empty slice.", RuntimeWarning, stacklevel=2)
-        if isinstance(total, _np.ndarray):
+        if isinstance(total, gndarray):
+            # Each copy of a part computes the same bits.
+            _np.true_divide(total, count, out=total, casting="unsafe")
+            if is_float16_result and (out is None):
+                total_float32 = total
+                try:
+                    total = total_float32.astype(self.dtype)
+                finally:
+                    total_float32.free()
+        elif isinstance(total, _np.ndarray):
             total = _np.true_divide(total, count, out=total, casting="unsafe", subok=False)
             if is_float16_result and (out is None):
                 total = self.dtype.type(total)
@@ -1314,11 +1436,101 @@ class gndarray(_NDArrayOperatorsMixin):
             total = total / count
         return total
 
+    def var(
+        self, axis=None, dtype=None, out=None, ddof=0, keepdims=False, *, where=True,
+        mean=_np._NoValue, correction=_np._NoValue
+    ):
+        """
+        Returns the variance of the elements, as :meth:`numpy.ndarray.var`
+        and :samp:`numpy.var({a})` do. Collective over the :samp:`peer_comm`: a NumPy scalar
+        along all the axes, a :obj:`gndarray` along some of them. See :meth:`sum` for the
+        arguments.
+
+        As in NumPy, it is the sum of the squared deviations from the mean, divided
+        by :samp:`count - {ddof}`. The count is the number of the reduced elements. The variance
+        of integers or booleans is a :obj:`numpy.float64`. A complex variance is real,
+        computed with :obj:`numpy.absolute`: its last bits can differ from NumPy's.
+        With :samp:`{ddof}` at least the count, it is NaN or infinite, with
+        a :obj:`RuntimeWarning`.
+
+        :raises NotImplementedError: For a :samp:`{where}` other than :samp:`True`, or
+           a :samp:`{mean}`.
+        :raises ValueError: For both :samp:`{ddof}` and :samp:`{correction}`, as in NumPy.
+        """
+        # As numpy._core._methods._var.
+        if where is not True:
+            raise NotImplementedError("The where argument of var and std is not implemented.")
+        if mean is not _np._NoValue:
+            raise NotImplementedError("The mean argument of var and std is not implemented.")
+        if correction is not _np._NoValue:
+            if ddof != 0:
+                raise ValueError("ddof and correction can't be provided simultaneously.")
+            ddof = correction
+        shape = self.shape
+        axes = tuple(range(len(shape))) if axis is None else _normalize_axis_tuple(axis, len(shape))
+        count = int(_np.prod([shape[a] for a in axes]))
+        if ddof >= count:
+            _warnings.warn("Degrees of freedom <= 0 for slice", RuntimeWarning, stacklevel=2)
+        if (dtype is None) and issubclass(self.dtype.type, (_np.integer, _np.bool_)):
+            dtype = _np.dtype("f8")
+
+        # The mean, with the reduced axes kept, broadcasts against the array.
+        mean = self.sum(axis=axis, dtype=dtype, keepdims=True)
+        try:
+            mean = _np.true_divide(mean, count, out=mean, casting="unsafe")
+            deviations = self - mean
+        finally:
+            if isinstance(mean, gndarray):
+                mean.free()
+        try:
+            if issubclass(self.dtype.type, _np.complexfloating):
+                squares = _np.absolute(deviations)
+                deviations.free()
+                deviations = squares
+            _np.multiply(deviations, deviations, out=deviations)
+            variance = \
+                deviations.sum(axis=axis, dtype=dtype, out=out, keepdims=keepdims)
+        finally:
+            deviations.free()
+
+        divisor = max(count - ddof, 0)
+        if isinstance(variance, (gndarray, _np.ndarray)):
+            variance = _np.true_divide(variance, divisor, out=variance, casting="unsafe")
+        elif hasattr(variance, "dtype"):
+            variance = variance.dtype.type(variance / divisor)
+        else:
+            variance = variance / divisor
+        return variance
+
+    def std(
+        self, axis=None, dtype=None, out=None, ddof=0, keepdims=False, *, where=True,
+        mean=_np._NoValue, correction=_np._NoValue
+    ):
+        """
+        Returns the standard deviation of the elements, as :meth:`numpy.ndarray.std`
+        and :samp:`numpy.std({a})` do: the square root of the variance. Collective over
+        the :samp:`peer_comm`: a NumPy scalar along all the axes, a :obj:`gndarray` along
+        some of them. See :meth:`var` for the arguments and errors.
+        """
+        variance = \
+            self.var(
+                axis=axis, dtype=dtype, out=out, ddof=ddof, keepdims=keepdims, where=where,
+                mean=mean, correction=correction
+            )
+        if isinstance(variance, (gndarray, _np.ndarray)):
+            deviation = _np.sqrt(variance, out=variance)
+        elif hasattr(variance, "dtype"):
+            deviation = variance.dtype.type(_np.sqrt(variance))
+        else:
+            deviation = _np.sqrt(variance)
+        return deviation
+
     def any(self, axis=None, out=None, keepdims=False, *, where=True):
         """
         Returns whether any element is true, as :meth:`numpy.ndarray.any`
-        and :samp:`numpy.any({a})` do. Collective over the :samp:`peer_comm`: all the
-        processes return the same :obj:`numpy.bool_`. See :meth:`sum` for the arguments.
+        and :samp:`numpy.any({a})` do. Collective over the :samp:`peer_comm`:
+        a :obj:`numpy.bool_` along all the axes, a :obj:`gndarray` along some of them.
+        See :meth:`sum` for the arguments.
         """
         return \
             self._reduce(
@@ -1328,8 +1540,9 @@ class gndarray(_NDArrayOperatorsMixin):
     def all(self, axis=None, out=None, keepdims=False, *, where=True):
         """
         Returns whether all the elements are true, as :meth:`numpy.ndarray.all`
-        and :samp:`numpy.all({a})` do. Collective over the :samp:`peer_comm`: all the
-        processes return the same :obj:`numpy.bool_`. See :meth:`sum` for the arguments.
+        and :samp:`numpy.all({a})` do. Collective over the :samp:`peer_comm`:
+        a :obj:`numpy.bool_` along all the axes, a :obj:`gndarray` along some of them.
+        See :meth:`sum` for the arguments.
         """
         return \
             self._reduce(
@@ -1371,6 +1584,50 @@ class gndarray(_NDArrayOperatorsMixin):
         ary_out = _globale_creation.empty_like(self, order=order)
         ary_out.lndarray_proxy.rank_view_partition_h[...] = \
             self.lndarray_proxy.rank_view_partition_h[...]
+        self.intra_locale_barrier()
+
+        return ary_out
+
+    def astype(self, dtype, order='K', casting='unsafe', subok=True, copy=True):
+        """
+        Returns a copy of the array with the elements cast to :samp:`{dtype}`, as
+        :meth:`numpy.ndarray.astype` does. The copy has the same distribution, and its halos
+        hold the cast elements of the halos. Collective over the :samp:`peer_comm`: it creates
+        an array (see :func:`mpi_array.globale_creation.empty_like`).
+
+        :type dtype: :obj:`numpy.dtype`
+        :param dtype: The dtype of the copy.
+        :type order: :samp:`{'C', 'K', 'A'}`
+        :param order: Only C order is implemented, see :func:`mpi_array.locale.check_order`.
+        :type casting: :obj:`str`
+        :param casting: The casts which are allowed, as for :func:`numpy.can_cast`. The default
+           allows any cast.
+        :type subok: :obj:`bool`
+        :param subok: Ignored, the copy is a :obj:`gndarray`.
+        :type copy: :obj:`bool`
+        :param copy: With :samp:`False`, returns the array itself when it already has
+           the :samp:`{dtype}`.
+        :rtype: :obj:`gndarray`
+        :return: The copy.
+        :raises TypeError: On all processes, for a cast which :samp:`{casting}` doesn't allow.
+        """
+        from . import globale_creation as _globale_creation
+
+        dtype = _np.dtype(dtype)
+        if (not copy) and (dtype == self.dtype):
+            return self
+        if not _np.can_cast(self.dtype, dtype, casting=casting):
+            raise TypeError(
+                "Cannot cast array data from %r to %r according to the rule %r"
+                %
+                (self.dtype, dtype, casting)
+            )
+        ary_out = _globale_creation.empty_like(self, dtype=dtype, order=order)
+        _np.copyto(
+            ary_out.lndarray_proxy.rank_view_partition_h,
+            self.lndarray_proxy.rank_view_partition_h,
+            casting="unsafe"
+        )
         self.intra_locale_barrier()
 
         return ary_out
