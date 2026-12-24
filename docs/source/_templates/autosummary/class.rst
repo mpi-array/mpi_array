@@ -5,8 +5,8 @@
 .. autoclass:: {{ objname }}
    :members:
    :undoc-members:
-   :special-members: __enter__, __exit__, __del__, __getitem__, __setitem__, __array_ufunc__,
-      __array_function__
+   :special-members: __enter__, __exit__, __del__, __getitem__, __setitem__, __array__,
+      __array_ufunc__, __array_function__
 
    {% set own_methods = methods | reject("in", inherited_members) | reject("equalto", "__init__") | list %}
    {% if own_methods %}

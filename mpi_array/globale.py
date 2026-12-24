@@ -889,6 +889,29 @@ class gndarray(_NDArrayOperatorsMixin):
                 proxy.rank_view_partition_h[part_index] = value[selection_index]
         self.intra_locale_barrier()
 
+    def __array__(self, dtype=None, copy=None):
+        """
+        Raises :obj:`TypeError`, as a :obj:`gndarray` doesn't convert to
+        a :obj:`numpy.ndarray`. So :samp:`numpy.asarray({a})` and :samp:`numpy.array({a})`
+        raise it. Otherwise, NumPy would see the array as a single object, and return a 0-d
+        array which holds it.
+
+        A :obj:`numpy.ndarray` is in the memory of one process, and a :obj:`gndarray` spans
+        the memory of all its processes. Read the tile of this process with :attr:`rank_view_n`,
+        or a region of the array with :meth:`locale_get`.
+
+        :type dtype: :obj:`numpy.dtype`
+        :param dtype: Ignored.
+        :type copy: :obj:`bool`
+        :param copy: Ignored.
+        :raises TypeError: Always.
+        """
+        raise TypeError(
+            "A gndarray doesn't convert to a numpy.ndarray, as it spans the memory of all its"
+            " processes. Read the tile of this process with gndarray.rank_view_n, or a region"
+            " with gndarray.locale_get."
+        )
+
     def __array_ufunc__(self, *args, **kwargs):
         """
         Executes a :obj:`numpy.ufunc` which has :obj:`gndarray` arguments (inputs or outputs),
@@ -912,6 +935,9 @@ class gndarray(_NDArrayOperatorsMixin):
         the attributes of the array. For the other functions, it returns :obj:`NotImplemented`,
         so NumPy raises :obj:`TypeError`. Their NumPy implementations would see the array as a
         single object, as :func:`numpy.cumsum` and :func:`numpy.argmax` do.
+
+        :func:`numpy.asarray` and :func:`numpy.array` don't call this method, but
+        :meth:`__array__`, which raises :obj:`TypeError` too.
         """
         if (
             (func not in _ARRAY_FUNCTIONS)

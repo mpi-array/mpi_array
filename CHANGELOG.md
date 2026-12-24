@@ -40,6 +40,8 @@ The changes in each release of `mpi_array`. The version numbers follow
 - **Other NumPy functions**, such as `numpy.cumsum(a)` and `numpy.argmax(a)`, raise
   `TypeError`. They used to see the array as a single object, and returned wrong results
   without an error. `numpy.size(a)` gives the number of elements, where it gave 1.
+- **`numpy.asarray(a)`** and `numpy.array(a)` raise `TypeError`, where they returned a 0-d
+  array whose element was the `gndarray`. Read the tile of a process with `rank_view_n`.
 
 ### Known limitations
 
@@ -53,8 +55,7 @@ The changes in each release of `mpi_array`. The version numbers follow
 - `reshape()` raises `NotImplementedError`, and accumulations such as
   `numpy.add.accumulate(a)` raise `TypeError`.
 - **NumPy functions** other than the reductions, `numpy.shape`, `numpy.ndim` and
-  `numpy.size` raise `TypeError`, such as `numpy.cumsum(a)`. `numpy.asarray(a)` returns a
-  0-d array whose element is the `gndarray`.
+  `numpy.size` raise `TypeError`, such as `numpy.cumsum(a)` and `numpy.asarray(a)`.
 
 
 ## 0.2.0 - 2026-12-24

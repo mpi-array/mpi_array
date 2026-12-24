@@ -52,7 +52,8 @@ locale holds part of the elements.
 
 Reading with an index which selects more than one element, such as `a[2:10]`, isn't
 implemented yet: it raises `NotImplementedError`. The arrays are C order (row-major) only.
-NumPy functions other than the reductions, such as `numpy.cumsum`, raise `TypeError`.
+NumPy functions other than the reductions, such as `numpy.cumsum` and `numpy.asarray`,
+raise `TypeError`.
 
 
 ## Installation

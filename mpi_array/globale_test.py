@@ -641,6 +641,33 @@ class GndarrayTest(_unittest.TestCase):
                     with self.assertRaises(TypeError):
                         func()
 
+    def test_array_conversion(self):
+        """
+        :meth:`mpi_array.globale.gndarray.__array__` raises :obj:`TypeError` on all processes,
+        so NumPy doesn't convert a :obj:`mpi_array.globale.gndarray` to a :obj:`numpy.ndarray`.
+        The ufuncs still work with a :obj:`numpy.ndarray` input, as they don't convert the array.
+        """
+        npy_ary = _np.arange(6 * 8, dtype="float64").reshape(6, 8)
+        for kwargs in (
+            dict(locale_type=LT_PROCESS, distrib_type=DT_BLOCK),
+            dict(locale_type=LT_NODE, distrib_type=DT_CLONED),
+        ):
+            with _globale_creation.array(npy_ary, **kwargs) as gary:
+                for func in (
+                    lambda: _np.asarray(gary),
+                    lambda: _np.asarray(gary, dtype="float64"),
+                    lambda: _np.asanyarray(gary),
+                    lambda: _np.array(gary, copy=True),
+                    lambda: _np.array([gary, gary]),
+                    lambda: npy_ary.copy().__setitem__(Ellipsis, gary),
+                ):
+                    with self.assertRaises(TypeError):
+                        func()
+                self.assertTrue(_globale_creation.asarray(gary) is gary)
+                with npy_ary + gary as total:
+                    expected = (2 * npy_ary)[total.rank_globale_slice_n]
+                    self.assertTrue(_np.array_equal(expected, total.rank_view_n))
+
     def test_readme_quick_start(self):
         """
         Runs the ``quickstart.py`` code block from :samp:`README.md`
